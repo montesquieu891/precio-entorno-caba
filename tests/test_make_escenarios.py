@@ -5,6 +5,8 @@ import unittest
 
 from precio_entorno import make_escenarios as m
 
+from ficticios import WEBHOOK_MAKE
+
 
 def modules(flow):
     for item in flow:
@@ -14,7 +16,7 @@ def modules(flow):
 
 class BlueprintTests(unittest.TestCase):
     def test_actor_input_carries_criteria_but_never_the_email(self):
-        bp = m.alerts_blueprint('https://hook.us2.make.com/x', 'equipo@example.com')
+        bp = m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@example.com')
         by_id = {item['id']: item for item in modules(bp['flow'])}
         criteria = by_id[2]['mapper']['value']
         self.assertNotIn(f"`{m.COL['email']}`", criteria)
@@ -28,7 +30,7 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(by_id[1]['mapper']['filter'], [[{'a': 'L', 'b': 'si', 'o': 'text:equal'}]])
 
     def test_failures_are_logged_and_reported(self):
-        bp = m.alerts_blueprint('https://hook.us2.make.com/x', 'equipo@example.com')
+        bp = m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@example.com')
         by_id = {item['id']: item for item in modules(bp['flow'])}
         self.assertEqual(by_id[4]['mapper']['sheetId'], m.SHEET_RUNS)  # Toda corrida queda registrada.
         self.assertEqual(by_id[9]['filter']['conditions'][0][0]['o'], 'text:notequal')
@@ -47,7 +49,7 @@ class BlueprintTests(unittest.TestCase):
     def test_sheet_names_are_ascii_and_blueprints_serialize(self):
         for name in (m.SHEET_SEARCHES, m.SHEET_RUNS, m.SHEET_ALERTS):
             self.assertTrue(name.isascii(), name)  # Make no lee rangos con tildes.
-        for bp in (m.searches_blueprint(1), m.alerts_blueprint('https://hook.us2.make.com/x', 'e@example.com'),
+        for bp in (m.searches_blueprint(1), m.alerts_blueprint(WEBHOOK_MAKE, 'e@example.com'),
                    m.headers_blueprint()):
             json.loads(json.dumps(bp, ensure_ascii=False))
 

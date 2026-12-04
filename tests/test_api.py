@@ -12,6 +12,8 @@ from precio_entorno.api import VERSIONED_ASSETS as VERSIONED, create_app
 from precio_entorno.importing import import_crimes
 from precio_entorno.store import Store
 
+from ficticios import WEBHOOK_MAKE
+
 try:
     from test_entorno import build_sources, collection, point, write
 except ImportError:  # Ejecutado como tests.test_api
@@ -121,7 +123,7 @@ class ApiTests(unittest.TestCase):
             real = Path(temp) / 'real.sqlite3'
             client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=real,
                                            entorno_dir=root / 'entorno', raw_dir=self.raw,
-                                           subscriptions_url='https://hook.us2.make.com/x',
+                                           subscriptions_url=WEBHOOK_MAKE,
                                            post=lambda url, body: sent.append(body) or 200))
             body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
                     'email': 'persona@example.com', 'consentimiento': True}
@@ -158,7 +160,7 @@ class ApiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=Path(temp) / 'real.sqlite3',
                                            entorno_dir=root / 'entorno', raw_dir=self.raw,
-                                           subscriptions_url='https://hook.us2.make.com/x',
+                                           subscriptions_url=WEBHOOK_MAKE,
                                            post=lambda url, body: sent.append(body) or 200))
             body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
                     'email': 'persona@example.com', 'consentimiento': True}

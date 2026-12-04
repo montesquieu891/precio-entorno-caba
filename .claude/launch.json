@@ -18,6 +18,12 @@
       "runtimeExecutable": "C:\\Users\\Usuario\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\python.exe",
       "runtimeArgs": ["-m", "precio_entorno.api", "--puerto", "8010"],
       "port": 8010
+    },
+    {
+      "name": "web-prueba-2",
+      "runtimeExecutable": "C:\\Users\\Usuario\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\python.exe",
+      "runtimeArgs": ["-m", "precio_entorno.api", "--puerto", "8020"],
+      "port": 8020
     }
   ]
 }
