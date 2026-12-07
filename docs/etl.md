@@ -140,7 +140,7 @@ Un aviso que deja de publicarse **no se borra**: cambia su `status` en `listings
   que un aviso que falta pudo quedar fuera de la ventana. Solo un **barrido completo** (se leyeron todas las
   páginas de la fuente sin cortar por el tope) puede cambiar vigencias. Cada captura escribe `vistos.json` con
   `barrido_completo` y los IDs vistos por sitio.
-- **Fuentes con barrido completo:** Remax, Century 21 y Migliorisi. En Migliorisi, los avisos ya conocidos cuentan
+- **Fuentes con barrido completo:** Century 21 y Migliorisi (y RE/MAX, que salió de la captura programada el 7/12 porque responde 403 desde el 17/11; se pide con `--sitios remax`). En Migliorisi, los avisos ya conocidos cuentan
   como vistos sin pedir su ficha. Mob y Clarín no permiten recorrer todo el listado, y Zonaprop se lee con Apify por
   barrio con un tope: sus avisos no cambian de vigencia con esta regla (fase 2: verificación selectiva).
 - **Freno de seguridad:** si en un barrido falta más del 30 % de los avisos vigentes de la fuente, se supone una
@@ -152,9 +152,18 @@ Un aviso que deja de publicarse **no se borra**: cambia su `status` en `listings
   búsqueda). Una captura más vieja que `last_seen` no cambia nada. Son **precios publicados**, no de cierre: una
   baja indica que el aviso dejó de publicarse, no que se vendió a ese precio.
 - **Cómo correrlo:** `python -m precio_entorno.actualizar --autorizacion-confirmada --barrido-completo` recorre
-  hasta 20.000 avisos por inmobiliaria. No usa Apify, pero tarda más por la pausa entre pedidos. Conviene una vez por
-  semana; el resto de las corridas siguen siendo de recientes. La primera vez en Migliorisi pide la ficha de cada
-  aviso que no está en la base.
+  hasta 20.000 avisos por inmobiliaria. No usa Apify, pero tarda más por la pausa entre pedidos. La tarea programada
+  pasa `--barrido-cada-dias 7`: hace el barrido completo si en los últimos 7 días no se pidió uno de esa operación, y
+  el resto de las corridas siguen siendo de recientes. Cada corrida anota `barrido_pedido` en el historial. La
+  primera vez en Migliorisi pide la ficha de cada aviso que no está en la base.
+- **Caducidad por tiempo (lo que muestra la web):** sin barrido completo no hay otra señal de baja, y hoy faltan
+  Zonaprop (pago, por barrio y con tope), Mob, Clarín y RE/MAX (responde 403 desde el 17/11). Por eso la API no
+  muestra un aviso vigente que no se vio en los 21 días previos a la **última captura de la base**
+  (`DIAS_SIN_VER` y `freshness` en `store.py`). Se cuenta desde la última captura y no desde hoy, para que la copia
+  publicada no se vacíe sola si no se vuelve a desplegar. La regla no cambia el `status` en la base: si el aviso
+  reaparece, vuelve a mostrarse. Cada aviso informa `visto` (su `last_seen`), y la web lo muestra como «Visto hace N
+  días». `/api/estado` informa cuántos quedaron afuera, y cada corrida guarda en el historial `frescura`
+  (vigentes, sin ver y porcentaje). El entrenamiento del modelo y Streamlit siguen leyendo todos los vigentes.
 - **Bases existentes:** al abrirlas se agregan las columnas nuevas, `last_seen` toma la fecha de captura y cada
   aviso recibe su primer precio en `listing_prices`.
 - **Entre fuentes:** la misma propiedad puede estar publicada por dos inmobiliarias. Se marcan como posibles

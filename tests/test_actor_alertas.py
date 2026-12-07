@@ -1,11 +1,12 @@
 """Pruebas del núcleo del Actor de alertas, con sitios ficticios y sin red."""
 
+import asyncio
 import unittest
 from collections import Counter
 from unittest.mock import patch
 
 from precio_entorno import inmobiliarias
-from precio_entorno.actor_alertas import parse_input, run
+from precio_entorno.actor_alertas import parse_input, publish, run
 from precio_entorno.inmobiliarias import Blocked, PoliteClient, record
 
 SEARCHES = [
@@ -101,6 +102,37 @@ class RunTests(unittest.TestCase):
             items, seen, summary = self.run_with({'ficticia': site([('1', 'Caballito', 100000, 2)])}, {'venta': ['x']})
         self.assertEqual((items, seen), ([], {}))
         self.assertEqual((summary['estado'], summary['error']), ('error', 'OSError: disco lleno'))
+
+
+class PublishTests(unittest.TestCase):
+    """Entrega «al menos una vez»: los IDs vistos se guardan solo después de publicar."""
+
+    def run_publish(self, items, fail=False, calls=None):
+        calls = [] if calls is None else calls
+
+        async def push_data(data):
+            calls.append(('publicar', len(data)))
+            if fail:
+                raise RuntimeError('Apify no recibió el dataset')
+
+        async def save_seen(operation, record):
+            calls.append(('vistos', operation, record['ids']))
+
+        asyncio.run(publish(push_data, save_seen, items, {'venta': ['a:1', 'a:2']}, '2026-12-07'))
+        return calls
+
+    def test_seen_ids_are_saved_after_publishing(self):
+        self.assertEqual(self.run_publish([{'busqueda': 1}]),
+                         [('publicar', 1), ('vistos', 'venta', ['a:1', 'a:2'])])
+
+    def test_a_failed_publish_does_not_mark_listings_as_seen(self):
+        calls = []
+        with self.assertRaises(RuntimeError):
+            self.run_publish([{'busqueda': 1}], fail=True, calls=calls)
+        self.assertEqual(calls, [('publicar', 1)])
+
+    def test_without_new_items_only_the_seen_ids_are_saved(self):
+        self.assertEqual(self.run_publish([]), [('vistos', 'venta', ['a:1', 'a:2'])])
 
 
 if __name__ == '__main__':

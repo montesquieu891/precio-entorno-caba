@@ -10,6 +10,7 @@ from precio_entorno import inmobiliarias, make_webhook
 from precio_entorno.actualizar import update
 from precio_entorno.inmobiliarias import PoliteClient
 from precio_entorno.store import Store
+from ficticios import WEBHOOK_MAKE
 from test_actualizar import fake_site
 
 
@@ -18,9 +19,9 @@ class WebhookUrlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.dict('os.environ', {}, clear=True):
             env = Path(temp) / '.env'
             self.assertIsNone(make_webhook.webhook_url(env))
-            env.write_text('apify_api_x\nMAKE_WEBHOOK_URL="https://hook.us1.make.com/abc123"\n', encoding='utf-8')
-            self.assertEqual(make_webhook.webhook_url(env), 'https://hook.us1.make.com/abc123')
-            for bad in ('http://hook.us1.make.com/abc', 'https://example.com/hook', 'https://make.com.example.org/x'):
+            env.write_text(f'apify_api_x\nMAKE_WEBHOOK_URL="{WEBHOOK_MAKE}"\n', encoding='utf-8')
+            self.assertEqual(make_webhook.webhook_url(env), WEBHOOK_MAKE)
+            for bad in (WEBHOOK_MAKE.replace('https:', 'http:'), 'https://example.com/hook', 'https://make.com.example.org/x'):
                 with patch.dict('os.environ', {'MAKE_WEBHOOK_URL': bad}):
                     with self.assertRaisesRegex(ValueError, 'dominio de Make'):
                         make_webhook.webhook_url(env)
@@ -35,9 +36,9 @@ class SendTests(unittest.TestCase):
             if len(calls) == 1:
                 raise TimeoutError
             return 200
-        result = make_webhook.send('https://hook.eu1.make.com/x', {'a': 1}, post=flaky, sleep=lambda s: None)
+        result = make_webhook.send(WEBHOOK_MAKE, {'a': 1}, post=flaky, sleep=lambda s: None)
         self.assertEqual(result, {'enviado': True, 'http': 200, 'intentos': 2})
-        failed = make_webhook.send('https://hook.eu1.make.com/x', {}, post=lambda u, b: 500, sleep=lambda s: None)
+        failed = make_webhook.send(WEBHOOK_MAKE, {}, post=lambda u, b: 500, sleep=lambda s: None)
         self.assertEqual((failed['enviado'], failed['error']), (False, 'HTTP 500'))
 
     def setUp(self):
@@ -52,7 +53,7 @@ class SendTests(unittest.TestCase):
     def run_update(self, name, site, history=None):
         with patch.dict(inmobiliarias.SITES, {'ficticia': site}, clear=True):
             return update(self.store, self.dir / name, ['ficticia'], 10, client=self.client, echo=lambda line: None,
-                          webhook='https://hook.us1.make.com/x', history=history,
+                          webhook=WEBHOOK_MAKE, history=history,
                           post=lambda url, body: self.sent.append(body) or 200)
 
     def test_every_run_is_sent_and_alerts_only_once(self):

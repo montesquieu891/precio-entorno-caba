@@ -17,13 +17,13 @@ Termina con código 1 si la corrida falló, para que el Programador de tareas lo
 
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from precio_entorno import make_webhook
 from precio_entorno.importing import import_listings
 from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, SITES, PoliteClient, run_capture
-from precio_entorno.store import Store
+from precio_entorno.store import Store, freshness
 
 ROOT = Path(__file__).resolve().parents[1]
 BASES = {'venta': ROOT / 'data/local/real.sqlite3', 'alquiler': ROOT / 'data/local/real-alquiler.sqlite3'}
@@ -40,6 +40,7 @@ def _capture_and_import(store, out, sites, max_listings, client, echo, operation
     report = import_listings(store, (out / 'avisos.json').read_bytes(), 'avisos.json', CATALOGS[operation], operation)
     vigencia = apply_sweeps(store, out / 'vistos.json', log['captura'], echo)
     new_alerts = [a for a in store.alerts() if (a['search_id'], a['id']) not in alerts_before]
+    vigentes = freshness(store.listings())
     sites_status = {s: v['estado'] for s, v in log['sitios'].items()}
     return {
         'fecha': log['captura'],
@@ -51,6 +52,11 @@ def _capture_and_import(store, out, sites, max_listings, client, echo, operation
         'cambios_de_precio': report.price_changes, 'reactivados': report.reactivated,
         'no_vistos': sum(v['no_vistos'] for v in vigencia.values()),
         'bajas': sum(v['bajas'] for v in vigencia.values()), 'vigencia': vigencia,
+        # Cuántos avisos vigentes no se ven hace más de DIAS_SIN_VER días: la web no los muestra.
+        'frescura': {'vigentes': len(vigentes['avisos']) + vigentes['ocultos'], 'sin_ver': vigentes['ocultos'],
+                     'dias': vigentes['dias'],
+                     'porcentaje_sin_ver': round(100 * vigentes['ocultos'] / max(1, len(vigentes['avisos'])
+                                                                                   + vigentes['ocultos']), 1)},
         # `precio_usd` se conserva por compatibilidad con el escenario de Make; la moneda real va en `moneda`.
         'alertas': [{'operacion': operation, 'busqueda': a['search_id'], 'aviso': a['id'], 'barrio': a['neighborhood'],
                      'precio': a['price'], 'moneda': a['currency'], 'precio_usd': a['price'],
@@ -74,14 +80,33 @@ def apply_sweeps(store, seen_path, captured_at, echo=print):
     return result
 
 
+def sweep_due(history, operation, days, now=None):
+    """Si toca un barrido completo: en los últimos `days` días no se pidió uno de `operation` (sin error)."""
+    now = now or datetime.now(timezone.utc)
+    if history is None or not history.exists():
+        return True
+    for line in history.read_text(encoding='utf-8').splitlines():
+        try:
+            entry = json.loads(line)
+            when = datetime.fromisoformat(entry['fecha'])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if (entry.get('operacion') == operation and entry.get('barrido_pedido') and entry.get('estado') != 'error'
+                and now - when < timedelta(days=days)):
+            return False
+    return True
+
+
 def update(store, out, sites, max_listings, client=None, history=None, echo=print, webhook=None, post=None,
-           operation='venta', model_folder=None):
+           operation='venta', model_folder=None, full_sweep=False):
     """Corre una actualización. Nunca lanza por un fallo de captura o importación: lo devuelve con estado
     `error`, lo registra en el historial y lo envía a Make, para que el fallo quede a la vista."""
     started = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     folder = str(out.relative_to(ROOT)) if out.is_relative_to(ROOT) else str(out)
     try:
-        entry = {'operacion': operation, 'carpeta': folder,
+        entry = {'operacion': operation, 'carpeta': folder, 'barrido_pedido': full_sweep,
                  **_capture_and_import(store, out, sites, max_listings, client, echo, operation)}
         if model_folder is not None:
             # Un fallo de inferencia no invalida una importación o sus alertas ya persistidas.
@@ -150,6 +175,9 @@ def main():
     parser.add_argument('--barrido-completo', action='store_true',
                         help=f'Recorre todos los avisos de cada inmobiliaria (hasta {BARRIDO_MAX}) para detectar '
                              'bajas. Es más lento; conviene una vez por semana')
+    parser.add_argument('--barrido-cada-dias', type=int, metavar='N',
+                        help='Hace un barrido completo si no hubo uno de esta operación en los últimos N días '
+                             '(la tarea programada usa 7)')
     parser.add_argument('--operacion', choices=sorted(BASES), default='venta')
     parser.add_argument('--base', type=Path, help='Por defecto, la base real de la operación')
     parser.add_argument('--sitios', nargs='+', choices=sorted(SITES), default=list(DEFAULT_SITES))
@@ -177,10 +205,15 @@ def main():
         parser.exit(1, f'Error: no existe la base {base}. Importá primero un catálogo en Datos reales.\n')
     suffix = '' if args.operacion == 'venta' else f'-{args.operacion}'
     out = ROOT / f"data/raw/inmobiliarias{suffix}-{datetime.now():%Y%m%d-%H%M}"
-    max_listings = BARRIDO_MAX if args.barrido_completo else args.max_avisos
+    history = base.parent / 'actualizaciones.jsonl'
+    full = args.barrido_completo or (args.barrido_cada_dias is not None
+                                     and sweep_due(history, args.operacion, args.barrido_cada_dias))
+    if full and not args.barrido_completo:
+        print(f'Barrido completo: no hubo uno en los últimos {args.barrido_cada_dias} días.', flush=True)
+    max_listings = BARRIDO_MAX if full else args.max_avisos
     entry = update(Store(base), out, args.sitios, max_listings, client=PoliteClient(),
-                   history=base.parent / 'actualizaciones.jsonl', echo=lambda line: print(line, flush=True),
-                   webhook=webhook, operation=args.operacion, model_folder=args.modelo)
+                   history=history, echo=lambda line: print(line, flush=True),
+                   webhook=webhook, operation=args.operacion, model_folder=args.modelo, full_sweep=full)
     print(json.dumps(entry, ensure_ascii=False, indent=2))
     if entry['estado'] == 'error':
         raise SystemExit(1)

@@ -31,4 +31,4 @@ def writable_bases(source=ROOT / 'data/local', target=TMP):
     return target / 'real.sqlite3'
 
 
-app = create_app(demo_path=TMP / 'demo.sqlite3', real_path=writable_bases())
+app = create_app(documentacion=False, demo_path=TMP / 'demo.sqlite3', real_path=writable_bases())

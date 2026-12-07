@@ -8,3 +8,6 @@ set PY="C:\Users\Usuario\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFound
 if not exist data\local mkdir data\local
 echo ===== %date% %time% radar >> data\local\radar.log
 %PY% -m precio_entorno.radar >> data\local\radar.log 2>&1
+rem Chequeo de salud: avisa al equipo si la captura no corre o un escenario de Make se apago.
+echo ===== %date% %time% salud >> data\local\radar.log
+%PY% -m precio_entorno.salud --avisar >> data\local\radar.log 2>&1

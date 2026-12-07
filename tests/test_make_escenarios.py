@@ -5,6 +5,8 @@ import unittest
 
 from precio_entorno import make_escenarios as m
 
+from ficticios import WEBHOOK_MAKE
+
 
 def modules(flow):
     for item in flow:
@@ -14,7 +16,7 @@ def modules(flow):
 
 class BlueprintTests(unittest.TestCase):
     def test_actor_input_carries_criteria_but_never_the_email(self):
-        bp = m.alerts_blueprint('https://hook.us2.make.com/x', 'equipo@example.com')
+        bp = m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@example.com')
         by_id = {item['id']: item for item in modules(bp['flow'])}
         criteria = by_id[2]['mapper']['value']
         self.assertNotIn(f"`{m.COL['email']}`", criteria)
@@ -28,26 +30,40 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(by_id[1]['mapper']['filter'], [[{'a': 'L', 'b': 'si', 'o': 'text:equal'}]])
 
     def test_failures_are_logged_and_reported(self):
-        bp = m.alerts_blueprint('https://hook.us2.make.com/x', 'equipo@example.com')
+        bp = m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@example.com')
         by_id = {item['id']: item for item in modules(bp['flow'])}
         self.assertEqual(by_id[4]['mapper']['sheetId'], m.SHEET_RUNS)  # Toda corrida queda registrada.
         self.assertEqual(by_id[9]['filter']['conditions'][0][0]['o'], 'text:notequal')
         self.assertEqual(by_id[5]['filter']['conditions'][0][0]['b'], 'SUCCEEDED')
 
-    def test_searches_router_separates_signup_and_unsubscribe(self):
-        bp = m.searches_blueprint(123)
+    def test_searches_router_separates_signup_confirmation_unsubscribe_and_health(self):
+        bp = m.searches_blueprint(123, WEBHOOK_MAKE, 'equipo@example.com')
         router = bp['flow'][1]
-        alta, baja = (route['flow'] for route in router['routes'])
+        alta, confirmar, baja, salud = (route['flow'] for route in router['routes'])
+        self.assertEqual(salud[0]['filter']['conditions'][0][0]['b'], 'salud')
+        self.assertEqual(salud[1]['mapper']['to'], ['equipo@example.com'])
+        self.assertEqual((salud[1]['mapper']['subject'], salud[1]['mapper']['content']), ('{{1.asunto}}', '{{1.html}}'))
         self.assertEqual(alta[0]['filter']['conditions'][0][0]['b'], 'alta')
-        self.assertEqual(alta[0]['mapper']['values'][str(m.COL['activa'])], 'si')
+        # Doble confirmación: el alta queda pendiente, y el escenario de alertas solo lee `activa` = si.
+        self.assertEqual(alta[0]['mapper']['values'][str(m.COL['activa'])], 'pendiente')
+        email = alta[2]['mapper']
+        self.assertEqual(email['to'], ['{{1.email}}'])
+        self.assertIn(f'{WEBHOOK_MAKE}?tipo=confirmar&id={{{{1.busqueda.id}}}}', email['content'])
+        self.assertEqual(confirmar[0]['filter']['conditions'][0][0]['b'], 'confirmar')
+        self.assertEqual(confirmar[0]['mapper']['filter'],
+                         [[{'a': 'A', 'b': '{{1.id}}', 'o': 'text:equal'},
+                           {'a': m.LETTER['activa'], 'b': 'pendiente', 'o': 'text:equal'}]])
+        self.assertEqual(confirmar[1]['mapper']['values'], {str(m.COL['activa']): 'si'})
         self.assertEqual(baja[0]['filter']['conditions'][0][0]['b'], 'baja')
         self.assertEqual(baja[1]['mapper']['values'][str(m.COL['activa'])], 'no')
+        ids = [item['id'] for item in modules(bp['flow'])]
+        self.assertEqual(len(ids), len(set(ids)))  # Make rechaza IDs de módulo repetidos.
         self.assertTrue(bp['metadata']['instant'])
 
     def test_sheet_names_are_ascii_and_blueprints_serialize(self):
         for name in (m.SHEET_SEARCHES, m.SHEET_RUNS, m.SHEET_ALERTS):
             self.assertTrue(name.isascii(), name)  # Make no lee rangos con tildes.
-        for bp in (m.searches_blueprint(1), m.alerts_blueprint('https://hook.us2.make.com/x', 'e@example.com'),
+        for bp in (m.searches_blueprint(1, WEBHOOK_MAKE, 'e@example.com'), m.alerts_blueprint(WEBHOOK_MAKE, 'e@example.com'),
                    m.headers_blueprint()):
             json.loads(json.dumps(bp, ensure_ascii=False))
 

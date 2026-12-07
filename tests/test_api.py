@@ -4,6 +4,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -11,6 +12,8 @@ from precio_entorno import entorno
 from precio_entorno.api import VERSIONED_ASSETS as VERSIONED, create_app
 from precio_entorno.importing import import_crimes
 from precio_entorno.store import Store
+
+from ficticios import WEBHOOK_MAKE
 
 try:
     from test_entorno import build_sources, collection, point, write
@@ -39,6 +42,7 @@ class ApiTests(unittest.TestCase):
         (cls.raw / 'delitos.csv').write_bytes(CRIMES)
         cls.client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=cls.real,
                                            entorno_dir=root / 'entorno', raw_dir=cls.raw))
+        cls.ctx = cls.client.app.state.ctx
 
     @classmethod
     def tearDownClass(cls):
@@ -121,12 +125,12 @@ class ApiTests(unittest.TestCase):
             real = Path(temp) / 'real.sqlite3'
             client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=real,
                                            entorno_dir=root / 'entorno', raw_dir=self.raw,
-                                           subscriptions_url='https://hook.us2.make.com/x',
+                                           subscriptions_url=WEBHOOK_MAKE,
                                            post=lambda url, body: sent.append(body) or 200))
             body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
                     'email': 'persona@example.com', 'consentimiento': True}
             result = client.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
-            self.assertEqual(result, {'creada': True, 'correo': {'enviado': True}})
+            self.assertEqual(result, {'creada': True, 'correo': {'enviado': True, 'confirmar': True}})
             alta, = sent
             self.assertEqual((alta['tipo'], alta['email']), ('alta', 'persona@example.com'))
             self.assertEqual({k: v for k, v in alta['busqueda'].items() if k != 'id'},
@@ -138,7 +142,7 @@ class ApiTests(unittest.TestCase):
             self.assertNotIn(b'persona@example.com', real.read_bytes())  # El mail no queda en la base local.
             # Otra persona con los mismos filtros también se suscribe, con otro ID.
             again = client.post('/api/busquedas', params={'modo': 'real'}, json=dict(body, email='otra@example.com'))
-            self.assertEqual(again.json(), {'creada': False, 'correo': {'enviado': True}})
+            self.assertEqual(again.json(), {'creada': False, 'correo': {'enviado': True, 'confirmar': True}})
             self.assertNotEqual(sent[1]['busqueda']['id'], alta['busqueda']['id'])
             bad = {'demo': ({'modo': 'demo'}, body), 'mail': ({'modo': 'real'}, dict(body, email='persona@')),
                    'consentimiento': ({'modo': 'real'}, dict(body, consentimiento=False))}
@@ -151,6 +155,49 @@ class ApiTests(unittest.TestCase):
             result = unset.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
             self.assertFalse(result['correo']['enviado'])
 
+    def test_email_signups_are_rate_limited_and_not_retried(self):
+        # Cada alta con correo gasta operaciones de Make y manda un mail: se limita por IP y no se reintenta.
+        sent, failing = [], []
+        root = Path(self.temp.name)
+        with tempfile.TemporaryDirectory() as temp:
+            client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=Path(temp) / 'real.sqlite3',
+                                           entorno_dir=root / 'entorno', raw_dir=self.raw,
+                                           subscriptions_url=WEBHOOK_MAKE,
+                                           post=lambda url, body: sent.append(body) or 200))
+            body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
+                    'email': 'persona@example.com', 'consentimiento': True}
+            ip = {'x-real-ip': '203.0.113.7'}
+            codes = [client.post('/api/busquedas', params={'modo': 'real'}, json=body, headers=ip).status_code
+                     for _ in range(6)]
+            self.assertEqual(codes, [200] * 5 + [429])
+            self.assertEqual(len(sent), 5)
+            other = client.post('/api/busquedas', params={'modo': 'real'}, json=body,
+                                headers={'x-real-ip': '203.0.113.8'})
+            self.assertEqual(other.status_code, 200)  # Otra conexión no queda bloqueada.
+            without_email = {k: v for k, v in body.items() if k not in ('email', 'consentimiento')}
+            self.assertEqual(client.post('/api/busquedas', json=without_email, headers=ip).status_code, 200)
+            for field in ('presupuesto', 'superficie'):
+                with self.subTest(field):
+                    huge = client.post('/api/busquedas', json=dict(without_email, **{field: 2**70}))
+                    self.assertEqual(huge.status_code, 422)
+            down = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=Path(temp) / 'real.sqlite3',
+                                         entorno_dir=root / 'entorno', raw_dir=self.raw,
+                                         subscriptions_url=WEBHOOK_MAKE,
+                                         post=lambda url, body: failing.append(body) or 503))
+            result = down.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
+            self.assertFalse(result['correo']['enviado'])
+            self.assertEqual(len(failing), 1)  # Sin reintento con espera mientras la persona mira el botón.
+
+    def test_rate_limit_window_slides(self):
+        from precio_entorno.servidor.busquedas import Limite
+        now = [0.0]
+        limite = Limite(2, ventana=60, reloj=lambda: now[0])
+        self.assertEqual([limite.permitir('a') for _ in range(3)], [True, True, False])
+        self.assertTrue(limite.permitir('b'))
+        now[0] = 61
+        self.assertTrue(limite.permitir('a'))
+        self.assertNotIn('b', limite.eventos)  # Las claves vencidas no se acumulan en memoria.
+
     def test_first_cohort_interest_travels_with_the_email_signup(self):
         # «Anotarme en la primera tanda» manda el nivel elegido a Make junto con el alta; un nivel inventado se rechaza.
         sent = []
@@ -158,7 +205,7 @@ class ApiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=Path(temp) / 'real.sqlite3',
                                            entorno_dir=root / 'entorno', raw_dir=self.raw,
-                                           subscriptions_url='https://hook.us2.make.com/x',
+                                           subscriptions_url=WEBHOOK_MAKE,
                                            post=lambda url, body: sent.append(body) or 200))
             body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
                     'email': 'persona@example.com', 'consentimiento': True}
@@ -240,6 +287,40 @@ class ApiTests(unittest.TestCase):
         robos = self.get('/api/delitos', barrio='Caballito', periodo='2025-03', tipo='Robo')
         self.assertEqual(robos['maximo'], 1)
 
+    def test_unknown_crime_types_are_not_cached(self):
+        for n in range(5):
+            data = self.get('/api/delitos', barrio='Caballito', periodo='2025-03', tipo=f'inventado-{n}')
+            self.assertEqual((data['maximo'], data['celdas']['features']), (0, []))
+        keys = [k for k in self.ctx.cache if isinstance(k, tuple) and k[0] == 'delitos']
+        self.assertFalse([k for k in keys if k[3] and k[3].startswith('inventado')])
+
+    def test_inputs_are_bounded(self):
+        for path, params in (('/api/mapa/capas', {'barrio': 'Caballito', 'nivel': 'cualquiera'}),
+                             ('/api/delitos', {'barrio': 'Caballito', 'tipo': 'x' * 81}),
+                             ('/api/delitos/concentracion', {'barrio': 'Caballito', 'anio': 10**12}),
+                             ('/api/barrios', {'presupuesto': 10**30}),
+                             ('/api/barrios', {'ambientes': 500}),
+                             ('/api/barrios/Caballito/avisos', {'capas': ['subte'] * 21})):
+            with self.subTest(path=path, params=params):
+                self.assertEqual(self.client.get(path, params=params).status_code, 422)
+
+    def test_disk_errors_do_not_leak_paths(self):
+        with patch.object(self.ctx, 'crime_index', side_effect=FileNotFoundError(f'{self.temp.name}/secreto.csv')):
+            with self.assertLogs('precio_entorno.servidor.delitos', 'ERROR'):
+                response = self.client.get('/api/delitos/concentracion', params={'barrio': 'Caballito'})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn(self.temp.name, response.text)
+        self.assertNotIn('secreto', response.text)
+
+    def test_security_headers_on_pages_and_api(self):
+        for path in ('/', '/api/estado'):
+            headers = self.client.get(path).headers
+            with self.subTest(path=path):
+                self.assertEqual(headers['x-content-type-options'], 'nosniff')
+                self.assertEqual(headers['x-frame-options'], 'DENY')
+                self.assertIn("frame-ancestors 'none'", headers['content-security-policy'])
+                self.assertIn('https://unpkg.com', headers['content-security-policy'])
+
     def test_crimes_refuse_a_file_that_differs_from_the_loaded_one(self):
         with tempfile.TemporaryDirectory() as temp:
             other_raw = Path(temp)
@@ -273,6 +354,32 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 422)
         self.assertEqual(self.client.get('/api/delitos/concentracion', params={
             'barrio': 'Caballito', 'inmueble': 'inexistente'}).status_code, 404)
+
+    def test_listings_not_seen_lately_are_hidden_and_counted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            store = Store(root / 'real.sqlite3')
+            base = {'neighborhood': 'Caballito', 'price': 100_000, 'covered_area': 45, 'rooms': 2,
+                    'url': 'https://example.invalid/x', 'currency': 'USD', 'total_area_m2': None,
+                    'latitude': None, 'longitude': None, 'location_accuracy_m': None}
+            store.ingest([dict(base, id='reciente', captured_at='2026-12-01T12:00:00+00:00'),
+                          dict(base, id='visto-hace-poco', captured_at='2026-11-20T12:00:00+00:00'),
+                          dict(base, id='viejo', captured_at='2026-11-01T12:00:00+00:00')], source='prueba')
+            client = TestClient(create_app(real_path=store.path, demo_path=root / 'demo.sqlite3',
+                                           entorno_dir=Path(self.temp.name) / 'entorno'))
+            state = client.get('/api/estado', params={'modo': 'real'}).json()
+            self.assertEqual(state['avisos'], 2)
+            self.assertEqual({k: state['vigencia'][k] for k in ('dias', 'ocultos', 'referencia')},
+                             {'dias': 21, 'ocultos': 1, 'referencia': '2026-12-01T12:00:00+00:00'})
+            avisos = client.get('/api/barrios/Caballito/avisos', params={'modo': 'real'}).json()['avisos']
+            self.assertEqual(sorted(a['id'] for a in avisos), ['reciente', 'visto-hace-poco'])
+            self.assertEqual({a['visto'] for a in avisos},
+                             {'2026-12-01T12:00:00+00:00', '2026-11-20T12:00:00+00:00'})
+            row = next(r for r in client.get('/api/barrios', params={'modo': 'real'}).json()['barrios']
+                       if r['barrio'] == 'Caballito')
+            self.assertEqual(row['avisos'], 2)
+            demo = client.get('/api/estado').json()
+            self.assertIsNone(demo['vigencia'])
 
     def test_listings_carry_traits_age_and_optional_proximity(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -378,6 +485,36 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/estado').headers['cache-control'], 'no-cache')
         missing = self.client.get('/api/barrios/NoExiste/avisos')
         self.assertEqual((missing.status_code, missing.headers['cache-control']), (404, 'no-store'))
+
+
+class SecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.web = Path(self.temp.name) / 'web'
+        self.web.mkdir()
+        (self.web / 'index.html').write_text('<p>Lüga</p><script>var a = 1;</script>', encoding='utf-8')
+
+    def app(self, **opciones):
+        return TestClient(create_app(entorno_dir=Path(self.temp.name) / 'sin-capas', web_dir=self.web, **opciones))
+
+    def test_inline_script_is_allowed_by_its_hash_and_follows_edits(self):
+        client = self.app()
+        self.assertIn("'sha256-", client.get('/').headers['content-security-policy'])
+        first = client.get('/').headers['content-security-policy']
+        (self.web / 'index.html').write_text('<p>Lüga</p><script>var a = 2; // otro</script>', encoding='utf-8')
+        self.assertNotEqual(client.get('/').headers['content-security-policy'], first)
+
+    def test_published_site_has_no_interactive_docs(self):
+        self.assertEqual(self.app().get('/api/docs').status_code, 200)
+        published = self.app(documentacion=False)
+        self.assertEqual(published.get('/api/docs').status_code, 404)
+        self.assertEqual(published.get('/api/openapi.json').status_code, 404)
+
+    def test_web_folder_publishes_only_the_app(self):
+        web = Path(__file__).resolve().parents[1] / 'web'
+        self.assertEqual(sorted(p.name for p in web.iterdir()), ['app.js', 'index.html', 'styles.css'])
+        self.assertIn('integrity="sha384-', (web / 'index.html').read_text(encoding='utf-8'))
 
 
 class CacheTests(unittest.TestCase):

@@ -15,7 +15,7 @@ class ParkingLocationsTests(unittest.TestCase):
                 dict(name='Cerca', tooltip='Cerca', barrio='Caballito', lat=-34.615, lon=-58.441)]
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, 'resumen.json').write_text('{}')
-            with patch('precio_entorno.api.entorno.load', return_value={'puntos': {'estacionamiento': rows}}), TestClient(create_app(entorno_dir=tmp)) as client:
+            with patch('precio_entorno.entorno.load', return_value={'puntos': {'estacionamiento': rows}}), TestClient(create_app(entorno_dir=tmp)) as client:
                 route = '/api/estacionamientos?barrio=Caballito'
                 self.assertEqual(len(client.get(route).json()['estacionamientos']), 2)
                 data = client.get(route + '&lat=-34.615&lon=-58.44&radio=300').json()

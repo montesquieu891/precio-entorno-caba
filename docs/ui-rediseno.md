@@ -1,6 +1,6 @@
 # Rediseño de la interfaz
 
-Decisiones tomadas con el usuario el 17 y 18 de noviembre de 2026, sobre la maqueta `web/_maqueta.html` (no se publica). Antes y después en `docs/img/rediseno/`. Reemplaza la distribución de `docs/ui.md`; los principios de datos de ese documento siguen vigentes: sin puntajes, precios de publicación y advertencias de cada capa a la vista.
+Decisiones tomadas con el usuario el 17 y 18 de noviembre de 2026, sobre la maqueta `docs/maqueta.html` (fuera de `web/`, así no se publica). Antes y después en `docs/img/rediseno/`. Reemplaza la distribución de `docs/ui.md`; los principios de datos de ese documento siguen vigentes: sin puntajes, precios de publicación y advertencias de cada capa a la vista.
 
 ## Por qué
 

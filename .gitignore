@@ -13,3 +13,7 @@ storage/
 .vercel/
 artifacts/ui-audit/
 .claude/skills/
+# Herramientas de diseño y copias locales de otros asistentes: no son parte del proyecto.
+.taste-skill/
+.codex-attachments/
+.agents/skills/ui-ux-pro-max/

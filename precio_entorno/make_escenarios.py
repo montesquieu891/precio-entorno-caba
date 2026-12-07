@@ -1,7 +1,10 @@
 """Crea por la API de Make los dos escenarios del flujo de alertas.
 
 - «Precio y Entorno CABA - Búsquedas» (webhook): un Router separa `alta` (fila nueva en la
-  pestaña «Búsquedas») y `baja` (marca `activa` = no, desde el enlace del correo).
+  pestaña «Búsquedas» con `activa` = pendiente y un correo con el enlace para confirmarla),
+  `confirmar` (pasa de pendiente a `activa` = si) y `baja` (marca `activa` = no, desde el
+  enlace del correo). Sin confirmar, el escenario de alertas no la lee: nadie recibe avisos
+  que no pidió.
 - «Precio y Entorno CABA - Alertas con Apify» (programado): lee las búsquedas activas sin los
   mails, corre el Actor `precio-entorno-alertas`, registra la corrida en «Corridas» y, por cada
   búsqueda con avisos nuevos, busca el mail en la planilla, manda el correo y agrega una fila por
@@ -11,11 +14,12 @@ El token se lee de MAKE_API_TOKEN y nunca se imprime. La URL del webhook de bús
 en el .env (MAKE_BUSQUEDAS_WEBHOOK_URL), fuera de Git. Los blueprints se arman acá, así el flujo
 queda documentado en el repositorio sin secretos.
 
-Uso: python -m precio_entorno.make_escenarios {encabezados|crear|estado}
+Uso: python -m precio_entorno.make_escenarios {encabezados|crear|actualizar-busquedas|estado}
 """
 
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -118,33 +122,73 @@ def blueprint(name, flow, instant):
 
 # ---------------------------------------------------------------- Escenarios
 
-def searches_blueprint(hook_id):
+def page(title, text):
+    """Página mínima que muestra el webhook después de un clic en un enlace del correo."""
+    return ('<!doctype html><html lang="es"><meta charset="utf-8"><title>Lüga</title>'
+            '<body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem">'
+            f'<h1>{title}</h1><p>{text}</p></body></html>')
+
+
+def confirmation_email(hook_url):
+    """Correo de doble confirmación: sin el clic, la búsqueda queda pendiente y no recibe avisos."""
+    link = f'{hook_url}?tipo=confirmar&id={{{{1.busqueda.id}}}}'
+    return ('<p>Pediste avisos de departamentos nuevos para: <strong>{{1.descripcion}}</strong>.</p>'
+            f'<p><a href="{link}">Confirmar mi alerta</a></p>'
+            '<p>Si no fuiste vos, ignorá este correo: sin confirmar no te vamos a escribir.</p>'
+            '<p style="color:#666;font-size:12px">Lüga. Precios de publicación, no tasaciones.</p>')
+
+
+def searches_blueprint(hook_id, hook_url, team_email):
     b = 'busqueda'
     alta = [
         add_row(3, SHEET_SEARCHES, [
             f'{{{{1.{b}.id}}}}', '{{1.fecha}}', f'{{{{1.{b}.operacion}}}}', f'{{{{1.{b}.barrio}}}}',
             f'{{{{1.{b}.presupuesto}}}}', f'{{{{1.{b}.moneda}}}}', f'{{{{1.{b}.superficie}}}}',
             f'{{{{1.{b}.ambientes}}}}', f'{{{{if(1.{b}.ambientesOMas; "true"; "false")}}}}', '{{1.descripcion}}',
-            '{{1.email}}', 'si', ''], 600, -150, filter_=condition('Alta', '{{1.tipo}}', 'alta')),
-        respond(4, 200, '{"ok": true}', 'application/json', 900, -150),
+            '{{1.email}}', 'pendiente', ''], 600, -300, filter_=condition('Alta', '{{1.tipo}}', 'alta')),
+        # Se responde antes del correo: la web espera poco y el envío no cambia el resultado del alta.
+        respond(4, 200, '{"ok": true}', 'application/json', 900, -300),
+        module(8, 'google-email:sendAnEmail', 4, {
+            'to': ['{{1.email}}'], 'subject': 'Confirmá tu alerta de Lüga · {{1.descripcion}}',
+            'content': confirmation_email(hook_url), 'bodyType': 'rawHtml'},
+            1200, -300, {'__IMTCONN__': CONN['gmail']}),
     ]
-    baja_page = ('<!doctype html><html lang="es"><meta charset="utf-8"><title>Lüga</title>'
-                 '<body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem">'
-                 '<h1>Listo</h1><p>No vas a recibir más avisos de esta búsqueda.</p></body></html>')
+    confirmar = [
+        find_rows(9, [('id', '{{1.id}}'), ('activa', 'pendiente')], 600, 0, limit=1) | {
+            'filter': condition('Confirmar', '{{1.tipo}}', 'confirmar')},
+        module(10, 'google-sheets:updateRow', 2, {
+            'from': 'drive', 'mode': 'select', 'spreadsheetId': f'/{SPREADSHEET}', 'sheetId': SHEET_SEARCHES,
+            'rowNumber': '{{9.`__ROW_NUMBER__`}}', 'includesHeaders': True, 'useColumnHeaders': False,
+            'valueInputOption': 'RAW', 'values': {str(COL['activa']): 'si'}},
+            900, 0, {'__IMTCONN__': CONN['google']}),
+        respond(11, 200, page('Listo', 'Tu alerta quedó activa: te vamos a escribir cuando entre un aviso que encaje.'),
+                'text/html; charset=utf-8', 1200, 0),
+    ]
     baja = [
-        find_rows(5, [('id', '{{1.id}}')], 600, 150, limit=1) | {
+        find_rows(5, [('id', '{{1.id}}')], 600, 300, limit=1) | {
             'filter': condition('Baja', '{{1.tipo}}', 'baja')},
         module(6, 'google-sheets:updateRow', 2, {
             'from': 'drive', 'mode': 'select', 'spreadsheetId': f'/{SPREADSHEET}', 'sheetId': SHEET_SEARCHES,
             'rowNumber': '{{5.`__ROW_NUMBER__`}}', 'includesHeaders': True, 'useColumnHeaders': False,
             'valueInputOption': 'RAW', 'values': {str(COL['activa']): 'no', str(COL['fecha_baja']): NOW}},
-            900, 150, {'__IMTCONN__': CONN['google']}),
-        respond(7, 200, baja_page, 'text/html; charset=utf-8', 1200, 150),
+            900, 300, {'__IMTCONN__': CONN['google']}),
+        respond(7, 200, page('Listo', 'No vas a recibir más avisos de esta búsqueda.'),
+                'text/html; charset=utf-8', 1200, 300),
+    ]
+    # Chequeo de salud (precio_entorno/salud.py): reenvía al equipo el aviso de captura detenida o escenario apagado.
+    # Va por este escenario porque el plan gratuito de Make admite dos activos y este es el que nunca se apaga.
+    salud = [
+        respond(12, 200, '{"ok": true}', 'application/json', 600, 600) | {
+            'filter': condition('Salud', '{{1.tipo}}', 'salud')},
+        module(13, 'google-email:sendAnEmail', 4, {
+            'to': [team_email], 'subject': '{{1.asunto}}', 'content': '{{1.html}}', 'bodyType': 'rawHtml'},
+            900, 600, {'__IMTCONN__': CONN['gmail']}),
     ]
     flow = [
         module(1, 'gateway:CustomWebHook', 1, {}, 0, parameters={'hook': hook_id, 'maxResults': 1}),
         {'id': 2, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
-         'metadata': {'designer': {'x': 300, 'y': 0}}, 'routes': [{'flow': alta}, {'flow': baja}]},
+         'metadata': {'designer': {'x': 300, 'y': 0}},
+         'routes': [{'flow': alta}, {'flow': confirmar}, {'flow': baja}, {'flow': salud}]},
     ]
     return blueprint(NAMES['busquedas'], flow, instant=True)
 
@@ -251,9 +295,16 @@ def save_env(name, value):
     env.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def required_team_email():
+    team_email = env_value('MAKE_EQUIPO_EMAIL')
+    if not team_email:
+        raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el .env: el mail del equipo para avisos de fallo.')
+    return team_email
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('accion', choices=('encabezados', 'crear', 'estado'))
+    parser.add_argument('accion', choices=('encabezados', 'crear', 'actualizar-busquedas', 'estado'))
     args = parser.parse_args()
     if args.accion == 'encabezados':
         bp = headers_blueprint()
@@ -271,20 +322,35 @@ def main():
         call('DELETE', f"scenarios/{scenario['id']}", {'confirmed': 'true'})
         print('Encabezados escritos en «Búsquedas» y «Corridas»; el escenario de un solo uso se borró.')
     elif args.accion == 'crear':
-        team_email = env_value('MAKE_EQUIPO_EMAIL')
-        if not team_email:
-            raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el .env: el mail del equipo para avisos de fallo.')
+        team_email = required_team_email()
         existing = scenarios()
         target = hook()
         save_env('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
         if NAMES['busquedas'] not in existing:
-            existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id']), {'type': 'immediately'})
+            existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id'], target['url'], team_email),
+                                                           {'type': 'immediately'})
         if NAMES['alertas'] not in existing:
             existing[NAMES['alertas']] = create_scenario(
                 alerts_blueprint(target['url'], team_email), {'type': 'indefinitely', 'interval': EVERY_TWO_DAYS})
         for key in ('busquedas', 'alertas'):
             print(existing[NAMES[key]]['id'], NAMES[key])
         print('MAKE_BUSQUEDAS_WEBHOOK_URL quedó en el .env.')
+    elif args.accion == 'actualizar-busquedas':
+        # Reemplaza el blueprint del escenario que ya existe: mismo ID, mismo webhook, mismas filas.
+        scenario = scenarios().get(NAMES['busquedas'])
+        if not scenario:
+            raise SystemExit('No existe el escenario de búsquedas: crealo con «crear».')
+        # Copia del blueprint vigente fuera de Git, para volver atrás si hiciera falta.
+        current = call('GET', f"scenarios/{scenario['id']}/blueprint").get('response', {}).get('blueprint')
+        backup = ROOT / 'data/local' / f"make-busquedas-{datetime.now():%Y%m%d-%H%M}.json"
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_text(json.dumps(current, ensure_ascii=False, indent=1), encoding='utf-8')
+        target = hook()
+        bp = searches_blueprint(target['id'], target['url'], required_team_email())
+        call('PATCH', f"scenarios/{scenario['id']}", {'confirmed': 'true'},
+             {'blueprint': json.dumps(bp, ensure_ascii=False)})
+        print(scenario['id'], NAMES['busquedas'], 'actualizado: altas con confirmación, bajas y avisos de salud al equipo.')
+        print(f'Blueprint anterior guardado en {backup.relative_to(ROOT)}.')
     else:
         for name, s in scenarios().items():
             print(s['id'], name, 'activo' if s['isActive'] else 'inactivo')
