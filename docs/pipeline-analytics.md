@@ -23,12 +23,12 @@ flowchart LR
 | Carpeta en Drive | [Precio y Entorno CABA - Pipeline Analytics](https://drive.google.com/drive/folders/1pjfJG1SbhkOUAdpCSmbQU_yGT7HSaZad) | `01_crudo`, `02_limpio`, `03_tablas_dashboard` |
 | Datos crudos | `01_crudo/avisos_venta_crudo.json` | 4.007 filas de la captura consolidada del 8/11 (inmobiliarias autorizadas, Clarín y Zonaprop), sin contactos de anunciantes |
 | | `01_crudo/delitos_2025_crudo.csv.gz` | Copia comprimida del Mapa del Delito 2025 (17 MB sin comprimir, SHA-256 `1ed67c33…`) |
-| Actor | Apify, cuenta 2, `peerless_anorthite~precio-entorno-analytics` (privado) | `operacion: etl`, `eda` e `inferencia`. Código: [`analytics/main.py`](../precio_entorno/analytics/main.py) (solo entrada y salida de Apify) y un módulo por etapa en [`precio_entorno/analytics/`](../precio_entorno/analytics/) |
+| Actor | Apify, cuenta 2, `peerless_anorthite~precio-entorno-analytics` (privado) | `operacion: etl`, `eda` e `inferencia`. Código: [`actores/analytics/main.py`](../actores/analytics/main.py) (solo entrada y salida de Apify) y un módulo por etapa en [`actores/analytics/`](../actores/analytics/) |
 | Escenario | Make, «Precio y Entorno CABA - Pipeline Analytics» (7037544), a pedido | 9 módulos y 9 operaciones por corrida. Se crea con [`make_pipeline.py`](../precio_entorno/make_pipeline.py) |
 | Planilla | [Precio y Entorno CABA - Tablas del dashboard](https://docs.google.com/spreadsheets/d/1_3s-zpZAvhCGF1nu8WlSihdXZiIwQayb6C8Qk6NWLuM/edit) | Una pestaña por tabla. Make la vacía y la vuelve a escribir en cada corrida, así Looker Studio no pierde la conexión |
 | Dashboard | [Looker Studio: Precio y Entorno CABA - Dashboard Analytics](https://lookerstudio.google.com/reporting/5057b183-22bb-4370-8c23-a47387a9d6f1) (privado, credenciales de lector) | Página 1: indicadores, top 10 de barrios por USD/m² y tabla de barrios. Página 2: histograma, USD/m² por ambientes, correlaciones, dispersión de delitos contra USD/m² y nota de fuentes. Página 4: referencias del modelo (inferencia) |
 
-**Por qué los delitos viajan dentro del Actor.** El CSV oficial pesa 17 MB y Make Free no mueve archivos de más de 5 MB. El Actor no descarga nada: los datos le llegan solo por la entrada, con el SDK. `apify_analytics subir` resume el archivo local por barrio (48 filas: delitos, robos y hurtos, % con arma y comuna, más período y calidad del archivo) después de verificar su SHA-256 contra el documentado en [datos.md](datos.md), y lo deja en la carpeta del Actor como `referencias/delitos_barrio.json`. Con el resumen, el CSV limpio sale idéntico al que daba el archivo completo (comprobado con los 3.806 avisos el 23/11/2026). El resultado de la verificación queda en `delitos_sha256_esperado` del reporte. En Drive queda la copia cruda como referencia. Para otro año de delitos, se reemplaza el archivo local y se vuelve a subir el Actor.
+**Por qué los delitos viajan dentro del Actor.** El CSV oficial pesa 17 MB y Make Free no mueve archivos de más de 5 MB. El Actor no descarga nada: los datos le llegan solo por la entrada, con el SDK. `apify_analytics empaquetar` resume el archivo local por barrio (48 filas: delitos, robos y hurtos, % con arma y comuna, más período y calidad del archivo) después de verificar su SHA-256 contra el documentado en [datos.md](datos.md), y lo publica en la carpeta del Actor como `src/referencias/delitos_barrio.json`, versionado en Git. Con el resumen, el CSV limpio sale idéntico al que daba el archivo completo (comprobado con los 3.806 avisos el 23/11/2026). El resultado de la verificación queda en `delitos_sha256_esperado` del reporte. En Drive queda la copia cruda como referencia. Para otro año de delitos, se reemplaza el archivo local, se vuelve a empaquetar y se sube el Actor.
 
 ## Escenario de Make, módulo por módulo
 
@@ -56,7 +56,7 @@ Si el Actor falla, `run-sync` responde con error y Make corta el flujo antes de 
 
 ## Qué hace cada operación
 
-**ETL** ([`analytics/ETL.py`](../precio_entorno/analytics/ETL.py)):
+**ETL** ([`src/limpieza.py`](../actores/analytics/src/limpieza.py)):
 1. Valida cada aviso con las reglas del importador de la app: barrio de CABA, precio en USD dentro de rango, superficie, ambientes y USD/m² plausibles.
 2. Deja una fila por aviso, la de la captura más reciente.
 3. Marca los posibles duplicados entre fuentes, con la misma regla del modelo: barrio, ambientes, m² y precio redondeados.
@@ -70,7 +70,7 @@ Si el Actor falla, `run-sync` responde con error y Make corta el flujo antes de 
 
 Corrida del 14/11: 4.007 filas leídas, 201 descartadas y 3.806 avisos en 48 barrios, con 444 posibles duplicados.
 
-**EDA** ([`analytics/EDA.py`](../precio_entorno/analytics/EDA.py)):
+**EDA** ([`src/eda.py`](../actores/analytics/src/eda.py)):
 
 | Pestaña | Una fila por | Para el gráfico |
 | --- | --- | --- |
@@ -83,10 +83,10 @@ Corrida del 14/11: 4.007 filas leídas, 201 descartadas y 3.806 avisos en 48 bar
 
 Cada tabla queda además como CSV en el almacén de la corrida en Apify. La de barrios también queda en el dataset, que se exporta a CSV, Excel o JSON desde Apify Console.
 
-**Inferencia** ([`analytics/inference.py`](../precio_entorno/analytics/inference.py) y [`analytics/tooling_business.py`](../precio_entorno/analytics/tooling_business.py)):
+**Inferencia** ([`src/inferencia.py`](../actores/analytics/src/inferencia.py) y [`src/negocio.py`](../actores/analytics/src/negocio.py)):
 
-1. Lee el modelo ya entrenado de su propia carpeta (`modelo/modelo.joblib` y `modelo/evaluacion.json`), que `apify_analytics subir` arma con el artefacto de `data/processed/inferencia/`. No lo crea, no lo baja de un almacén, no entrena ni reajusta. Controla que su SHA-256 coincida con la evaluación y que scikit-learn sea la 1.7.2 del entrenamiento.
-2. Pasa el CSV limpio a las variables del modelo ([`analytics/preprocessing.py`](../precio_entorno/analytics/preprocessing.py)). Solo entra venta en USD. Las coordenadas y la superficie total que el ETL imputó para el dashboard vuelven a quedar como faltantes, igual que en el entrenamiento.
+1. Lee el modelo ya entrenado de su propia carpeta (`src/modelo/modelo.joblib` y `src/modelo/evaluacion.json`, con la ruta anclada a `Path(__file__).parent`), que `apify_analytics empaquetar` publica desde `data/processed/inferencia/`. Si falta, falla con `FileNotFoundError`. No lo crea, no lo baja de un almacén, no entrena ni reajusta. Controla que su SHA-256 coincida con la evaluación y que scikit-learn sea la 1.7.2 del entrenamiento.
+2. Pasa el CSV limpio a las variables del modelo ([`src/entrada.py`](../actores/analytics/src/entrada.py)). Solo entra venta en USD. Las coordenadas y la superficie total que el ETL imputó para el dashboard vuelven a quedar como faltantes, igual que en el entrenamiento.
 3. Estima la referencia de publicación en USD/m² y en USD para cada aviso.
 4. Compara el USD/m² publicado con la referencia. A más de 20 % por debajo es «debajo de la referencia» (revisar primero), a más de 20 % por encima es «encima» y el resto es «cerca». El 20 % es del orden del error del modelo: el 70 % de la prueba quedó dentro de ±20 %.
 
@@ -154,6 +154,7 @@ Los pasos de abajo sirven para rehacerlo o ampliarlo.
 python -m precio_entorno.pipeline_analytics etl data/raw/venta-consolidada-20261108/avisos.json
 python -m precio_entorno.pipeline_analytics eda data/processed/pipeline/dataset_limpio.csv
 python -m precio_entorno.pipeline_analytics inferencia data/processed/pipeline/dataset_limpio.csv
+python -m precio_entorno.apify_analytics empaquetar                # publica el modelo y los delitos en la carpeta del Actor
 python -m precio_entorno.apify_analytics subir --account 2         # sube y construye el Actor, con el modelo y los delitos adentro
 python -m precio_entorno.apify_analytics probar --account 2        # ETL, EDA e inferencia en Apify, como Make
 python -m precio_entorno.make_pipeline crear                  # crea o actualiza el escenario

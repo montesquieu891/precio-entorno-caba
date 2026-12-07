@@ -29,10 +29,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from precio_entorno.analytics.inference import load, predict
-from precio_entorno.comparar_modelos import DEFAULT_DATASET, load_dataset, metrics
-from precio_entorno.inferencia import DEFAULT_OUT
-from precio_entorno.modelo import amenities, comparables, load_listings, load_osm
+from actores.analytics.src.inferencia import load, predict
+from entrenamiento.comparar_modelos import DEFAULT_DATASET, load_dataset, metrics
+from entrenamiento.modelo import amenities, comparables, load_listings, load_osm
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = 'inmobiliarias-autorizadas'
@@ -145,11 +144,10 @@ def load_new():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--modelo', type=Path, default=DEFAULT_OUT)
     parser.add_argument('--reporte', type=Path, default=ROOT / 'reports/validacion_temporal.json')
     parser.add_argument('--salida', type=Path, default=ROOT / 'data/processed/validacion-temporal')
     args = parser.parse_args()
-    bundle = load(args.modelo)
+    bundle = load()  # el modelo publicado en el Actor
     train = load_dataset(DEFAULT_DATASET)
     new, loaded = load_new()
     report = {'modelo_version': bundle.get('version'), 'entrenado_utc': bundle['report']['fecha_utc'],

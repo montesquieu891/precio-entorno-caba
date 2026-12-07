@@ -265,4 +265,4 @@ Antes de extraer o cargar datos, verificá que la autorización por escrito diga
 - [ ] **Conservación:** dónde se guardan los datos y cuándo se eliminan.
 - [ ] **Cita de la fuente** en el informe, o anonimato si lo piden.
 
-Con la autorización confirmada, cargá el archivo en **Datos reales** con el nombre del catálogo y corré el modelo con `python -m precio_entorno.modelo`.
+Con la autorización confirmada, cargá el archivo en **Datos reales** con el nombre del catálogo y corré el modelo con `python -m entrenamiento.modelo`.

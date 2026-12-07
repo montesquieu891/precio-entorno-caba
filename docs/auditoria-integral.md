@@ -837,7 +837,10 @@ La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 
   - `servidor/contexto.py`: datos y cachés;
   - `rutas/`: contratos HTTP.
 - Así cada módulo se prueba sin levantar el servidor, y un cambio en un cálculo no toca el ruteo.
-- Falta hacer lo mismo con el main del Actor de analytics y con `app.py`.
+- Se hizo lo mismo con el main del Actor de analytics:
+  - `main.py` tiene 10 sentencias y una función, y solo usa el SDK;
+  - qué produce cada etapa se decide en `src/etapas.py`, y el cálculo, en los módulos de `src/`.
+- El Actor se entrega en su propio repositorio, así que `app.py` (la app de Streamlit del producto) queda fuera de la unidad evaluada.
 
 **¿Por qué el dato entra por una librería de red y no por el input del Actor? ¿Qué validación se saltean?**
 - En el Actor de analytics, el dato ya entra por `get_input` y sale por `push_data`.
@@ -848,6 +851,7 @@ La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 
   - el tope `maxTotalChargeUsd` y los reintentos de la plataforma;
   - el registro de la corrida: entrada, salida y logs quedan juntos y se pueden reproducir;
   - la separación de credenciales: con red propia, el token viaja en el código y no en la plataforma.
+- Para que el análisis no mezcle unidades, el Actor se entrega solo en `luga-actor-analytics`. Ahí no hay herramientas de despliegue ni de captura, y el único dato que entra es el input.
 
 **¿Cuánto tarda `rounded()` si los datos se multiplican por 10? ¿Qué estructura elimina el bucle interno?**
 - `rounded()` recorre polígonos, anillos y vértices, y toca cada vértice una sola vez. Es lineal en la cantidad de vértices: con 10 veces más datos tarda unas 10 veces más.
@@ -861,7 +865,7 @@ La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 
 - La entrega:
   1. `entrenamiento/` ajusta una vez, con un protocolo único;
   2. guarda `modelo.joblib` y `evaluacion.json` con la versión de scikit-learn, la fecha y el sha256;
-  3. el build copia los dos archivos a la carpeta del Actor;
+  3. `apify_analytics empaquetar` verifica la huella y publica los dos archivos en `src/modelo/` de la carpeta del Actor, versionados en Git;
   4. el Actor verifica el archivo y solo hace `joblib.load`.
 - Reentrenar es un paso aparte, que publica un modelo nuevo solo si no empeora (H4.4).
 
@@ -872,7 +876,32 @@ La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 
 3. ¿Un artefacto de datos ya procesado dentro de la carpeta del Actor (el resumen de delitos por barrio, con su sha256) cuenta como «dato fijo», igual que el modelo?
 4. ¿Podemos volver a correr el análisis antes de la entrega, o recibir el script, para comparar después de cada corrección como pide el informe?
 
+### 8.9 Avance al 7/12/2026 [C]
+
+| Paso | Estado | Dónde |
+| --- | --- | --- |
+| E1 | Hecho: `auditoria-h1` integrada a `main` (PR #53), `api.py` y `analytics/main.py` como cáscaras | `main` |
+| E2 | Hecho para el Actor de analytics. `actores/analytics/` es una carpeta cerrada: `main.py` más `src/`, y solo importa la biblioteca estándar, `apify`, pandas, numpy, joblib, scikit-learn y dos módulos del contrato de datos (`importing`, `descripcion`). El resumen de delitos por barrio entra como artefacto (`src/referencias/delitos_barrio.json`). Todo `.fit` vive en `entrenamiento/`. | `unidades`, b7ed3c6 |
+| E3 | Hecho en el alcance del Actor: 0 funciones con 2+ niveles, contando los generadores de las comprensiones | `unidades`, 8ea46a9 |
+| E4 | Hecho en el Actor: `MODELO = Path(__file__).parent / 'modelo' / 'modelo.joblib'`, `exists()`, `FileNotFoundError` y `joblib.load(MODELO)` directo. Hay un solo modelo publicado y todo el producto lo carga por `inferencia.load()`. **Pendiente fuera del Actor:** el `pickle` de `concentracion.py` (índice de delitos de la web). | `unidades`, b7ed3c6 |
+| E5 | Hecho: se borraron `crime_step`, `crime_color`, `crime_legend`, `lineaEntorno` y `datosEntorno`. `ranking` pasó al cuaderno del benchmark. `tests/test_codigo_muerto.py` corre en la CI. | `unidades`, cdae235 |
+| E6 | Hecho: el webhook ficticio de las pruebas ya no tiene forma de webhook (`https://ficticio.make.com/marcador`). Las URL de `tests/test_api.py` ya no estaban. | `unidades` |
+| E7 | En curso. Repositorio de entrega creado: [montesquieu891/luga-actor-analytics](https://github.com/montesquieu891/luga-actor-analytics), que es la carpeta del Actor exportada con `apify_analytics exportar` y responde la pregunta 1 de 8.8 sin depender del alcance. El Actor se reconstruyó en Apify (cuenta 2) y las tres etapas corren igual que en local: 3806 referencias, USD 0,012 en total. Las reflexiones de 8.7 están al día. Falta reenviar. | `unidades` |
+
+**Medición propia del contenedor del Actor**, con los 11 archivos que copia el Dockerfile:
+
+| Criterio | Antes (8.3) | Ahora |
+| --- | --- | --- |
+| Funciones | 60 | 52 |
+| Funciones con bucles anidados | 5 | 0 |
+| C1: `main` | 31 sentencias | 10 sentencias, 1 función, profundidad 1 |
+| C4: `.fit` | — | 0 |
+| C2 y C6: red, `pickle` y URL | — | 0 |
+
+- El único import que se parece a red es `urllib.parse.urlsplit` en `importing.web_url`. Solo valida el texto de la URL del aviso y no abre conexiones.
+- Las pruebas de `tests/test_actor_analytics.py` fijan estos límites. Si un cambio los rompe, la CI queda en rojo.
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
-- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 337 OK después de H1.6 y 345 OK después de H1.7.
+- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 337 OK después de H1.6 y 345 OK después de H1.7. Con las correcciones de la devolución (§8.9) da 350 OK, más 50 de JS.

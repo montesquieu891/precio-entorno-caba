@@ -121,7 +121,7 @@ class ModelTraitsTest(unittest.TestCase):
     def test_comparacion_y_regresion_usan_los_rasgos(self):
         import warnings
         import numpy as np
-        from precio_entorno.comparar_modelos import feature_sets, load_dataset
+        from entrenamiento.comparar_modelos import feature_sets, load_dataset
         from precio_entorno.efecto_rasgos import effects
         from tests.test_comparar_modelos import synthetic
 

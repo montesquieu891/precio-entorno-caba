@@ -185,64 +185,74 @@ def parse_listings(content, filename, source, operation='venta'):
     report = Report(read=len(rows))
     listings = []
     for raw in rows:
-        if not isinstance(raw, dict) or None in raw:
-            report.invalid['fila'] += 1
+        listing = parse_row(raw, report, operation, source)
+        if listing is None:
             report.discarded += 1
-            continue
-        row = {key(name): item for name, item in raw.items()}
-
-        def get(name, parse, *aliases):
-            return field_value(report, name, value(row, name, *aliases), parse)
-
-        currency = get('currency', lambda x: CURRENCIES[operation][str(x).strip().upper()], 'moneda')
-        price = get('price', lambda x: number(x, minimum=0.01), 'precio')
-        # Sin moneda válida, la venta se sigue controlando contra el rango en USD.
-        price_range = PRICE_RANGES.get((operation, currency or ('USD' if operation == 'venta' else None)))
-        if price is not None and price_range and not price_range[0] <= price <= price_range[1]:
-            report.invalid['price'] += 1
-            price = None
-        listing = {
-            'id': get('listing_id', identifier, 'id'),
-            'url': get('url', web_url, 'enlace'),
-            'captured_at': get('captured_at', lambda x: datetime.fromisoformat(str(x)).isoformat(), 'fecha_captura'),
-            'price': price,
-            'currency': currency,
-            'covered_area': get('covered_area_m2', lambda x: number(
-                x, minimum=COVERED_AREA_M2[0], maximum=COVERED_AREA_M2[1]), 'covered_area', 'superficie_cubierta'),
-            'rooms': get('rooms', lambda x: number(x, minimum=ROOMS[0], maximum=ROOMS[1], whole=True), 'ambientes'),
-            'neighborhood': get('neighborhood', lambda x: BARRIOS[key(x)], 'barrio'),
-        }
-        valid = all(item is not None for item in listing.values())
-        per_m2 = PRICE_PER_M2_RANGES.get((operation, currency))
-        if valid and not per_m2[0] <= listing['price'] / listing['covered_area'] <= per_m2[1]:
-            report.invalid['precio_m2'] += 1
-            valid = False
-        # Expensas mensuales en pesos; el rango descarta un "95.000" leído como 95.
-        listing['expenses'] = get('expenses', lambda x: number(x, minimum=1_000, maximum=10_000_000), 'expensas')
-        listing['total_area_m2'] = get('total_area_m2', lambda x: number(
-            x, minimum=TOTAL_AREA_M2[0], maximum=TOTAL_AREA_M2[1]), 'superficie_total')
-        listing['latitude'] = get('latitude', lambda x: number(x, minimum=-34.73, maximum=-34.52), 'latitud', 'lat')
-        listing['longitude'] = get('longitude', lambda x: number(x, minimum=-58.54, maximum=-58.32), 'longitud', 'lon')
-        listing['location_accuracy_m'] = get('location_accuracy_m', lambda x: number(x, minimum=0.01), 'precision_m')
-        listing['age_years'] = get('age_years', lambda x: number(
-            x, minimum=AGE_YEARS[0], maximum=AGE_YEARS[1], whole=True), 'antiguedad')
-        listing['condition'] = get('condition', lambda x: CONDITIONS[key(x)], 'estado')
-        listing['garages'] = get('garages', lambda x: number(
-            x, minimum=GARAGES[0], maximum=GARAGES[1], whole=True), 'cocheras')
-        listing['floor'] = get('floor', lambda x: number(x, minimum=FLOOR[0], maximum=FLOOR[1], whole=True), 'piso')
-        listing.update({column: get(column, flag, spanish) for column, (spanish, _) in TRAITS.items()})
-        if listing['total_area_m2'] is not None and listing['covered_area'] is not None:
-            if listing['total_area_m2'] < listing['covered_area']:
-                report.invalid['total_area_m2'] += 1
-                listing['total_area_m2'] = None
-        declared_source = value(row, 'source', 'fuente')
-        if declared_source is not None and str(declared_source).strip().casefold() != source:
-            raise ValueError('El archivo declara un catálogo distinto del indicado.')
-        if valid:
-            listings.append(listing)
         else:
-            report.discarded += 1
+            listings.append(listing)
     return listings, report
+
+
+def normalized(raw):
+    """Fila cruda → {nombre de columna normalizado: valor}."""
+    return {key(name): item for name, item in raw.items()}
+
+
+def parse_row(raw, report, operation, source):
+    """Una fila del catálogo → aviso válido, o None si se descarta (el motivo queda en `report`)."""
+    if not isinstance(raw, dict) or None in raw:
+        report.invalid['fila'] += 1
+        return None
+    row = normalized(raw)
+
+    def get(name, parse, *aliases):
+        return field_value(report, name, value(row, name, *aliases), parse)
+
+    currency = get('currency', lambda x: CURRENCIES[operation][str(x).strip().upper()], 'moneda')
+    price = get('price', lambda x: number(x, minimum=0.01), 'precio')
+    # Sin moneda válida, la venta se sigue controlando contra el rango en USD.
+    price_range = PRICE_RANGES.get((operation, currency or ('USD' if operation == 'venta' else None)))
+    if price is not None and price_range and not price_range[0] <= price <= price_range[1]:
+        report.invalid['price'] += 1
+        price = None
+    listing = {
+        'id': get('listing_id', identifier, 'id'),
+        'url': get('url', web_url, 'enlace'),
+        'captured_at': get('captured_at', lambda x: datetime.fromisoformat(str(x)).isoformat(), 'fecha_captura'),
+        'price': price,
+        'currency': currency,
+        'covered_area': get('covered_area_m2', lambda x: number(
+            x, minimum=COVERED_AREA_M2[0], maximum=COVERED_AREA_M2[1]), 'covered_area', 'superficie_cubierta'),
+        'rooms': get('rooms', lambda x: number(x, minimum=ROOMS[0], maximum=ROOMS[1], whole=True), 'ambientes'),
+        'neighborhood': get('neighborhood', lambda x: BARRIOS[key(x)], 'barrio'),
+    }
+    valid = all(item is not None for item in listing.values())
+    per_m2 = PRICE_PER_M2_RANGES.get((operation, currency))
+    if valid and not per_m2[0] <= listing['price'] / listing['covered_area'] <= per_m2[1]:
+        report.invalid['precio_m2'] += 1
+        valid = False
+    # Expensas mensuales en pesos; el rango descarta un "95.000" leído como 95.
+    listing['expenses'] = get('expenses', lambda x: number(x, minimum=1_000, maximum=10_000_000), 'expensas')
+    listing['total_area_m2'] = get('total_area_m2', lambda x: number(
+        x, minimum=TOTAL_AREA_M2[0], maximum=TOTAL_AREA_M2[1]), 'superficie_total')
+    listing['latitude'] = get('latitude', lambda x: number(x, minimum=-34.73, maximum=-34.52), 'latitud', 'lat')
+    listing['longitude'] = get('longitude', lambda x: number(x, minimum=-58.54, maximum=-58.32), 'longitud', 'lon')
+    listing['location_accuracy_m'] = get('location_accuracy_m', lambda x: number(x, minimum=0.01), 'precision_m')
+    listing['age_years'] = get('age_years', lambda x: number(
+        x, minimum=AGE_YEARS[0], maximum=AGE_YEARS[1], whole=True), 'antiguedad')
+    listing['condition'] = get('condition', lambda x: CONDITIONS[key(x)], 'estado')
+    listing['garages'] = get('garages', lambda x: number(
+        x, minimum=GARAGES[0], maximum=GARAGES[1], whole=True), 'cocheras')
+    listing['floor'] = get('floor', lambda x: number(x, minimum=FLOOR[0], maximum=FLOOR[1], whole=True), 'piso')
+    listing.update({column: get(column, flag, spanish) for column, (spanish, _) in TRAITS.items()})
+    if listing['total_area_m2'] is not None and listing['covered_area'] is not None:
+        if listing['total_area_m2'] < listing['covered_area']:
+            report.invalid['total_area_m2'] += 1
+            listing['total_area_m2'] = None
+    declared_source = value(row, 'source', 'fuente')
+    if declared_source is not None and str(declared_source).strip().casefold() != source:
+        raise ValueError('El archivo declara un catálogo distinto del indicado.')
+    return listing if valid else None
 
 
 def usable_pin(item):
@@ -275,7 +285,7 @@ def import_crimes(store, content, filename):
             report.invalid['fila'] += 1
             report.discarded += 1
             continue
-        row = {key(name): item for name, item in raw.items()}
+        row = normalized(raw)
         day = field_value(report, 'fecha', value(row, 'fecha'), crime_date)
         event_id = field_value(report, 'id_mapa', value(row, 'id_mapa'), identifier)
         barrio = field_value(report, 'barrio', value(row, 'barrio'), lambda x: BARRIOS[key(x)])

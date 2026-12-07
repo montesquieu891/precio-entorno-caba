@@ -278,24 +278,3 @@ def bootstrap_mae_delta(rows, baseline, draws=600):
     return np.quantile(sums[samples].sum(axis=1) / sizes[samples].sum(axis=1), [0.025, 0.975])
 
 
-def candidates_by_threshold(candidates):
-    """Cantidad de candidatos con señal que quedan bajo cada umbral de brecha."""
-    return [(threshold, (candidates['gap'].le(threshold) & candidates['proxy']).sum()) for threshold in [-0.15, -0.20, -0.25]]
-
-
-def ranking(oof, k=20):
-    rows, sets = [], {}
-    for (model, scope, fold), block in oof.groupby(['model', 'scope', 'fold']):
-        candidates = block[block['supported'] & ~block['review']].sort_values(['gap', 'row']).drop_duplicates('grupo')
-        top = candidates.head(k)
-        sets[model, scope, fold] = set(top['grupo'])
-        row = {'model': model, 'scope': scope, 'fold': fold, 'top_n': len(top),
-               'precision_proxy': top['proxy'].mean(), 'coverage': block['supported'].mean(),
-               'flags_in_top_without_review': block.sort_values(['gap', 'row']).drop_duplicates('grupo').head(k)['review'].sum()}
-        rows += [{**row, 'threshold': threshold, 'candidates': int(passing)} for threshold, passing in candidates_by_threshold(candidates)]
-    table = pd.DataFrame(rows)
-    for index, row in table.iterrows():
-        top = sets[row['model'], row['scope'], row['fold']]
-        base = sets[BASELINE, 'base', row['fold']]
-        table.loc[index, 'jaccard_vs_eda'] = len(top & base) / len(top | base) if top | base else np.nan
-    return table

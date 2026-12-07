@@ -1,0 +1,351 @@
+{
+ "barrios": [
+  {
+   "barrio": "Agronomía",
+   "delitos_barrio": 302,
+   "robos_hurtos_barrio": 243,
+   "pct_con_arma_barrio": 2.3,
+   "comuna": 15
+  },
+  {
+   "barrio": "Almagro",
+   "delitos_barrio": 4482,
+   "robos_hurtos_barrio": 3836,
+   "pct_con_arma_barrio": 2.3,
+   "comuna": 5
+  },
+  {
+   "barrio": "Balvanera",
+   "delitos_barrio": 7158,
+   "robos_hurtos_barrio": 6048,
+   "pct_con_arma_barrio": 2.7,
+   "comuna": 3
+  },
+  {
+   "barrio": "Barracas",
+   "delitos_barrio": 4412,
+   "robos_hurtos_barrio": 3416,
+   "pct_con_arma_barrio": 10.0,
+   "comuna": 4
+  },
+  {
+   "barrio": "Belgrano",
+   "delitos_barrio": 4115,
+   "robos_hurtos_barrio": 3624,
+   "pct_con_arma_barrio": 2.2,
+   "comuna": 13
+  },
+  {
+   "barrio": "Boedo",
+   "delitos_barrio": 1564,
+   "robos_hurtos_barrio": 1325,
+   "pct_con_arma_barrio": 3.3,
+   "comuna": 5
+  },
+  {
+   "barrio": "Caballito",
+   "delitos_barrio": 5427,
+   "robos_hurtos_barrio": 4724,
+   "pct_con_arma_barrio": 2.2,
+   "comuna": 6
+  },
+  {
+   "barrio": "Chacarita",
+   "delitos_barrio": 1458,
+   "robos_hurtos_barrio": 1202,
+   "pct_con_arma_barrio": 4.5,
+   "comuna": 15
+  },
+  {
+   "barrio": "Coghlan",
+   "delitos_barrio": 489,
+   "robos_hurtos_barrio": 420,
+   "pct_con_arma_barrio": 3.9,
+   "comuna": 12
+  },
+  {
+   "barrio": "Colegiales",
+   "delitos_barrio": 1457,
+   "robos_hurtos_barrio": 1287,
+   "pct_con_arma_barrio": 2.7,
+   "comuna": 13
+  },
+  {
+   "barrio": "Constitución",
+   "delitos_barrio": 3487,
+   "robos_hurtos_barrio": 2747,
+   "pct_con_arma_barrio": 5.5,
+   "comuna": 1
+  },
+  {
+   "barrio": "Flores",
+   "delitos_barrio": 6675,
+   "robos_hurtos_barrio": 5359,
+   "pct_con_arma_barrio": 5.0,
+   "comuna": 7
+  },
+  {
+   "barrio": "Floresta",
+   "delitos_barrio": 1456,
+   "robos_hurtos_barrio": 1209,
+   "pct_con_arma_barrio": 2.7,
+   "comuna": 10
+  },
+  {
+   "barrio": "La Boca",
+   "delitos_barrio": 2300,
+   "robos_hurtos_barrio": 1653,
+   "pct_con_arma_barrio": 8.1,
+   "comuna": 4
+  },
+  {
+   "barrio": "La Paternal",
+   "delitos_barrio": 792,
+   "robos_hurtos_barrio": 644,
+   "pct_con_arma_barrio": 6.1,
+   "comuna": 15
+  },
+  {
+   "barrio": "Liniers",
+   "delitos_barrio": 2263,
+   "robos_hurtos_barrio": 1914,
+   "pct_con_arma_barrio": 4.9,
+   "comuna": 9
+  },
+  {
+   "barrio": "Mataderos",
+   "delitos_barrio": 2677,
+   "robos_hurtos_barrio": 2197,
+   "pct_con_arma_barrio": 7.8,
+   "comuna": 9
+  },
+  {
+   "barrio": "Monte Castro",
+   "delitos_barrio": 938,
+   "robos_hurtos_barrio": 785,
+   "pct_con_arma_barrio": 3.1,
+   "comuna": 10
+  },
+  {
+   "barrio": "Montserrat",
+   "delitos_barrio": 3398,
+   "robos_hurtos_barrio": 2962,
+   "pct_con_arma_barrio": 3.6,
+   "comuna": 1
+  },
+  {
+   "barrio": "Nueva Pompeya",
+   "delitos_barrio": 2492,
+   "robos_hurtos_barrio": 1997,
+   "pct_con_arma_barrio": 9.6,
+   "comuna": 4
+  },
+  {
+   "barrio": "Núñez",
+   "delitos_barrio": 1699,
+   "robos_hurtos_barrio": 1459,
+   "pct_con_arma_barrio": 2.2,
+   "comuna": 13
+  },
+  {
+   "barrio": "Palermo",
+   "delitos_barrio": 9804,
+   "robos_hurtos_barrio": 8716,
+   "pct_con_arma_barrio": 2.7,
+   "comuna": 14
+  },
+  {
+   "barrio": "Parque Avellaneda",
+   "delitos_barrio": 1616,
+   "robos_hurtos_barrio": 1284,
+   "pct_con_arma_barrio": 7.4,
+   "comuna": 9
+  },
+  {
+   "barrio": "Parque Chacabuco",
+   "delitos_barrio": 2706,
+   "robos_hurtos_barrio": 2369,
+   "pct_con_arma_barrio": 3.8,
+   "comuna": 7
+  },
+  {
+   "barrio": "Parque Chas",
+   "delitos_barrio": 423,
+   "robos_hurtos_barrio": 363,
+   "pct_con_arma_barrio": 3.5,
+   "comuna": 15
+  },
+  {
+   "barrio": "Parque Patricios",
+   "delitos_barrio": 2220,
+   "robos_hurtos_barrio": 1759,
+   "pct_con_arma_barrio": 5.7,
+   "comuna": 4
+  },
+  {
+   "barrio": "Puerto Madero",
+   "delitos_barrio": 685,
+   "robos_hurtos_barrio": 555,
+   "pct_con_arma_barrio": 7.3,
+   "comuna": 1
+  },
+  {
+   "barrio": "Recoleta",
+   "delitos_barrio": 5025,
+   "robos_hurtos_barrio": 4461,
+   "pct_con_arma_barrio": 2.9,
+   "comuna": 2
+  },
+  {
+   "barrio": "Retiro",
+   "delitos_barrio": 3720,
+   "robos_hurtos_barrio": 3009,
+   "pct_con_arma_barrio": 6.1,
+   "comuna": 1
+  },
+  {
+   "barrio": "Saavedra",
+   "delitos_barrio": 1989,
+   "robos_hurtos_barrio": 1715,
+   "pct_con_arma_barrio": 3.4,
+   "comuna": 12
+  },
+  {
+   "barrio": "San Cristóbal",
+   "delitos_barrio": 1836,
+   "robos_hurtos_barrio": 1398,
+   "pct_con_arma_barrio": 3.5,
+   "comuna": 3
+  },
+  {
+   "barrio": "San Nicolás",
+   "delitos_barrio": 4289,
+   "robos_hurtos_barrio": 3837,
+   "pct_con_arma_barrio": 2.8,
+   "comuna": 1
+  },
+  {
+   "barrio": "San Telmo",
+   "delitos_barrio": 1875,
+   "robos_hurtos_barrio": 1577,
+   "pct_con_arma_barrio": 4.0,
+   "comuna": 1
+  },
+  {
+   "barrio": "Versalles",
+   "delitos_barrio": 514,
+   "robos_hurtos_barrio": 426,
+   "pct_con_arma_barrio": 3.9,
+   "comuna": 10
+  },
+  {
+   "barrio": "Villa Crespo",
+   "delitos_barrio": 3269,
+   "robos_hurtos_barrio": 2863,
+   "pct_con_arma_barrio": 2.2,
+   "comuna": 15
+  },
+  {
+   "barrio": "Villa Devoto",
+   "delitos_barrio": 2238,
+   "robos_hurtos_barrio": 1908,
+   "pct_con_arma_barrio": 3.1,
+   "comuna": 11
+  },
+  {
+   "barrio": "Villa General Mitre",
+   "delitos_barrio": 1112,
+   "robos_hurtos_barrio": 915,
+   "pct_con_arma_barrio": 3.9,
+   "comuna": 11
+  },
+  {
+   "barrio": "Villa Lugano",
+   "delitos_barrio": 4228,
+   "robos_hurtos_barrio": 2906,
+   "pct_con_arma_barrio": 11.5,
+   "comuna": 8
+  },
+  {
+   "barrio": "Villa Luro",
+   "delitos_barrio": 1104,
+   "robos_hurtos_barrio": 921,
+   "pct_con_arma_barrio": 1.9,
+   "comuna": 10
+  },
+  {
+   "barrio": "Villa Ortúzar",
+   "delitos_barrio": 571,
+   "robos_hurtos_barrio": 465,
+   "pct_con_arma_barrio": 3.9,
+   "comuna": 15
+  },
+  {
+   "barrio": "Villa Pueyrredón",
+   "delitos_barrio": 1131,
+   "robos_hurtos_barrio": 979,
+   "pct_con_arma_barrio": 2.1,
+   "comuna": 12
+  },
+  {
+   "barrio": "Villa Real",
+   "delitos_barrio": 440,
+   "robos_hurtos_barrio": 369,
+   "pct_con_arma_barrio": 7.0,
+   "comuna": 10
+  },
+  {
+   "barrio": "Villa Riachuelo",
+   "delitos_barrio": 577,
+   "robos_hurtos_barrio": 472,
+   "pct_con_arma_barrio": 7.8,
+   "comuna": 8
+  },
+  {
+   "barrio": "Villa Santa Rita",
+   "delitos_barrio": 904,
+   "robos_hurtos_barrio": 757,
+   "pct_con_arma_barrio": 4.0,
+   "comuna": 11
+  },
+  {
+   "barrio": "Villa Soldati",
+   "delitos_barrio": 2980,
+   "robos_hurtos_barrio": 2312,
+   "pct_con_arma_barrio": 16.4,
+   "comuna": 8
+  },
+  {
+   "barrio": "Villa Urquiza",
+   "delitos_barrio": 2405,
+   "robos_hurtos_barrio": 2018,
+   "pct_con_arma_barrio": 2.5,
+   "comuna": 12
+  },
+  {
+   "barrio": "Villa del Parque",
+   "delitos_barrio": 1299,
+   "robos_hurtos_barrio": 1136,
+   "pct_con_arma_barrio": 3.9,
+   "comuna": 11
+  },
+  {
+   "barrio": "Vélez Sarsfield",
+   "delitos_barrio": 1071,
+   "robos_hurtos_barrio": 904,
+   "pct_con_arma_barrio": 2.8,
+   "comuna": 10
+  }
+ ],
+ "calidad": {
+  "archivo": "delitos_2025.csv",
+  "sha256": "1ed67c3346eb4f42635cc44bc78e00ec2b023370f1ff6df0e7f309c72a6b45df",
+  "filas_leidas": 133203,
+  "filas_validas": 130418,
+  "periodo": [
+   "2025-01-01",
+   "2025-12-31"
+  ],
+  "hechos_registrados": 130418
+ }
+}

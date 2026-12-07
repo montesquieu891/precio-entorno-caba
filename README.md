@@ -43,13 +43,13 @@ flowchart LR
 | --- | --- |
 | Qué es | Un solo Actor privado, en Python 3.13 con el SDK de Apify, que hace las tres etapas del análisis. Make lo llama por `run-sync` y recibe el resultado en la misma respuesta |
 | Dónde | Cuenta 2 de Apify: `peerless_anorthite~precio-entorno-analytics` (ID `enW521Ne2ayG3JKZL`) |
-| Código | [`precio_entorno/analytics/`](precio_entorno/analytics/) y su configuración en [`actores/analytics/.actor/`](actores/analytics/.actor/) |
+| Código | [`actores/analytics/`](actores/analytics/): `main.py` solo orquesta (get_input → etapas → push_data), la lógica está en `src/` y la configuración en `.actor/` |
 | Entrada | `operacion` (`etl`, `eda` o `inferencia`) y el archivo en `contenidoBase64`. Los datos entran solo por la entrada, con el SDK: no descarga nada |
 | Salida | `etl`: CSV limpio sin nulls. `eda`: seis tablas para Sheets. `inferencia`: referencia de publicación de cada aviso y la lista para revisar primero |
-| Modelo | HistGradientBoosting ya entrenado, guardado en la carpeta del Actor (`modelo/`). El Actor no entrena: verifica la huella y la versión de scikit-learn, y predice |
-| Delitos | Resumen por barrio del Mapa del Delito 2025, también en su carpeta (`referencias/`), armado desde el archivo oficial verificado |
+| Modelo | HistGradientBoosting ya entrenado, versionado en la carpeta del Actor (`src/modelo/modelo.joblib`, ruta anclada a `__file__`). El Actor no entrena: verifica que exista, su huella y la versión de scikit-learn, y predice |
+| Delitos | Resumen por barrio del Mapa del Delito 2025, también en su carpeta (`src/referencias/`), armado desde el archivo oficial verificado |
 | Costo | Prueba del 23/11/2026: ETL, EDA e inferencia, unos USD 0,0055 las tres corridas. Detalle de la inferencia en [Costo de una corrida de inferencia](#costo-de-una-corrida-de-inferencia) |
-| Cómo correrlo | `python -m precio_entorno.apify_analytics subir --account 2` lo sube y construye; `probar` corre las tres etapas como Make. En Make: **Run once** en el escenario |
+| Cómo correrlo | `python -m precio_entorno.apify_analytics empaquetar` publica el modelo entrenado y los delitos en la carpeta del Actor; `subir --account 2` lo sube y construye; `probar` corre las tres etapas como Make. En Make: **Run once** en el escenario |
 
 El detalle de cada módulo, el código del Actor y cómo publicarlo están en [Pipeline Analytics con Make, Apify y Looker Studio](#pipeline-analytics-con-make-apify-y-looker-studio) y en [docs/pipeline-analytics.md](docs/pipeline-analytics.md).
 
@@ -57,13 +57,19 @@ El detalle de cada módulo, el código del Actor y cómo publicarlo están en [P
 
 ```text
 precio-entorno-caba/
-├── actores/analytics/.actor/      # Actor de Apify: actor.json, input_schema.json, Dockerfile, requirements.txt
-├── precio_entorno/                # Paquete de Python
-│   ├── analytics/                 # Código del Actor: main.py, ETL.py, preprocessing.py, EDA.py,
-│   │                              #   inference.py, tooling_business.py
-│   ├── inferencia.py              # Entrenamiento del modelo operativo (no entra al Actor)
-│   ├── benchmark_inmobiliario.py  # Comparación de cinco familias de modelos
-│   ├── apify_analytics.py         # Sube, construye y prueba el Actor
+├── actores/analytics/             # Actor de Apify de analytics, una carpeta cerrada
+│   ├── main.py                    # Solo orquesta: get_input → src/etapas → push_data
+│   ├── src/                       # etapas, limpieza (ETL), entrada, eda, inferencia, negocio
+│   │   ├── modelo/                # modelo.joblib y evaluacion.json ya entrenados (versionados)
+│   │   └── referencias/           # Delitos por barrio, resumidos del archivo oficial
+│   └── .actor/                    # actor.json, input_schema.json, Dockerfile, requirements.txt
+├── entrenamiento/                 # Todo lo que ajusta modelos (.fit); nunca entra a un Actor
+│   ├── entrenar.py                # Entrena el modelo operativo y guarda el artefacto con su huella
+│   ├── modelo.py                  # Dataset del modelo y referencia por comparables
+│   ├── comparar_modelos.py        # Seis modelos con la misma partición
+│   └── benchmark_inmobiliario.py  # Benchmark auditado de cinco familias
+├── precio_entorno/                # Paquete de Python del producto
+│   ├── apify_analytics.py         # Publica el modelo en el Actor, lo sube, lo construye y lo prueba
 │   ├── make_pipeline.py           # Crea o actualiza el escenario de Make
 │   ├── api.py                     # Servidor de la interfaz web
 │   └── ...                        # Importación, alertas, entorno, radar, ANOVA
@@ -85,16 +91,16 @@ precio-entorno-caba/
 
 | Etapa | Función | Entrada | Salida | Qué hace |
 | --- | --- | --- | --- | --- |
-| Entrada | [`preprocessing.read_input`](precio_entorno/analytics/preprocessing.py) | Entrada del Actor | Operación y archivo en bytes | Valida la operación y decodifica `contenidoBase64`. Rechaza cualquier otra fuente |
-| ETL | [`ETL.etl`](precio_entorno/analytics/ETL.py) | Avisos crudos (JSON o CSV) y delitos por barrio | CSV limpio (25 columnas, sin nulls) y reporte de calidad | Valida avisos, deja la captura más reciente, marca posibles duplicados entre fuentes, imputa y marca nulls, suma delitos por barrio |
-| ETL | [`ETL.crimes_summary`](precio_entorno/analytics/ETL.py) | `delitos_2025.csv` oficial | Resumen por barrio (JSON) | Corre fuera del Actor al subirlo: totales por barrio y SHA-256 del archivo |
-| EDA | [`EDA.eda`](precio_entorno/analytics/EDA.py) | CSV limpio | Seis tablas | Resumen, barrios, ambientes, fuentes, distribución y correlaciones para el dashboard |
-| Preprocessing | [`preprocessing.model_frame`](precio_entorno/analytics/preprocessing.py) | CSV limpio | Avisos en USD con los nombres del modelo | Renombra, deja solo venta en USD y devuelve como faltantes las imputaciones del dashboard. No ajusta nada |
-| Inferencia | [`inference.load`](precio_entorno/analytics/inference.py) | Carpeta `modelo/` del Actor | Modelo listo para predecir | Verifica SHA-256 y versión de scikit-learn antes de cargar |
-| Inferencia | [`inference.predict_clean`](precio_entorno/analytics/inference.py) | CSV limpio y modelo | Referencia por aviso | Una sola pasada por el pipeline guardado: referencia en USD/m² y en USD |
-| Negocio | [`tooling_business.compare_with_reference`](precio_entorno/analytics/tooling_business.py) | Avisos y referencias | Tabla ordenada con lectura | Diferencia % y lectura (debajo, cerca o encima, con umbral de ±20 %) |
-| Negocio | [`tooling_business.to_review`](precio_entorno/analytics/tooling_business.py) | Tabla con lectura | Lista para revisar primero | Los avisos debajo de la referencia, del más bajo al menos |
-| Salida | [`tooling_business.sheets_body`](precio_entorno/analytics/tooling_business.py) y `predictions_body` | Tablas | Cuerpo de `values:batchUpdate` | Lo que Make escribe en Google Sheets |
+| Entrada | [`entrada.read_input`](actores/analytics/src/entrada.py) | Entrada del Actor | Operación y archivo en bytes | Valida la operación y decodifica `contenidoBase64`. Rechaza cualquier otra fuente |
+| ETL | [`limpieza.etl`](actores/analytics/src/limpieza.py) | Avisos crudos (JSON o CSV) y delitos por barrio | CSV limpio (25 columnas, sin nulls) y reporte de calidad | Valida avisos, deja la captura más reciente, marca posibles duplicados entre fuentes, imputa y marca nulls, suma delitos por barrio |
+| ETL | [`eda_delitos.barrio_summary`](precio_entorno/eda_delitos.py) | `delitos_2025.csv` oficial | Resumen por barrio (JSON) | Corre fuera del Actor al subirlo: totales por barrio y SHA-256 del archivo |
+| EDA | [`eda.eda`](actores/analytics/src/eda.py) | CSV limpio | Seis tablas | Resumen, barrios, ambientes, fuentes, distribución y correlaciones para el dashboard |
+| Preprocessing | [`entrada.model_frame`](actores/analytics/src/entrada.py) | CSV limpio | Avisos en USD con los nombres del modelo | Renombra, deja solo venta en USD y devuelve como faltantes las imputaciones del dashboard. No ajusta nada |
+| Inferencia | [`inferencia.load`](actores/analytics/src/inferencia.py) | Carpeta `modelo/` del Actor | Modelo listo para predecir | Verifica SHA-256 y versión de scikit-learn antes de cargar |
+| Inferencia | [`inferencia.predict_clean`](actores/analytics/src/inferencia.py) | CSV limpio y modelo | Referencia por aviso | Una sola pasada por el pipeline guardado: referencia en USD/m² y en USD |
+| Negocio | [`negocio.compare_with_reference`](actores/analytics/src/negocio.py) | Avisos y referencias | Tabla ordenada con lectura | Diferencia % y lectura (debajo, cerca o encima, con umbral de ±20 %) |
+| Negocio | [`negocio.to_review`](actores/analytics/src/negocio.py) | Tabla con lectura | Lista para revisar primero | Los avisos debajo de la referencia, del más bajo al menos |
+| Salida | [`negocio.sheets_body`](actores/analytics/src/negocio.py) y `predictions_body` | Tablas | Cuerpo de `values:batchUpdate` | Lo que Make escribe en Google Sheets |
 
 **Modelo seleccionado: HistGradientBoosting.** Se compararon cinco familias con validación anidada por grupos sobre 3.806 avisos de 48 barrios ([memoria matemática](docs/memoria-matematica.md), [resultados auditados](reports/benchmark-auditado/resultados.md)):
 
@@ -107,7 +113,7 @@ precio-entorno-caba/
 | Ridge | 524,5 | 0,521 | 15,5 % |
 | Mediana de comparables (referencia) | 585,6 | 0,407 | 17,1 % |
 
-Por qué: tuvo el menor error en las tres métricas, maneja de forma nativa los faltantes y las categorías (barrio, inmobiliaria), y entrena en segundos. Random Forest quedó cerca, con más error y casi el doble de tiempo por pliegue (12,2 s contra 6,9 s); MLP y KNN tuvieron más error; Ridge, lineal, no capta las interacciones entre superficie, ubicación y barrio. El modelo que usa el Actor es un HGB operativo (pérdida absoluta, 300 iteraciones, tasa 0,05, 21 variables numéricas y 2 categóricas), entrenado fuera del Actor con `python -m precio_entorno.inferencia entrenar`.
+Por qué: tuvo el menor error en las tres métricas, maneja de forma nativa los faltantes y las categorías (barrio, inmobiliaria), y entrena en segundos. Random Forest quedó cerca, con más error y casi el doble de tiempo por pliegue (12,2 s contra 6,9 s); MLP y KNN tuvieron más error; Ridge, lineal, no capta las interacciones entre superficie, ubicación y barrio. El modelo que usa el Actor es un HGB operativo (pérdida absoluta, 300 iteraciones, tasa 0,05, 21 variables numéricas y 2 categóricas), entrenado fuera del Actor con `python -m entrenamiento.entrenar entrenar`.
 
 ## Contrato del actor de inferencia
 
@@ -410,7 +416,7 @@ El piloto del 7 de noviembre de 2026 capturó 50 avisos por inmobiliaria en `dat
 `python -m precio_entorno.osm_apify` muestra el plan de extracción de OpenStreetMap: categorías, cuenta de Apify y tope de gasto de cada corrida. Agregá `--ejecutar` para correrlo. Cada corrida usa una sola cuenta, verifica la tarifa vigente y respeta un tope de puntos y de USD. La extracción del 7 de noviembre de 2026 costó USD 9,09 y está en `data/raw/osm-20261107/`. Parques, escuelas y hospitales se completaron con datasets oficiales gratuitos de Buenos Aires Data, que se convierten con `python -m precio_entorno.badata_poi`. El modelo usa ambas fuentes:
 
 ```powershell
-python -m precio_entorno.modelo data/raw/inmobiliarias-20261107/avisos.json --catalogo inmobiliarias-autorizadas --pines-aproximados --osm data/raw/osm-20261107 data/processed/poi-badata
+python -m entrenamiento.modelo data/raw/inmobiliarias-20261107/avisos.json --catalogo inmobiliarias-autorizadas --pines-aproximados --osm data/raw/osm-20261107 data/processed/poi-badata
 ```
 
 Con esos puntos de interés, el modelo inmobiliario alcanza su mejor error (488 USD/m² en la partición de prueba) y los delitos registrados ya no aportan. El detalle está en [docs/datos.md](docs/datos.md) y [docs/modelo.md](docs/modelo.md).
@@ -452,15 +458,15 @@ python -m precio_entorno.eda_delitos
 El [pipeline del modelo](docs/modelo.md) cruza los avisos con los delitos de los 12 meses previos a cada captura, por barrio y en un radio de 500 m cuando el pin lo permite. Compara el MAE en USD/m² de la mediana de comparables, un modelo inmobiliario y el mismo modelo con entorno, con la misma partición por aviso, y lo contrasta con un placebo. Con la base ampliada del 8 de noviembre de 2026 (3.806 avisos: inmobiliarias, Clarín y Zonaprop), el cruce por barrio no muestra ningún aporte de los delitos registrados. Con pines aproximados, el pequeño aporte inicial desaparece al sumar transporte, parques, hospitales, escuelas y gastronomía cercanos. Los posibles duplicados entre fuentes comparten grupo en la partición. El mejor modelo tiene un MAE de 469 USD/m² en la validación cruzada. El detalle está en [docs/modelo.md](docs/modelo.md).
 
 ```powershell
-python -m precio_entorno.modelo data/raw/<carpeta>/avisos.json --catalogo zonaprop
+python -m entrenamiento.modelo data/raw/<carpeta>/avisos.json --catalogo zonaprop
 ```
 
 ### Comparación de seis modelos
 
-`precio_entorno.comparar_modelos` entrena seis modelos de scikit-learn con la misma partición: regresión lineal, árbol de decisión, random forest, HistGradientBoosting, MLP y ElasticNet. La mediana de comparables queda como referencia. Ganan los ensambles: HistGradientBoosting llega a 469 USD/m² en la validación cruzada, y a 410 al sumar antigüedad y cocheras. Los resultados y su lectura están en [docs/modelo.md](docs/modelo.md#comparación-de-seis-modelos--14-de-noviembre-de-2026).
+`entrenamiento.comparar_modelos` entrena seis modelos de scikit-learn con la misma partición: regresión lineal, árbol de decisión, random forest, HistGradientBoosting, MLP y ElasticNet. La mediana de comparables queda como referencia. Ganan los ensambles: HistGradientBoosting llega a 469 USD/m² en la validación cruzada, y a 410 al sumar antigüedad y cocheras. Los resultados y su lectura están en [docs/modelo.md](docs/modelo.md#comparación-de-seis-modelos--14-de-noviembre-de-2026).
 
 ```powershell
-python -m precio_entorno.comparar_modelos --control-inmobiliaria
+python -m entrenamiento.comparar_modelos --control-inmobiliaria
 ```
 
 ## Datos reales en la app y validación
@@ -535,19 +541,20 @@ El escenario se crea o actualiza con `python -m precio_entorno.make_pipeline cre
 
 ### Código fuente del Actor
 
-El Actor es **solo de inferencia**: usa el modelo ya entrenado y nunca entrena ni itera por lotes. El entrenamiento está en [`precio_entorno/inferencia.py`](precio_entorno/inferencia.py), que no entra al Actor.
+El Actor es **solo de inferencia**: usa el modelo ya entrenado y nunca entrena ni itera por lotes. El entrenamiento está en [`entrenamiento/entrenar.py`](entrenamiento/entrenar.py), que no entra al Actor.
 
 | Archivo | Qué hace |
 | --- | --- |
 | [`actores/analytics/.actor/`](actores/analytics/.actor/) | `actor.json`, `input_schema.json`, `Dockerfile` y `requirements.txt` del Actor |
-| [`analytics/main.py`](precio_entorno/analytics/main.py) | Solo arma el Actor con el SDK: lee la entrada, publica en el dataset, guarda registros y deja el estado |
-| [`analytics/ETL.py`](precio_entorno/analytics/ETL.py) | Avisos crudos + delitos por barrio → CSV limpio sin nulls y reporte de calidad |
-| [`analytics/preprocessing.py`](precio_entorno/analytics/preprocessing.py) | Decodifica la entrada, lee el CSV limpio y lo pasa a las variables del modelo, sin ajustar nada |
-| [`analytics/EDA.py`](precio_entorno/analytics/EDA.py) | Tablas del dashboard: resumen, barrios, ambientes, fuentes, distribución y correlaciones |
-| [`analytics/inference.py`](precio_entorno/analytics/inference.py) | Carga el modelo (controla SHA-256 y versión de scikit-learn) y estima la referencia de publicación |
-| [`analytics/tooling_business.py`](precio_entorno/analytics/tooling_business.py) | Compara el USD/m² publicado con la referencia, ordena qué revisar primero y arma los cuerpos para Google Sheets |
+| [`actores/analytics/main.py`](actores/analytics/main.py) | Solo orquesta (10 sentencias, una función): lee la entrada con el SDK, llama a la etapa y publica lo que devuelve |
+| [`src/etapas.py`](actores/analytics/src/etapas.py) | Qué produce cada operación (`etl`, `eda`, `inferencia`): registros, filas del dataset y mensaje de estado |
+| [`src/limpieza.py`](actores/analytics/src/limpieza.py) | Avisos crudos + delitos por barrio → CSV limpio sin nulls y reporte de calidad |
+| [`src/entrada.py`](actores/analytics/src/entrada.py) | Decodifica la entrada, lee el CSV limpio y lo pasa a las variables del modelo, sin ajustar nada |
+| [`src/eda.py`](actores/analytics/src/eda.py) | Tablas del dashboard: resumen, barrios, ambientes, fuentes, distribución y correlaciones |
+| [`src/inferencia.py`](actores/analytics/src/inferencia.py) | Carga el modelo (controla SHA-256 y versión de scikit-learn) y estima la referencia de publicación |
+| [`src/negocio.py`](actores/analytics/src/negocio.py) | Compara el USD/m² publicado con la referencia, ordena qué revisar primero y arma los cuerpos para Google Sheets |
 
-La entrada `operacion` elige la etapa: `etl`, `eda` o `inferencia`. El archivo entra solo por `contenidoBase64`, con el SDK: el Actor no descarga nada. El modelo entrenado (`modelo/`) y el resumen de delitos por barrio (`referencias/delitos_barrio.json`) viajan ya hechos en la carpeta del Actor: `subir` los arma desde `data/processed/inferencia/` y `data/raw/delitos_2025.csv` después de verificar sus huellas, y no van a Git. `main.py` solo usa el SDK (`get_input`, `push_data`, `set_value`, `set_status_message`) e importa la lógica. El Dockerfile copia solo los módulos que el Actor importa, y `tests/test_actor_analytics.py` controla las cuatro reglas: datos solo por el SDK, sin entrenamiento, modelo en la carpeta y `main.py` sin lógica.
+La entrada `operacion` elige la etapa: `etl`, `eda` o `inferencia`. El archivo entra solo por `contenidoBase64`, con el SDK: el Actor no descarga nada. El modelo entrenado (`src/modelo/`) y el resumen de delitos por barrio (`src/referencias/delitos_barrio.json`) están versionados en la carpeta del Actor: `empaquetar` los publica desde `data/processed/inferencia/` y `data/raw/delitos_2025.csv` después de verificar sus huellas. Las dos rutas están ancladas a `Path(__file__).parent`, se controla que existan y, si faltan, el Actor falla con `FileNotFoundError`. `main.py` solo usa el SDK (`get_input`, `push_data`, `set_value`, `set_status_message`) e importa la lógica. El Actor no importa nada de Lüga salvo el contrato de avisos (`importing.py` y `descripcion.py`), y `tests/test_actor_analytics.py` controla las reglas: datos solo por el SDK, sin entrenamiento, modelo con ruta anclada y `main.py` con a lo sumo 30 sentencias, 3 funciones y un nivel de bucle.
 
 ```powershell
 python -m precio_entorno.pipeline_analytics etl data/raw/venta-consolidada-20261108/avisos.json
@@ -558,8 +565,18 @@ python -m precio_entorno.pipeline_analytics inferencia data/processed/pipeline/d
 Para publicarlo en Apify (cuenta 2), con el modelo y los delitos dentro del Actor:
 
 ```powershell
+python -m precio_entorno.apify_analytics empaquetar
 python -m precio_entorno.apify_analytics subir --account 2
 python -m precio_entorno.apify_analytics probar --account 2
+```
+
+El Actor también se entrega solo, sin el resto de Lüga, en
+[montesquieu891/luga-actor-analytics](https://github.com/montesquieu891/luga-actor-analytics).
+Es una copia exacta de lo que se sube a Apify. Para regenerarlo, se exporta sobre un clon de ese
+repositorio y se hace commit:
+
+```powershell
+python -m precio_entorno.apify_analytics exportar --destino ..\luga-actor-analytics
 ```
 
 ## Radar de tendencias barriales
@@ -586,4 +603,4 @@ Las pruebas cubren la importación, las alertas, el pipeline de Analytics y las 
 
 [PatternTree](https://github.com/carcruz97/PatternTree) clasifica cada línea de código por sus imports y estima la complejidad contando bucles anidados. Ninguna función del repositorio tiene un bucle dentro de otro: cuando un recorrido necesita dos niveles, el de adentro es una función propia con nombre. Un resultado necesita aclaración:
 
-- **Llamadas a Apify.** [precio_entorno/apify_client.py](precio_entorno/apify_client.py) es un cliente propio de la API REST de Apify escrito con `urllib` de la librería estándar. PatternTree solo reconoce como SDK + API los paquetes `apify`, `apify_client`, `requests`, `httpx`, `aiohttp` y `fastapi`, así que esas llamadas figuran como lógica. El uso del SDK se ve en [precio_entorno/actor_main.py](precio_entorno/actor_main.py) y [precio_entorno/analytics/main.py](precio_entorno/analytics/main.py) (`from apify import Actor`), y los endpoints en [precio_entorno/api.py](precio_entorno/api.py).
+- **Llamadas a Apify.** [precio_entorno/apify_client.py](precio_entorno/apify_client.py) es un cliente propio de la API REST de Apify escrito con `urllib` de la librería estándar. PatternTree solo reconoce como SDK + API los paquetes `apify`, `apify_client`, `requests`, `httpx`, `aiohttp` y `fastapi`, así que esas llamadas figuran como lógica. El uso del SDK se ve en [precio_entorno/actor_main.py](precio_entorno/actor_main.py) y [actores/analytics/main.py](actores/analytics/main.py) (`from apify import Actor`), y los endpoints en [precio_entorno/api.py](precio_entorno/api.py).

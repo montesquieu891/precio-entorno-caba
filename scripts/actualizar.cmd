@@ -9,7 +9,7 @@ set PY="C:\Users\Usuario\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFound
 if not exist data\local mkdir data\local
 echo ===== %date% %time% venta >> data\local\actualizar.log
 set INFERENCIA=
-if exist data\processed\inferencia\evaluacion.json set INFERENCIA=--modelo data/processed/inferencia
+if exist actores\analytics\src\modelo\modelo.joblib set INFERENCIA=--inferencia
 %PY% -m precio_entorno.actualizar --operacion venta --autorizacion-confirmada --barrido-cada-dias 7 %INFERENCIA% >> data\local\actualizar.log 2>&1
 echo ===== %date% %time% alquiler >> data\local\actualizar.log
 if exist data\local\real-alquiler.sqlite3 %PY% -m precio_entorno.actualizar --operacion alquiler --autorizacion-confirmada --barrido-cada-dias 7 >> data\local\actualizar.log 2>&1

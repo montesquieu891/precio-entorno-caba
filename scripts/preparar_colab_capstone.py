@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'data/processed/colab-capstone/capstone_bundle.zip'
 SOURCES = [
-    'precio_entorno/__init__.py', 'precio_entorno/benchmark_inmobiliario.py',
+    'precio_entorno/__init__.py', 'entrenamiento/__init__.py', 'entrenamiento/benchmark_inmobiliario.py',
     'precio_entorno/auditoria_estadistica.py', 'precio_entorno/anova_barrios.py',
     'data/processed/eda-colab/eda_bundle.zip',
     'data/processed/auditoria-estadistica/predicciones_oof.csv',
@@ -20,8 +20,9 @@ SOURCES = [
 def build(out=OUT):
     sources = {name: (ROOT / name).read_bytes() for name in SOURCES}
     audit = json.loads(sources['reports/benchmark-auditado/manifiesto.json'])
+    code = {Path(path).name: content for path, content in sources.items() if path.endswith('.py')}
     for name, digest in audit['codigo_sha256'].items():
-        if hashlib.sha256(sources[f'precio_entorno/{name}']).hexdigest() != digest:
+        if hashlib.sha256(code[name]).hexdigest() != digest:
             raise ValueError(f'Cambió {name}; regenerá la auditoría antes de empaquetar.')
     for path, digest in [
         ('data/processed/eda-colab/eda_bundle.zip', audit['datos']['sha256_bundle']),

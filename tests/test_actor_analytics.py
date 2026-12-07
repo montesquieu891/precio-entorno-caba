@@ -1,6 +1,8 @@
-"""Actor de Analytics: inferencia sin entrenamiento, lectura de negocio y archivos que entran al Actor.
+"""Actor de Analytics: una carpeta cerrada que solo orquesta, lee por el SDK y carga un modelo ya hecho.
 
-Todos los avisos son ficticios.
+Las pruebas de empaquetado son el control propio de los criterios de la devolución técnica (C1 a C5):
+el main solo orquesta, el dato entra y sale por el SDK, no hay entrenamiento y el modelo se carga
+desde una ruta anclada a la carpeta del Actor. Todos los avisos son ficticios.
 """
 
 import ast
@@ -8,7 +10,10 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,62 +22,58 @@ from unittest import mock
 import joblib
 import pandas as pd
 
+from actores.analytics.src import entrada, inferencia, limpieza, negocio
+from actores.analytics.src.entrada import model_frame
 from precio_entorno import apify_analytics
-from precio_entorno.analytics import inference, tooling_business
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / 'precio_entorno'
-TRAINING = {'inferencia', 'modelo', 'comparar_modelos', 'auditoria_estadistica', 'benchmark_inmobiliario'}
+ACTOR = ROOT / 'actores/analytics'
+SHARED = ('precio_entorno/__init__.py', 'precio_entorno/importing.py', 'precio_entorno/descripcion.py')
+THIRD_PARTY = {'apify', 'joblib', 'numpy', 'pandas', 'sklearn'}
+LOOPS = (ast.For, ast.AsyncFor, ast.While)
+COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 
-def imports(path):
-    """Módulos de `precio_entorno` que importa un archivo."""
-    found = set()
-    for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            # `from precio_entorno.analytics import EDA` importa el submódulo analytics.EDA.
-            names = [node.module] + [f'{node.module}.{a.name}' for a in node.names]
-        elif isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
-        else:
-            names = []
-        found |= {n.split('.', 1)[1] for n in names if n.startswith('precio_entorno.')}
-    return {m for m in found if (PACKAGE / (m.replace('.', '/') + '.py')).exists()
-            or (PACKAGE / m.replace('.', '/')).is_dir()}
+def actor_files():
+    """Código que corre en el Actor: main.py, src/ y el contrato de avisos que comparte con Lüga."""
+    return [ACTOR / 'main.py', *sorted((ACTOR / 'src').glob('*.py')), *[ROOT / f for f in SHARED]]
 
 
-def closure(module):
-    """Módulos de `precio_entorno` que necesita un módulo, incluido él mismo."""
-    seen, pending = set(), [module]
-    while pending:
-        name = pending.pop()
-        if name in seen:
+def top_modules(path):
+    """Módulos de primer nivel que importa un archivo (sin los relativos)."""
+    tree = ast.parse(path.read_text(encoding='utf-8'))
+    found = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    found |= {n.module.split('.')[0] for n in ast.walk(tree)
+              if isinstance(n, ast.ImportFrom) and n.module and not n.level}
+    return found
+
+
+def loop_depth(node, depth=0):
+    """Niveles de bucle, contando cada `for` de una comprensión como un nivel (como el análisis de la docente)."""
+    deepest = depth
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
             continue
-        seen.add(name)
-        path = PACKAGE / (name.replace('.', '/') + '.py')
-        if not path.exists():
-            path = PACKAGE / name.replace('.', '/') / '__init__.py'
-        if path.exists():
-            pending += imports(path)
-    return seen
+        inner = depth + (1 if isinstance(child, LOOPS) else len(child.generators) if isinstance(child, COMPREHENSIONS) else 0)
+        deepest = max(deepest, loop_depth(child, inner))
+    return deepest
 
 
-def copied(dockerfile):
-    """Rutas de `precio_entorno` que copia un Dockerfile."""
-    text = dockerfile.read_text(encoding='utf-8').replace('\\\n', ' ')
-    paths = set()
-    for line in text.splitlines():
-        if line.startswith('COPY '):
-            paths |= {p for p in line.split()[1:-1] if p.startswith('precio_entorno')}
-    return paths
+def logic_statements(tree):
+    """Sentencias de lógica: todo menos docstrings, imports y la guarda `if __name__ == '__main__'`."""
+    count = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.stmt) or isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            continue
+        count += 1
+    return count
 
 
-def as_files(modules):
-    files = set()
-    for m in modules:
-        path = m.replace('.', '/')
-        files.add(f'precio_entorno/{path}/__init__.py' if (PACKAGE / path).is_dir() else f'precio_entorno/{path}.py')
-    return files
+def published(folder):
+    """Hace de cuenta que el modelo de `folder` es el publicado en la carpeta del Actor."""
+    return mock.patch.multiple(inferencia, MODELO=folder / 'modelo.joblib', EVALUACION=folder / 'evaluacion.json')
 
 
 class FakeModel:
@@ -105,9 +106,9 @@ def clean():
 class InferenceAndBusinessTests(unittest.TestCase):
     def test_reads_each_listing_against_its_reference(self):
         data = clean()
-        predictions, skipped = inference.predict_clean(data, bundle())
+        predictions, skipped = inferencia.predict_clean(data, bundle())
         self.assertEqual(skipped, 1)
-        ordered = tooling_business.compare_with_reference(data, predictions)
+        ordered = negocio.compare_with_reference(data, predictions)
         self.assertEqual(ordered['lectura'].tolist(), ['debajo de la referencia', 'cerca de la referencia',
                                                        'encima de la referencia', 'sin lectura'])
         table = ordered.set_index('id')
@@ -118,33 +119,32 @@ class InferenceAndBusinessTests(unittest.TestCase):
         self.assertEqual(table.at['a:4', 'lectura'], 'sin lectura')
         self.assertEqual(table.at['a:1', 'referencia_publicacion_usd'], 100000)
         self.assertNotIn('a:5', table.index)
-        self.assertEqual(tooling_business.to_review(ordered)['id'].tolist(), ['a:1'])
+        self.assertEqual(negocio.to_review(ordered)['id'].tolist(), ['a:1'])
 
     def test_summary_counts_and_uses_basic_error_without_enrichment(self):
         data = clean()
-        predictions, skipped = inference.predict_clean(data, bundle())
-        table = tooling_business.compare_with_reference(data, predictions)
-        summary = tooling_business.summary(table, bundle(), skipped)
+        predictions, skipped = inferencia.predict_clean(data, bundle())
+        table = negocio.compare_with_reference(data, predictions)
+        summary = negocio.summary(table, bundle(), skipped)
         self.assertEqual((summary['debajo'], summary['cerca'], summary['encima'], summary['sin_lectura']),
                          (1, 1, 1, 1))
         self.assertEqual(summary['fuera_por_moneda'], 1)
         self.assertEqual(summary['pct_a_revisar_primero'], 25.0)
         self.assertTrue(summary['solo_campos_basicos'])          # dist_parque_m no vino en el CSV.
         self.assertEqual(summary['mae_aplicable_usd_m2'], 580.0)
-        enriched = tooling_business.summary(table.assign(variables_numericas_faltantes=0), bundle(), skipped)
+        enriched = negocio.summary(table.assign(variables_numericas_faltantes=0), bundle(), skipped)
         self.assertFalse(enriched['solo_campos_basicos'])
         self.assertEqual(enriched['mae_aplicable_usd_m2'], 400.0)
 
     def test_predictions_body_is_plain_json(self):
         data = clean()
-        table = tooling_business.compare_with_reference(data, inference.predict_clean(data, bundle())[0])
-        body = tooling_business.predictions_body(table)
+        table = negocio.compare_with_reference(data, inferencia.predict_clean(data, bundle())[0])
+        body = negocio.predictions_body(table)
         self.assertEqual(body['data'][0]['range'], 'predicciones!A1')
         self.assertEqual(len(body['data'][0]['values']), 5)
         self.assertNotIn('NaN', json.dumps(body))
 
     def test_model_does_not_see_dashboard_imputations(self):
-        from precio_entorno.analytics.preprocessing import model_frame
         data = clean().assign(latitud=-34.61, longitud=-58.43, superficie_total_m2=60.0,
                               ubicacion_origen=['publicada', 'mediana_barrio', 'publicada', 'mediana_comuna', 'publicada'],
                               superficie_total_imputada=['False', 'True', 'False', 'False', 'True'])
@@ -158,123 +158,161 @@ class InferenceAndBusinessTests(unittest.TestCase):
 
     def test_rejects_batch_without_usd_listings(self):
         with self.assertRaisesRegex(ValueError, 'USD'):
-            inference.predict_clean(clean().assign(moneda='ARS'), bundle())
+            inferencia.predict_clean(clean().assign(moneda='ARS'), bundle())
 
-    def test_load_bytes_checks_fingerprint_and_sklearn_version(self):
+    def test_check_rejects_other_artifact_or_sklearn_version(self):
         import sklearn
         buffer = io.BytesIO()
         joblib.dump({'numeric': [], 'version': 'x'}, buffer)
         data = buffer.getvalue()
         report = {'artefacto_sha256': hashlib.sha256(data).hexdigest(), 'sklearn': sklearn.__version__}
-        self.assertEqual(inference.load_bytes(data, report)['version'], 'x')
+        inferencia.check(data, report)
         with self.assertRaisesRegex(ValueError, 'huella'):
-            inference.load_bytes(data + b'alterado', report)
+            inferencia.check(data + b'alterado', report)
         with self.assertRaisesRegex(ValueError, 'scikit-learn'):
-            inference.load_bytes(data, {**report, 'sklearn': '0.0'})
+            inferencia.check(data, {**report, 'sklearn': '0.0'})
 
 
 class ActorPackagingTests(unittest.TestCase):
-    def test_analytics_actor_never_needs_training_code(self):
-        needed = closure('analytics.main')
-        self.assertFalse(needed & TRAINING, needed & TRAINING)
-        for path in (PACKAGE / 'analytics').glob('*.py'):
-            text = path.read_text(encoding='utf-8')
-            with self.subTest(path=path.name):
-                self.assertFalse(re.search(r'GridSearchCV|GroupKFold|\.fit\(|partial_fit|batch_size|DataLoader', text))
+    def test_actor_folder_is_closed_and_has_no_training(self):
+        # El Actor importa solo su src/, la biblioteca estándar, sus dependencias y el contrato de avisos.
+        import sys
+        for path in actor_files():
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                text = path.read_text(encoding='utf-8')
+                outside = top_modules(path) - set(sys.stdlib_module_names) - THIRD_PARTY - {'src', 'precio_entorno'}
+                self.assertEqual(outside, set())
+                self.assertFalse(re.search(r'GridSearchCV|GroupKFold|\.fit\(|partial_fit|import pickle', text))
+        shared = {n.module for f in actor_files() for n in ast.walk(ast.parse(f.read_text(encoding='utf-8')))
+                  if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith('precio_entorno')}
+        self.assertEqual(shared, {'precio_entorno.importing', 'precio_entorno.descripcion'})
 
-    def test_main_only_does_actor_input_and_output(self):
-        # R4: main.py solo arma el Actor con el SDK e importa la lógica.
-        main = PACKAGE / 'analytics/main.py'
-        self.assertEqual(imports(main), {'analytics', 'analytics.EDA', 'analytics.ETL', 'analytics.inference',
-                                         'analytics.preprocessing', 'analytics.tooling_business'})
-        tree = ast.parse(main.read_text(encoding='utf-8'))
-        modules = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-        modules |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
-        self.assertEqual(modules - {'precio_entorno.analytics'}, {'asyncio', 'apify'})
-        functions = [n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        self.assertEqual(functions, ['main'])
+    def test_main_only_orchestrates(self):
+        # C1: ≤30 sentencias de lógica, ≤3 funciones, un nivel de bucle; solo get_input → etapas → push_data.
+        tree = ast.parse((ACTOR / 'main.py').read_text(encoding='utf-8'))
+        functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        self.assertLessEqual(logic_statements(tree), 30)
+        self.assertLessEqual(len(functions), 3)
+        self.assertLessEqual(max(loop_depth(f) for f in functions), 1)
+        self.assertEqual(top_modules(ACTOR / 'main.py'), {'asyncio', 'apify', 'src'})
         sdk = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                and isinstance(n.func.value, ast.Name) and n.func.value.id == 'Actor'}
         self.assertEqual(sdk, {'get_input', 'open_key_value_store', 'set_value', 'push_data', 'set_status_message'})
 
     def test_actor_reads_data_only_through_the_sdk(self):
-        # R1: ningún módulo del Actor baja datos de afuera; el archivo llega solo en la entrada.
-        for path in [ROOT / f for f in as_files(closure('analytics.main'))]:
+        # C2: ningún archivo del Actor baja datos ni escribe archivos; el dato llega solo en la entrada.
+        for path in actor_files():
             text = path.read_text(encoding='utf-8')
             with self.subTest(path=path.name):
-                self.assertFalse(re.search(r'urllib\.request|urlopen|import requests|httpx|aiohttp|https?://cdn', text))
-        schema = json.loads((ROOT / 'actores/analytics/.actor/input_schema.json').read_text(encoding='utf-8'))
+                self.assertFalse(re.search(r'urllib\.request|urlopen|import requests|httpx|aiohttp|https?://\w', text))
+                self.assertFalse(re.search(r'write_text|write_bytes|to_csv\(\s*[\'"(]|open\(', text))
+        schema = json.loads((ACTOR / '.actor/input_schema.json').read_text(encoding='utf-8'))
         self.assertEqual(set(schema['properties']), {'operacion', 'contenidoBase64', 'nombreArchivo'})
 
+    def test_no_function_has_nested_loops(self):
+        # C3: ninguna función del Actor con dos niveles de bucle, contando los de las comprensiones.
+        for path in actor_files():
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    with self.subTest(function=f'{path.name}:{node.name}'):
+                        self.assertLessEqual(loop_depth(node), 1)
+
     def test_input_is_decoded_from_base64_only(self):
-        from precio_entorno.analytics.preprocessing import read_input
         data = b'id,barrio\n1,Caballito\n'
         encoded = base64.b64encode(data).decode()
-        self.assertEqual(read_input({'operacion': 'eda', 'contenidoBase64': encoded}), ('eda', data, 'avisos.json'))
+        self.assertEqual(entrada.read_input({'operacion': 'eda', 'contenidoBase64': encoded}), ('eda', data, 'avisos.json'))
         wrapped = encoded[:8] + '\n' + encoded[8:]
-        self.assertEqual(read_input({'operacion': 'eda', 'contenidoBase64': wrapped})[1], data)
+        self.assertEqual(entrada.read_input({'operacion': 'eda', 'contenidoBase64': wrapped})[1], data)
         with self.assertRaisesRegex(ValueError, 'contenidoBase64'):
-            read_input({'operacion': 'eda', 'contenidoUrl': 'https://example.invalid/a.csv'})
+            entrada.read_input({'operacion': 'eda', 'contenidoUrl': 'https://example.invalid/a.csv'})
         with self.assertRaisesRegex(ValueError, 'base64'):
-            read_input({'operacion': 'eda', 'contenidoBase64': 'no es base64!'})
+            entrada.read_input({'operacion': 'eda', 'contenidoBase64': 'no es base64!'})
         with self.assertRaisesRegex(ValueError, 'operacion'):
-            read_input({'operacion': 'entrenar', 'contenidoBase64': encoded})
+            entrada.read_input({'operacion': 'entrenar', 'contenidoBase64': encoded})
 
-    def test_model_is_read_from_the_actor_folder_not_from_a_store(self):
-        # R3: el modelo ya existe en la carpeta del Actor; no se crea ni se baja de un almacén.
-        main = (PACKAGE / 'analytics/main.py').read_text(encoding='utf-8')
-        self.assertIn('inference.load()', main)
-        self.assertNotIn('almacenModelo', main)
-        self.assertEqual(inference.ACTOR_MODEL_DIR, ROOT / 'modelo')
-        docker = (ROOT / 'actores/analytics/.actor/Dockerfile').read_text(encoding='utf-8')
-        self.assertIn('COPY modelo ./modelo', docker)
-        self.assertIn('COPY referencias ./referencias', docker)
+    def test_model_path_is_anchored_published_and_checked(self):
+        # C5: ruta anclada a la carpeta del Actor, el archivo existe, se verifica y falla explícito si falta.
+        self.assertEqual(inferencia.MODELO, Path(inferencia.__file__).parent / 'modelo' / 'modelo.joblib')
+        self.assertEqual(inferencia.MODELO.suffix, '.joblib')
+        self.assertTrue(inferencia.MODELO.exists() and inferencia.EVALUACION.exists())
+        bundle = inferencia.load()
+        self.assertEqual(bundle['version'], json.loads(inferencia.EVALUACION.read_text(encoding='utf-8'))['version'])
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(FileNotFoundError, 'apify_analytics subir'):
-                inference.load(Path(tmp))
+            with published(Path(tmp)), self.assertRaisesRegex(FileNotFoundError, 'apify_analytics empaquetar'):
+                inferencia.load()
 
-    def test_artifacts_travel_inside_the_actor_with_checked_fingerprints(self):
+    def test_package_publishes_checked_artifacts_in_the_actor_folder(self):
         import sklearn
-        from precio_entorno.analytics import ETL
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
+            folder, actor = Path(tmp) / 'entrenado', Path(tmp) / 'actor'
+            folder.mkdir()
             buffer = io.BytesIO()
             joblib.dump({'numeric': [], 'version': 'x'}, buffer)
             (folder / 'modelo.joblib').write_bytes(buffer.getvalue())
             report = {'artefacto_sha256': hashlib.sha256(buffer.getvalue()).hexdigest(), 'sklearn': sklearn.__version__}
             (folder / 'evaluacion.json').write_text(json.dumps(report), encoding='utf-8')
-            summary = {'barrios': [], 'calidad': {'sha256': ETL.CRIMES_SHA256, 'periodo': ['a', 'b']}}
-            with mock.patch.object(ETL, 'crimes_summary', return_value=summary):
-                files = {f['name']: f for f in apify_analytics.artifact_files(folder, folder / 'delitos.csv')}
-            self.assertEqual(set(files), {'modelo/modelo.joblib', 'modelo/evaluacion.json',
-                                          'referencias/delitos_barrio.json'})
-            self.assertEqual(files['modelo/modelo.joblib']['format'], 'BASE64')
-            # Lo que viaja se carga igual que en el Actor.
-            out = folder / 'actor/modelo'
-            out.mkdir(parents=True)
-            (out / 'modelo.joblib').write_bytes(base64.b64decode(files['modelo/modelo.joblib']['content']))
-            (out / 'evaluacion.json').write_text(files['modelo/evaluacion.json']['content'], encoding='utf-8')
-            self.assertEqual(inference.load(out)['version'], 'x')
-            with mock.patch.object(ETL, 'crimes_summary', return_value={**summary, 'calidad': {'sha256': 'otro'}}):
+            summary = {'barrios': [], 'calidad': {'sha256': limpieza.CRIMES_SHA256, 'periodo': ['a', 'b']}}
+            targets = published(actor / 'modelo')
+            crimes = mock.patch.object(limpieza, 'DELITOS', actor / 'referencias' / 'delitos_barrio.json')
+            with targets, crimes, mock.patch('precio_entorno.eda_delitos.barrio_summary', return_value=summary):
+                written = apify_analytics.package(folder, folder / 'delitos.csv')
+                self.assertEqual(inferencia.load()['version'], 'x')   # Lo publicado se carga igual que en el Actor.
+                self.assertEqual(limpieza.load_crimes_summary(), summary)
+            self.assertEqual([p.name for p in written], ['modelo.joblib', 'evaluacion.json', 'delitos_barrio.json'])
+            with targets, crimes, mock.patch('precio_entorno.eda_delitos.barrio_summary',
+                                             return_value={**summary, 'calidad': {'sha256': 'otro'}}):
                 with self.assertRaisesRegex(SystemExit, 'SHA-256'):
-                    apify_analytics.artifact_files(folder, folder / 'delitos.csv')
+                    apify_analytics.package(folder, folder / 'delitos.csv')
             (folder / 'modelo.joblib').write_bytes(buffer.getvalue() + b'alterado')
-            with self.assertRaisesRegex(SystemExit, 'huella'):
-                apify_analytics.artifact_files(folder, folder / 'delitos.csv')
+            with targets, crimes, self.assertRaisesRegex(SystemExit, 'huella'):
+                apify_analytics.package(folder, folder / 'delitos.csv')
 
-    def test_uploaded_files_and_dockerfile_match_what_the_actor_imports(self):
-        needed = as_files(closure('analytics.main')) | {'precio_entorno/__init__.py', 'precio_entorno/analytics/__init__.py'}
-        uploaded = {f['name'] for f in apify_analytics.source_files() if f['name'].startswith('precio_entorno/')}
-        self.assertEqual(uploaded, needed)
-        docker = copied(ROOT / 'actores/analytics/.actor/Dockerfile')
-        expanded = {p for p in needed if not p.startswith('precio_entorno/analytics/')} | {'precio_entorno/analytics'}
-        self.assertEqual(docker, expanded)
+    def test_uploaded_files_and_dockerfile_match_the_actor_folder(self):
+        files = {f['name']: f for f in apify_analytics.source_files()}
+        self.assertEqual({n for n in files if n.startswith('precio_entorno/')}, set(SHARED))
+        self.assertEqual(files['src/modelo/modelo.joblib']['format'], 'BASE64')
+        self.assertIn('main.py', files)
+        self.assertIn('src/referencias/delitos_barrio.json', files)
+        self.assertFalse([n for n in files if '__pycache__' in n or n.startswith(('entrenamiento', 'data/'))])
+        docker = (ACTOR / '.actor/Dockerfile').read_text(encoding='utf-8')
+        self.assertIn(f"COPY {' '.join(SHARED)} ./precio_entorno/", docker)
+        self.assertIn('COPY main.py ./', docker)
+        self.assertIn('COPY src ./src', docker)
+        self.assertIn('CMD ["python", "main.py"]', docker)
 
-    def test_alerts_dockerfile_copies_its_modules_and_no_training(self):
-        needed = as_files(closure('actor_main')) | {'precio_entorno/__init__.py'}
-        docker = copied(ROOT / '.actor/Dockerfile')
-        self.assertEqual(docker, needed)
-        self.assertFalse(docker & as_files(TRAINING))
+    def test_delivery_export_is_the_uploaded_actor_and_runs_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            apify_analytics.export(target)
+            names = {p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}
+            self.assertEqual(names, {f['name'] for f in apify_analytics.source_files()} | {'.gitignore'})
+            self.assertIn('README.md', names)
+            self.assertEqual((target / 'src/modelo/modelo.joblib').read_bytes(), inferencia.MODELO.read_bytes())
+            # La carpeta exportada se importa sola, sin el resto del repositorio en la ruta.
+            env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+            code = 'from src import etapas, inferencia; print(sorted(etapas.STAGES), inferencia.MODELO.exists())'
+            done = subprocess.run([sys.executable, '-c', code], cwd=target, env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.strip(), "['eda', 'etl', 'inferencia'] True")
+
+    def test_alerts_dockerfile_copies_no_training(self):
+        lines = (ROOT / '.actor/Dockerfile').read_text(encoding='utf-8').replace('\\\n', ' ').splitlines()
+        copied = ' '.join(line for line in lines if line.startswith('COPY '))
+        self.assertNotIn('entrenamiento', copied)
+        self.assertNotIn('actores/analytics', copied)
+
+
+class StageTests(unittest.TestCase):
+    def test_inference_stage_publishes_review_list_and_full_table(self):
+        content = entrada.to_csv(clean()).encode()
+        with mock.patch.object(inferencia, 'load', return_value=bundle()):
+            from actores.analytics.src import etapas
+            result = etapas.run('inferencia', content, 'limpio.csv')
+        self.assertEqual(set(result['registros']), {'predicciones.csv', 'RESUMEN_INFERENCIA', 'OUTPUT'})
+        self.assertEqual([r['id'] for r in result['dataset']], ['a:1'])
+        self.assertEqual(result['pipeline'], {})
+        self.assertIn('para revisar primero', result['estado'])
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@ Este documento responde la pregunta analítica del capstone: ¿la información s
 
 ## Comparación de seis modelos · 14 de noviembre de 2026
 
-La consigna pide comparar dos modelos clásicos, dos ensambles, un MLP y ElasticNet, todos de scikit-learn. `precio_entorno/comparar_modelos.py` los entrena sobre el mismo dataset y la misma partición agrupada que la especificación final (3.806 avisos, prueba del 20 % con semilla 42 y validación cruzada de 5 pliegues). La mediana de comparables queda como referencia.
+La consigna pide comparar dos modelos clásicos, dos ensambles, un MLP y ElasticNet, todos de scikit-learn. `entrenamiento/comparar_modelos.py` los entrena sobre el mismo dataset y la misma partición agrupada que la especificación final (3.806 avisos, prueba del 20 % con semilla 42 y validación cruzada de 5 pliegues). La mediana de comparables queda como referencia.
 
 **Modelos e hiperparámetros.** Son fijos y no hubo búsqueda: se comparan familias de modelos, no ajustes finos.
 
@@ -88,9 +88,9 @@ En el modelo, la mejora es chica pero ahora consistente: HistGradientBoosting ba
 **Para reproducirlo:**
 
 ```powershell
-python -m precio_entorno.comparar_modelos --control-inmobiliaria --salida data/processed/comparacion-modelos/base
-python -m precio_entorno.comparar_modelos --control-inmobiliaria --edificio data/raw/zonaprop-venta-20261108-edificio/avisos.json data/raw/inmobiliarias-20261109-edificio/avisos.json --salida data/processed/comparacion-modelos/con-edificio
-python -m precio_entorno.comparar_modelos --control-inmobiliaria --edificio data/raw/zonaprop-venta-20261108-edificio/avisos.json data/raw/inmobiliarias-20261109-edificio/avisos.json data/raw/zonaprop-venta-20261108-descripcion-completa/avisos.json data/raw/rasgos-inmobiliarias-20261115/avisos.json --salida data/processed/comparacion-modelos/con-descripcion
+python -m entrenamiento.comparar_modelos --control-inmobiliaria --salida data/processed/comparacion-modelos/base
+python -m entrenamiento.comparar_modelos --control-inmobiliaria --edificio data/raw/zonaprop-venta-20261108-edificio/avisos.json data/raw/inmobiliarias-20261109-edificio/avisos.json --salida data/processed/comparacion-modelos/con-edificio
+python -m entrenamiento.comparar_modelos --control-inmobiliaria --edificio data/raw/zonaprop-venta-20261108-edificio/avisos.json data/raw/inmobiliarias-20261109-edificio/avisos.json data/raw/zonaprop-venta-20261108-descripcion-completa/avisos.json data/raw/rasgos-inmobiliarias-20261115/avisos.json --salida data/processed/comparacion-modelos/con-descripcion
 python -m precio_entorno.efecto_rasgos
 ```
 
@@ -139,7 +139,7 @@ python -m precio_entorno.consolidar data/raw/inmobiliarias-20261107 data/raw/cla
 ```
 
 ```powershell
-python -m precio_entorno.modelo data/raw/venta-consolidada-20261108/avisos.json --catalogo inmobiliarias-autorizadas --pines-aproximados --control-inmobiliaria --osm data/raw/osm-20261107 data/processed/poi-badata --salida data/processed/ampliado/modelo-pines-aproximados-poi-control
+python -m entrenamiento.modelo data/raw/venta-consolidada-20261108/avisos.json --catalogo inmobiliarias-autorizadas --pines-aproximados --control-inmobiliaria --osm data/raw/osm-20261107 data/processed/poi-badata --salida data/processed/ampliado/modelo-pines-aproximados-poi-control
 ```
 
 ## Resultados · 7 de noviembre de 2026
@@ -226,7 +226,7 @@ Los resultados completos están en `data/processed/modelo*/`. Hay una carpeta po
 ## Cómo correrlo
 
 ```powershell
-python -m precio_entorno.modelo data/raw/<carpeta>/avisos.json --catalogo zonaprop
+python -m entrenamiento.modelo data/raw/<carpeta>/avisos.json --catalogo zonaprop
 ```
 
 - Acepta uno o varios CSV o JSON del catálogo, en el mismo formato que la app.

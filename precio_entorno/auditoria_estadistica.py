@@ -15,7 +15,7 @@ import sklearn
 from sklearn.metrics import r2_score
 from sklearn.model_selection import GroupKFold
 
-from precio_entorno import benchmark_inmobiliario as bm
+from entrenamiento import benchmark_inmobiliario as bm
 
 ROOT = Path(__file__).resolve().parents[1]
 

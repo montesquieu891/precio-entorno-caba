@@ -1,7 +1,12 @@
 """Entrenamiento agrupado y persistencia del modelo de precios publicados de venta en USD.
 
-Este script entrena y guarda el artefacto; nunca entra en el Actor de Apify. La carga y la
-predicción viven en `precio_entorno/analytics/inference.py`, que es lo único que usa el Actor.
+Este script entrena y guarda el artefacto en `data/processed/inferencia/`; nunca entra en el Actor de
+Apify. Para que el Actor y la app lo usen, se publica en la carpeta del Actor con
+`python -m precio_entorno.apify_analytics empaquetar`. La carga y la predicción viven en
+`actores/analytics/src/inferencia.py`.
+
+    python -m entrenamiento.entrenar entrenar --edificio <avisos con edificio> ...
+    python -m entrenamiento.entrenar predecir          # con el modelo publicado en el Actor
 """
 
 import argparse
@@ -21,10 +26,10 @@ from sklearn.model_selection import GridSearchCV, GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OrdinalEncoder
 
-from precio_entorno.analytics.inference import load, predict
-from precio_entorno.analytics.preprocessing import inputs, validate
-from precio_entorno.comparar_modelos import DEFAULT_DATASET, feature_sets, load_dataset, metrics
-from precio_entorno.modelo import comparables, group_split
+from actores.analytics.src.entrada import inputs, validate
+from actores.analytics.src.inferencia import load, predict
+from entrenamiento.comparar_modelos import DEFAULT_DATASET, feature_sets, load_dataset, metrics
+from entrenamiento.modelo import comparables, group_split
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / 'data/processed/inferencia'
@@ -114,7 +119,6 @@ def main():
     parser.add_argument('--dataset', type=Path, default=DEFAULT_DATASET)
     parser.add_argument('--edificio', nargs='*', type=Path, default=[])
     parser.add_argument('--salida', type=Path, default=DEFAULT_OUT)
-    parser.add_argument('--modelo', type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
     try:
         df = load_dataset(args.dataset, args.edificio)
@@ -127,7 +131,7 @@ def main():
             save(bundle, report, errors, args.salida)
             print(json.dumps(report['modelo_prueba'], indent=2))
         else:
-            bundle = load(args.modelo)
+            bundle = load()
         args.salida.mkdir(parents=True, exist_ok=True)
         predict(bundle, df).to_csv(args.salida / 'predicciones.csv', index=False)
     except (OSError, ValueError, KeyError) as error:

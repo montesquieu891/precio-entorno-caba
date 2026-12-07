@@ -350,13 +350,13 @@ else:
     st.caption('Aún no hay alertas.')
 
 if not demo and operation == 'venta':
-    from precio_entorno.inferencia import DEFAULT_OUT, load as load_model, predict
+    from actores.analytics.src.inferencia import MODELO, load as load_model, predict
     import pandas as pd
 
     st.subheader('Referencia de precio publicado')
-    if (DEFAULT_OUT / 'evaluacion.json').exists():
+    if MODELO.exists():
         try:
-            bundle = load_model(DEFAULT_OUT)
+            bundle = load_model()
             evaluation = bundle['report']
             c1, c2, c3 = st.columns(3)
             c1.metric('MAE de prueba (USD/m²)', f"{evaluation['modelo_prueba']['mae']:,.0f}")

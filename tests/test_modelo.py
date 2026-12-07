@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from precio_entorno.modelo import amenities, crime_window, environment, evaluate, load_listings, load_osm
+from entrenamiento.modelo import amenities, crime_window, environment, evaluate, load_listings, load_osm
 
 CENTERS = {'Caballito': (-34.618, -58.443), 'Almagro': (-34.606, -58.420),
            'Flores': (-34.630, -58.465), 'Palermo': (-34.580, -58.425)}

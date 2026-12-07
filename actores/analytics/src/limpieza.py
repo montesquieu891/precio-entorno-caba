@@ -1,7 +1,7 @@
 """ETL: avisos crudos (JSON o CSV) + Mapa del Delito de CABA → un CSV limpio y un reporte de calidad.
 
 - **Extracción:** los avisos llegan en la entrada del Actor, por el SDK. El Mapa del Delito pesa 17 MB,
-  más de lo que Make Free puede mover: se resume por barrio fuera del Actor (`crimes_summary`, con el
+  más de lo que Make Free puede mover: se resume por barrio fuera del Actor (`eda_delitos.barrio_summary`, con el
   archivo oficial ya verificado por SHA-256) y el resumen viaja dentro del Actor, en
   `referencias/delitos_barrio.json`. El Actor no descarga nada.
 - **Transformación:** valida los avisos con las reglas del importador, deja una fila por aviso (la
@@ -21,12 +21,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from precio_entorno.eda_delitos import comuna_by_barrio, load as load_crimes
 from precio_entorno.importing import parse_listings
 
 SOURCE = 'inmobiliarias-autorizadas'
-# Resumen por barrio del Mapa del Delito, dentro de la carpeta del Actor (lo arma `apify_analytics subir`).
-PACKAGED_CRIMES = Path(__file__).resolve().parents[2] / 'referencias/delitos_barrio.json'
+# Resumen por barrio del Mapa del Delito, dentro de la carpeta del Actor, anclado a este archivo.
+DELITOS = Path(__file__).parent / 'referencias' / 'delitos_barrio.json'
 CRIMES_SHA256 = '1ed67c3346eb4f42635cc44bc78e00ec2b023370f1ff6df0e7f309c72a6b45df'
 CLEAN_COLUMNS = [
     'id', 'fuente', 'barrio', 'comuna', 'ambientes', 'superficie_cubierta_m2', 'superficie_total_m2',
@@ -40,41 +39,15 @@ REQUIRED = ('listing_id', 'url', 'captured_at', 'price', 'currency', 'covered_ar
 PIN_PUBLICADO, PIN_BARRIO, PIN_COMUNA = 'publicada', 'mediana_barrio', 'mediana_comuna'
 
 
-def crimes_summary(crimes_path):
-    """Mapa del Delito (CSV oficial) → resumen por barrio, chico y serializable en JSON.
-
-    Hechos delictivos registrados por barrio en todo el archivo, sin siniestros viales. Se corre fuera del
-    Actor: el resumen es lo único del archivo de delitos que el Actor necesita.
-    """
-    rows, quality = load_crimes(crimes_path)
-    crimes = rows[rows['delito']]
-    by_barrio = pd.DataFrame({
-        'delitos_barrio': crimes.groupby('barrio')['cantidad'].sum(),
-        'robos_hurtos_barrio': crimes[crimes['tipo'].isin(['Robo', 'Hurto'])].groupby('barrio')['cantidad'].sum(),
-        'con_arma': crimes[crimes['uso_arma']].groupby('barrio')['cantidad'].sum(),
-    }).fillna(0)
-    # Un barrio sin delitos registrados tiene 0 % con arma, no un cociente indefinido.
-    by_barrio['pct_con_arma_barrio'] = (by_barrio.pop('con_arma') / by_barrio['delitos_barrio'].where(
-        by_barrio['delitos_barrio'] > 0) * 100).round(1).fillna(0.0)
-    by_barrio['comuna'] = comuna_by_barrio(rows)
-    barrios = [{'barrio': barrio, 'delitos_barrio': int(r['delitos_barrio']),
-                'robos_hurtos_barrio': int(r['robos_hurtos_barrio']), 'pct_con_arma_barrio': float(r['pct_con_arma_barrio']),
-                'comuna': None if pd.isna(r['comuna']) else int(r['comuna'])}
-               for barrio, r in by_barrio.sort_index().iterrows()]
-    calidad = {k: quality[k] for k in ('archivo', 'sha256', 'filas_leidas', 'filas_validas', 'periodo', 'hechos_registrados')}
-    return json.loads(json.dumps({'barrios': barrios, 'calidad': calidad}, default=str))
+def load_crimes_summary():
+    """Resumen de delitos publicado en la carpeta del Actor."""
+    if not DELITOS.exists():
+        raise FileNotFoundError(f'Falta {DELITOS}: se publica con `python -m precio_entorno.apify_analytics empaquetar`.')
+    return json.loads(DELITOS.read_text(encoding='utf-8'))
 
 
-def load_crimes_summary(path=PACKAGED_CRIMES):
-    """Resumen de delitos guardado en la carpeta del Actor."""
-    if not Path(path).exists():
-        raise FileNotFoundError(f'Falta {path}: el Actor se sube con `python -m precio_entorno.apify_analytics subir`.')
-    return json.loads(Path(path).read_text(encoding='utf-8'))
-
-
-def crimes_by_barrio(crimes):
-    """Resumen (o ruta al CSV oficial) → (tabla por barrio, período, calidad del archivo)."""
-    summary = crimes if isinstance(crimes, dict) else crimes_summary(crimes)
+def crimes_by_barrio(summary):
+    """Resumen de delitos → (tabla por barrio, período, calidad del archivo)."""
     by_barrio = pd.DataFrame(summary['barrios']).set_index('barrio')
     quality = summary['calidad']
     return by_barrio, f'{quality["periodo"][0]} a {quality["periodo"][1]}', quality
@@ -112,7 +85,7 @@ def fill_coordinates(lat, lon, barrio, comuna):
 def etl(content, filename, crimes):
     """Avisos crudos (JSON o CSV) + delitos por barrio → (DataFrame limpio, reporte).
 
-    `crimes` es el resumen de `crimes_summary` (el Actor usa el de su carpeta) o la ruta al CSV oficial.
+    `crimes` es el resumen por barrio (`load_crimes_summary`, o `eda_delitos.barrio_summary` fuera del Actor).
     """
     listings, report = parse_listings(content, filename, SOURCE)
     if not listings:
