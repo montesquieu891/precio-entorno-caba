@@ -697,6 +697,181 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
   - El `.env` usa nombres únicos, `APIFY_TOKEN_1` a `APIFY_TOKEN_5`. Se renombraron las claves sin tocar los valores, y se verificó que el orden de las cuentas no cambió.
   - Quedan dos decisiones de la persona dueña de las claves: borrar `ML_*` y confirmar la rotación de los tokens de Apify.
 
+## 8. Devolución técnica de la docente (6/12/2026): criterios C1–C8
+
+Carmen Cruzado evaluó el repositorio con un análisis estático automático. La nota fue **1/8**, con el rótulo «Rehacer la arquitectura». Esta sección incorpora sus lineamientos a la auditoría y reordena lo que falta del roadmap, porque los criterios C1 a C8 son los que se usan para volver a evaluar la entrega.
+
+El informe aclara su alcance: «Se juzga el Actor y lo que importa». Además, lee el código sin ejecutarlo y no evalúa el modelo de datos ni los resultados de negocio.
+
+### 8.1 Qué encontró, criterio por criterio
+
+Las columnas «Informe» reproducen lo que encontró el análisis sobre `main`. La columna «Hoy en `auditoria-h1`» es una medición propia con el mismo criterio de conteo (ver 8.2).
+
+| Criterio | Exigencia | Informe (sobre `main`) | Nota | Hoy en `auditoria-h1` [C] |
+| --- | --- | --- | :-: | --- |
+| C1 · Main solo orquesta | ≤30 líneas de lógica, ≤3 funciones, 1 nivel de bucle | `api.py`: 471 líneas de lógica, 19 funciones, bucles de profundidad 2 | −1 | `api.py` tiene 20 sentencias y 2 funciones (commit `e9e44fa`, **sin integrar a `main`**). `analytics/main.py` tiene 31 sentencias: se pasa por una. `app.py` (Streamlit) tiene 254 sentencias y 6 funciones. |
+| C2 · Datos por el SDK | Entrada solo por `Actor.get_input` y salida por `push_data`, sin red, datos fijos ni archivos intermedios | 46 llamadas de red (la primera, `apify_analytics.py:54`), 4 URL escritas en el código y 191 datos fijos o archivos intermedios (el primero, `auditoria_estadistica.py:109`) | −1 | Sin cambios. El Actor de analytics ya lee con `get_input` y escribe con `push_data` y `set_value`. Las llamadas de red están en herramientas que **no** son el Actor. |
+| C3 · Sin bucles anidados | Ninguna función con 2 niveles de bucle o más | 119 funciones. Las más profundas: `parks()`, `mentions()` y `rounded()`, con 3 niveles cada una | −1 | 123 funciones en el repo. Dentro de los Actores: 5 en analytics y 17 en alertas. |
+| C4 · Sin entrenamiento | El Actor solo carga un modelo ya entrenado | 7 llamadas `.fit` (`benchmark_inmobiliario`, `comparar_modelos`, `inferencia`, `modelo`) | −1 | Sin cambios en el repo. El Actor de analytics no entrena. |
+| C5 · Modelo verificable | Ruta anclada a la carpeta del Actor, `exists()`, `FileNotFoundError` explícito y formato `.joblib` o `.pkl` | Fallan las 4 cargas: nombre dinámico, ruta no anclada a `__file__`, 2 sin error explícito, y origen no admitido | −1 | Sin cambios. Hay 4 cargas: `app.py:359`, `inferencia.py:130`, `actualizar.py` y `analytics/inference.py`. Esta última usa `joblib.load(io.BytesIO(...))`, que es el «origen no admitido». Hay además un `pickle` en `concentracion.py:76`. |
+| C6 · Sin secretos | Ninguna URL con token o webhook real | 11 URL con un id oculto, en `tests/test_api.py:124,161` y `tests/test_make_escenarios.py:17` | −0,5 | **Son marcadores.** El historial de Git solo contiene `hook.us2.make.com/x`, `…/abc123`, `…/abc`, `eu1/x` y `hook.ficticio.make.com/sin-id`. Aun así, el patrón del análisis los marca. |
+| C7 · Tests reales | Al menos un test que importe código propio | 50 de 55 archivos | ✓ | 345 pruebas de Python y 50 de JS, con CI en cada PR. |
+| C8 · Sin sobreingeniería | Sin funciones ni clases muertas | `ranking`, `crime_color`, `crime_legend` y `lineaEntorno` | −1 | Las 4 siguen sin uso (confirmado con grep). `mapa.py` sí se usa, desde `app.py` y desde las pruebas. |
+
+### 8.2 Causa raíz
+
+**1. Se evaluó `main`, no la rama corregida [C].**
+- `main` está en `7dc6217`, y ahí `api.py` tiene 691 líneas.
+- La rama `auditoria-h1` tiene 14 commits sin integrar, entre ellos `e9e44fa`, que ya vació `api.py`.
+- Mientras no se integre, cualquier análisis nuevo vuelve a dar FAIL en C1.
+
+**2. El análisis lee el repositorio entero como si fuera un Actor [C].**
+- Contó 220 archivos y 1.362 funciones, y tomó `api.py` (FastAPI) como el main.
+- Lüga es un monorepo con cinco unidades: la web y la API, dos Actores, la captura local, el análisis del capstone y el entrenamiento.
+- Los Dockerfiles de los Actores ya copian solo lo que cada Actor usa (`.actor/Dockerfile:8`, `actores/analytics/.actor/Dockerfile:9-16`). Pero el análisis lee el código fuente, no el Dockerfile, así que no ve esa separación.
+
+**3. El primer ejemplo de C2 no es el Actor [C].**
+- `apify_analytics.py:54` es la herramienta que **sube y construye** el Actor desde la PC: es el despliegue, no el procesamiento.
+- `auditoria_estadistica.py:109` escribe un manifiesto de un análisis del capstone.
+- Las dos están en el mismo paquete que el código del Actor, y por eso cuentan.
+
+**4. El conteo de C3 incluye las comprensiones [C].**
+- Si se cuenta cada `for` de una comprensión como un nivel de bucle, se reproduce el número del informe: 126 funciones en `main`.
+- Si se cuentan solo `for` y `while`, son 4.
+- Ejemplos:
+  - `parks()` es un `for` con una comprensión de 2 generadores adentro.
+  - `rounded()` es lineal: recorre polígono → anillo → punto, así que cada vértice se toca una sola vez. Lo marca la forma del código, no el costo.
+  - Los casos que sí son cuadráticos son `modelo.fill_amenity` y `fill_radius_crimes` (avisos × puntos, unas 5,7·10⁸ operaciones; ver §1.7).
+
+**5. Es el mismo hallazgo A3 de esta auditoría, con otra prioridad.**
+- La auditoría ya marcaba el producto mezclado con el capstone (A3, prioridad 3) y anotaba que bajaba la nota en PatternTree.
+- La devolución lo vuelve **prioridad 1**: C1 y C2 en FAIL limitan la nota, y C2, C3, C4 y C8 vienen sobre todo de código que no es el Actor.
+
+### 8.3 Medición por unidad [C]
+
+Medición propia sobre `auditoria-h1`, con un analizador AST aproximado al de la docente que cuenta las comprensiones como niveles.
+
+| Unidad | Archivos | Funciones | Con 2+ niveles | `.fit` | Red | Main |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Actor de analytics (`analytics/` + `importing`, `descripcion`, `eda_delitos`) | 11 | 60 | 5 | 0 | 0 * | 31 sentencias, 1 función |
+| Actor de alertas (`actor_main` + 7 módulos) | 8 | 82 | 17 | 0 | ~11 (captura, por diseño) | 21 sentencias, 1 función |
+| Resto del repositorio | ~200 | ~1.200 | ~100 | 7 | ~23 | `api.py` 20 · `app.py` 254 |
+
+\* Las dos «URL» de `importing.py:135` son los esquemas `'https'` y `'http'` de una validación, no direcciones.
+
+**Lectura:**
+- El Actor de analytics está muy cerca de cumplir: le sobra una sentencia en el main, tiene 5 funciones para aplanar y le falta anclar la ruta del modelo.
+- Casi toda la nota baja por código que no es el Actor.
+- El Actor de alertas hace captura de sitios autorizados, así que la red es su función. Con este criterio no puede cumplir C2 tal como está diseñado.
+
+### 8.4 Estrategia: una unidad evaluable por carpeta
+
+Separar físicamente las unidades, para que «el Actor y lo que importa» sea una carpeta cerrada:
+
+```
+actores/analytics/    main.py (≤30, solo get_input → src → push_data)
+                      src/ (limpieza, eda, inferencia)
+                      modelo/modelo.joblib + evaluacion.json
+                      .actor/
+actores/alertas/      main.py + src/ (captura y cruce) + .actor/
+entrenamiento/        todo lo que hace .fit; guarda modelo.joblib y evaluacion.json con su sha256
+analisis/             scripts y notebooks del capstone (ANOVA, auditoría estadística, benchmark, EDA)
+herramientas/         despliegue y operación: subir Actores, escenarios de Make, pilotos
+precio_entorno/       producto: API, web, captura local, base
+```
+
+**Reglas:**
+- Un Actor importa solo de su `src/`. Si comparte un módulo con el producto, ese módulo tiene que cumplir los ocho criterios.
+- El modelo se copia a `actores/analytics/modelo/` al construir, como ya hace `apify_analytics subir`. El binario sigue fuera de Git.
+- Ninguna herramienta de red ni de despliegue queda dentro de un Actor.
+
+**Qué entregar para evaluar [I].** No sabemos cómo elige el análisis el main ni qué alcance lee. Hay dos caminos:
+- **(a)** Apuntar el enlace de entrega a `actores/analytics/`.
+- **(b)** Publicar un repositorio de entrega solo con ese Actor y `entrenamiento/`.
+
+La reestructura sirve para los dos, porque una carpeta cerrada se publica sola sin cambios. **Hay que preguntarle a la docente** antes de elegir (ver 8.8).
+
+### 8.5 Correcciones, en el orden de la docente
+
+| # | Criterio | Corrección | Cómo verificar | Se une con |
+| :-: | --- | --- | --- | --- |
+| 1 | C1 | Integrar `auditoria-h1` a `main` (trae `e9e44fa`). Recortar `analytics/main.py` a ≤30 sentencias. Pasar `app.py` (Streamlit) a orquestación y llevar su lógica a módulos, o sacarlo de la unidad evaluada. | Cada punto de entrada: ≤30 sentencias, ≤3 funciones, profundidad ≤1 | — |
+| 2 | C2 | Mover `apify_analytics`, `apify_client`, `make_escenarios`, `make_pipeline`, `osm_apify`, `zonaprop_apify`, `run_pilot` y `verificar_cocheras` a `herramientas/`. Mover los análisis que escriben archivos a `analisis/`. Borrar los exportadores de una sola vez (`apify_export`, `ecomscrape_export`). Dentro del Actor, trabajar en memoria. Decidir si el resumen de delitos por barrio sigue empaquetado como artefacto, igual que el modelo, o entra por el input desde Make. | El Actor no tiene red, rutas de escritura ni datos fijos fuera de sus artefactos | A3, O-6, H2.2 |
+| 3 | C3 | Primero los Actores (22 funciones), después `parks`, `mentions` y `rounded`, y luego el resto por módulo. Técnicas: diccionario o set de búsqueda, `itertools.chain`, regex combinadas, `merge` de pandas y KD-tree en `modelo.fill_*`. Las pruebas actuales son la red de seguridad. | 0 funciones con 2+ niveles en la unidad evaluada | O-4, H2.2 |
+| 4 | C4 | Pasar todas las llamadas `.fit` a `entrenamiento/`: `benchmark_inmobiliario`, `comparar_modelos`, el entrenamiento de `inferencia` y `modelo`. La inferencia solo carga el artefacto. Con un solo protocolo de evaluación queda un único MAE por modelo, que es el pedido de la devolución de DS del 3/12. | Sin `.fit` fuera de `entrenamiento/` | M2, M3, H2.4 |
+| 5 | C5 | Un único cargador por unidad: `MODELO = Path(__file__).parent / 'modelo' / 'modelo.joblib'`; si `not MODELO.exists()`, `FileNotFoundError` con un mensaje claro; después `joblib.load(MODELO)`. La verificación de sha256 y de la versión de scikit-learn se hace sobre el archivo, sin `BytesIO`. Hay que repetirlo en las 4 cargas. Cambiar el `pickle` de `concentracion.py` por agregados JSON precalculados. | Las 4 cargas ancladas, con `exists()` y error explícito, y sin `pickle` | H2.3 |
+| 6 | C8 | Borrar `ranking`, `crime_color`, `crime_legend` y `lineaEntorno`. Sumar a la CI un control de código muerto (por ejemplo `vulture` con umbral alto). | La CI falla si aparece una función sin uso | T1 |
+| 7 | C6 | Ya confirmado: son marcadores. Cambiarlos por un marcador sin forma de id (por ejemplo `<TU_WEBHOOK>`), o leerlos de una variable de entorno en las pruebas, para que el patrón no los marque. | Ninguna URL de webhook con id en el repo | S5 |
+
+**Control propio antes de reenviar.** No tenemos el analizador de la docente.
+- Se propone sumar `scripts/criterios.py` (el analizador aproximado de 8.3) como un paso más de la CI. Así cada PR muestra C1, C3, C4, C5 y C8 por unidad.
+- No reemplaza al análisis oficial, pero evita reenviar con regresiones.
+
+### 8.6 Roadmap reordenado
+
+La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 a H1.8) no se toca.
+
+| Paso | Contenido | Depende de |
+| --- | --- | --- |
+| **E1** | Integrar `auditoria-h1` a `main` y cerrar C1 (`analytics/main.py` y `app.py`) | — |
+| **E2** | Reestructurar por unidades (8.4) y cerrar C2 y C4 | E1 |
+| **E3** | C3, primero en los Actores | E2 |
+| **E4** | C5, con el cargador único y los delitos en JSON (absorbe H2.3) | E2 |
+| **E5** | C8, con el control de código muerto en la CI | E1 |
+| **E6** | C6, con los marcadores | — |
+| **E7** | Las reflexiones por escrito (8.7) y el reenvío | E1 a E6 |
+
+**Después:**
+- H1.9 (respaldo) y la reconexión de Make siguen pendientes, en paralelo.
+- H2.2 queda absorbido en parte por E2 y E3, y H2.4 por E4 y el paso 4 de 8.5.
+- Sigue valiendo la regla de §6: no se construye nada diferencial hasta cerrar esto.
+
+### 8.7 Borradores de las reflexiones
+
+**¿Qué parte de `api.py` es orquestación y cuál es lógica? ¿En qué módulos la separarían?**
+- Orquestación es crear la app, montar la seguridad y la caché HTTP, registrar las rutas y servir la web. Eso es lo único que quedó en `api.py` después de `e9e44fa`: 20 sentencias.
+- La lógica de negocio pasó a módulos con una sola responsabilidad cada uno:
+  - `servidor/barrios.py`: comparación y filtros;
+  - `servidor/delitos.py`: capas y celdas;
+  - `servidor/busquedas.py`: altas y bajas;
+  - `servidor/contexto.py`: datos y cachés;
+  - `rutas/`: contratos HTTP.
+- Así cada módulo se prueba sin levantar el servidor, y un cambio en un cálculo no toca el ruteo.
+- Falta hacer lo mismo con el main del Actor de analytics y con `app.py`.
+
+**¿Por qué el dato entra por una librería de red y no por el input del Actor? ¿Qué validación se saltean?**
+- En el Actor de analytics, el dato ya entra por `get_input` y sale por `push_data`.
+- Las llamadas de red del informe son herramientas de despliegue (`apify_analytics` sube el Actor) y de captura, que conviven en el mismo paquete.
+- El Actor de alertas sí descarga, porque su tarea es leer sitios autorizados.
+- Lo que se saltea cuando el dato no entra por el input:
+  - el `input_schema.json`, con sus tipos, valores por defecto y límites, y la validación de la plataforma antes de arrancar;
+  - el tope `maxTotalChargeUsd` y los reintentos de la plataforma;
+  - el registro de la corrida: entrada, salida y logs quedan juntos y se pueden reproducir;
+  - la separación de credenciales: con red propia, el token viaja en el código y no en la plataforma.
+
+**¿Cuánto tarda `rounded()` si los datos se multiplican por 10? ¿Qué estructura elimina el bucle interno?**
+- `rounded()` recorre polígonos, anillos y vértices, y toca cada vértice una sola vez. Es lineal en la cantidad de vértices: con 10 veces más datos tarda unas 10 veces más.
+- Los dos niveles reflejan la forma GeoJSON, no una comparación todos contra todos. Se aplana con `itertools.chain` o con una función por nivel, sin cambiar el costo.
+- El caso cuadrático de verdad es `modelo.fill_amenity` y `fill_radius_crimes`. Con 10 veces más avisos y 10 veces más puntos tarda unas **100 veces más**.
+- Ahí la estructura que elimina el bucle interno es un índice espacial: un KD-tree (`scipy.spatial.cKDTree`) o una grilla con diccionario por celda, como la que ya usa `cercania.py`. Eso lo deja en O((n + m)·log m).
+
+**¿Por qué entrenar dentro del Actor encarece y vuelve impredecible cada corrida? ¿Cómo entregarían el modelo ya entrenado?**
+- Por costo: cada corrida paga CPU y memoria para un ajuste que da el mismo resultado si los datos no cambiaron, y eso choca con el tope de USD 5 por cuenta.
+- Por impredecible: el modelo depende de la muestra de esa corrida, de la semilla y de la versión de scikit-learn. Dos corridas con el mismo input pueden predecir distinto, y una métrica de prueba deja de describir al modelo que se usó.
+- La entrega:
+  1. `entrenamiento/` ajusta una vez, con un protocolo único;
+  2. guarda `modelo.joblib` y `evaluacion.json` con la versión de scikit-learn, la fecha y el sha256;
+  3. el build copia los dos archivos a la carpeta del Actor;
+  4. el Actor verifica el archivo y solo hace `joblib.load`.
+- Reentrenar es un paso aparte, que publica un modelo nuevo solo si no empeora (H4.4).
+
+### 8.8 Preguntas para la docente
+
+1. ¿Cómo elige el análisis el main y qué alcance lee? ¿El repositorio entero o la carpeta del Actor y sus importaciones? ¿Alcanza con apuntar el enlace a `actores/analytics/`, o prefiere un repositorio de entrega solo con el Actor?
+2. El Actor de alertas captura sitios autorizados, así que la red es su función. ¿Se evalúa con C2, o solo se evalúa el Actor de inferencia?
+3. ¿Un artefacto de datos ya procesado dentro de la carpeta del Actor (el resumen de delitos por barrio, con su sha256) cuenta como «dato fijo», igual que el modelo?
+4. ¿Podemos volver a correr el análisis antes de la entrega, o recibir el script, para comparar después de cada corrección como pide el informe?
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
