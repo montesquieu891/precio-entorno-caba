@@ -1,6 +1,6 @@
 # Tratamiento de nulls
 
-La base del análisis es el CSV limpio del pipeline (`dataset_limpio.csv`). Lo genera el ETL ([`analytics/ETL.py`](../precio_entorno/analytics/ETL.py)) a partir de la captura consolidada de venta y del Mapa del Delito 2025. Ese es el archivo que Make guarda en Drive y del que salen las tablas de Looker Studio.
+La base del análisis es el CSV limpio del pipeline (`dataset_limpio.csv`). Lo genera el ETL ([`src/limpieza.py`](../actores/analytics/src/limpieza.py)) a partir de la captura consolidada de venta y del Mapa del Delito 2025. Ese es el archivo que Make guarda en Drive y del que salen las tablas de Looker Studio.
 
 **El CSV limpio tiene 0 nulls.** Si una corrida dejara alguno, el ETL termina con error, Make corta el flujo y el archivo no llega a Drive. Lo verifica `tests/test_pipeline_analytics.py`.
 

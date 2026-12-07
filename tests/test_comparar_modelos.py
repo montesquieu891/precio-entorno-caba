@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from precio_entorno.comparar_modelos import MODELS, build_models, compare, load_dataset
+from entrenamiento.comparar_modelos import MODELS, build_models, compare, load_dataset
 
 BARRIOS = {'Caballito': 2600, 'Almagro': 2300, 'Flores': 1900, 'Palermo': 3400}
 

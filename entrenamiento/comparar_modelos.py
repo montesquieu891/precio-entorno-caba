@@ -1,6 +1,6 @@
 """Compara seis modelos de scikit-learn para el precio publicado por m².
 
-Todos se evalúan en la misma partición agrupada que `precio_entorno.modelo`:
+Todos se evalúan en la misma partición agrupada que `entrenamiento.modelo`:
 - dos clásicos: regresión lineal y árbol de decisión;
 - dos ensambles: random forest e HistGradientBoosting (el modelo del pipeline principal);
 - una red neuronal: MLPRegressor;
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from precio_entorno.descripcion import PRICE_FIELDS
-from precio_entorno.modelo import BASE_FEATURES, OSM_GROUPS, boosting_model, comparables, group_split
+from entrenamiento.modelo import BASE_FEATURES, OSM_GROUPS, boosting_model, comparables, group_split
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = ROOT / 'data/processed/ampliado/modelo-pines-aproximados-poi-control/dataset_modelo.csv'
@@ -192,7 +192,7 @@ def compare(df, seed=42, folds=5, control_agency=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--dataset', type=Path, default=DEFAULT_DATASET,
-                        help='dataset_modelo.csv generado por precio_entorno.modelo')
+                        help='dataset_modelo.csv generado por entrenamiento.modelo')
     parser.add_argument('--edificio', type=Path, nargs='*', default=[],
                         help='avisos.json con antigüedad, cocheras o rasgos de la descripción para sumar por ID')
     parser.add_argument('--control-inmobiliaria', action='store_true',

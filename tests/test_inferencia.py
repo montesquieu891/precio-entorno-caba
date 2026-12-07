@@ -5,9 +5,17 @@ from pathlib import Path
 
 import numpy as np
 
-from precio_entorno.inferencia import load, predict, save, train
-from precio_entorno.analytics.inference import predict_clean
+from unittest import mock
+
+from actores.analytics.src import inferencia
+from actores.analytics.src.inferencia import load, predict_clean
+from entrenamiento.entrenar import predict, save, train
 from test_comparar_modelos import synthetic
+
+
+def published(folder):
+    """Hace de cuenta que el modelo guardado en `folder` es el publicado en la carpeta del Actor."""
+    return mock.patch.multiple(inferencia, MODELO=folder / 'modelo.joblib', EVALUACION=folder / 'evaluacion.json')
 
 
 class InferenceTests(unittest.TestCase):
@@ -26,13 +34,14 @@ class InferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             save(self.bundle, self.report, self.errors, out)
-            restored = load(out)
+            with published(out):
+                restored = load()
             np.testing.assert_allclose(predict(self.bundle, self.df)['referencia_publicacion_usd_m2'],
                                        predict(restored, self.df)['referencia_publicacion_usd_m2'])
             with (out / 'modelo.joblib').open('ab') as stream:
                 stream.write(b'alterado')
-            with self.assertRaisesRegex(ValueError, 'huella'):
-                load(out)
+            with published(out), self.assertRaisesRegex(ValueError, 'huella'):
+                load()
 
     def test_unseen_category_and_missing_optional_features(self):
         df = self.df.iloc[:2].drop(columns=['latitude', 'longitude', 'agency']).copy()
@@ -61,7 +70,8 @@ class InferenceTests(unittest.TestCase):
                                        'covered_area': 'superficie_cubierta_m2', 'agency': 'fuente'})
         with tempfile.TemporaryDirectory() as tmp:
             save(self.bundle, self.report, self.errors, Path(tmp))
-            result, skipped = predict_clean(clean, load(Path(tmp)))
+            with published(Path(tmp)):
+                result, skipped = predict_clean(clean, load())
         self.assertEqual(skipped, 0)
         self.assertEqual(result['id'].tolist(), self.df['id'].tolist())
         self.assertTrue(result['modelo_version'].eq(self.bundle['version']).all())

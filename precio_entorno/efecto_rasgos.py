@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from precio_entorno.comparar_modelos import DEFAULT_DATASET, load_dataset
+from entrenamiento.comparar_modelos import DEFAULT_DATASET, load_dataset
 from precio_entorno.descripcion import PRICE_FIELDS, TRAITS
 
 ROOT = Path(__file__).resolve().parents[1]

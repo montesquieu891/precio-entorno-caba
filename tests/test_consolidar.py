@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from precio_entorno.consolidar import consolidate
-from precio_entorno.modelo import duplicate_groups
+from entrenamiento.modelo import duplicate_groups
 
 
 def listing(lid, price=120000, area=50, barrio='Caballito'):

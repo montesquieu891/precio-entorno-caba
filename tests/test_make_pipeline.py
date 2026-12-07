@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from precio_entorno.analytics.tooling_business import PREDICTIONS_SHEET, SHEETS
+from actores.analytics.src.negocio import PREDICTIONS_SHEET, SHEETS
 from precio_entorno.make_pipeline import pipeline_blueprint
 
 

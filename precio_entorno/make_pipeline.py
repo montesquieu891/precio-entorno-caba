@@ -24,7 +24,7 @@ Uso: python -m precio_entorno.make_pipeline {crear|correr|estado} --account 2
 import argparse
 import json
 
-from precio_entorno.analytics.tooling_business import PREDICTIONS_SHEET, clear_body
+from actores.analytics.src.negocio import PREDICTIONS_SHEET, clear_body
 from precio_entorno.apify_analytics import NAME as ACTOR_NAME
 from precio_entorno.make_escenarios import TEAM, blueprint, call, last_error, module, scenarios
 from precio_entorno.run_pilot import apify_token

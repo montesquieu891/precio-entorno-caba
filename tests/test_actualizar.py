@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
+from actores.analytics.src import inferencia
 from precio_entorno import inmobiliarias
 from datetime import datetime, timezone
 
@@ -68,8 +69,9 @@ class UpdateTests(unittest.TestCase):
 
     def test_inference_failure_does_not_undo_import_or_alerts(self):
         with patch.dict(inmobiliarias.SITES, {'ficticia': fake_site(['1'])}, clear=True):
-            result = update(self.store, self.dir / 'con-modelo', ['ficticia'], 10,
-                            client=self.client, echo=lambda line: None, model_folder=self.dir / 'ausente')
+            with patch.object(inferencia, 'MODELO', self.dir / 'ausente' / 'modelo.joblib'):
+                result = update(self.store, self.dir / 'con-modelo', ['ficticia'], 10,
+                                client=self.client, echo=lambda line: None, infer=True)
         self.assertEqual(result['inferencia']['estado'], 'error')
         self.assertNotEqual(result['estado'], 'error')
         self.assertEqual(result['alertas_nuevas'], 1)

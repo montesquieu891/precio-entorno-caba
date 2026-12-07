@@ -1,20 +1,22 @@
-"""Sube, construye y prueba el Actor «precio-entorno-analytics» por la API de Apify, sin el CLI.
+"""Publica, sube, construye y prueba el Actor «precio-entorno-analytics» por la API de Apify, sin el CLI.
 
+    python -m precio_entorno.apify_analytics empaquetar
     python -m precio_entorno.apify_analytics subir --account 2
     python -m precio_entorno.apify_analytics probar --account 2
-    python -m precio_entorno.apify_analytics gasto
+    python -m precio_entorno.apify_analytics gasto --account 2
 
-`subir` crea el Actor (privado) si no existe, reemplaza su código por los archivos de
-`actores/analytics/.actor/`, el paquete `precio_entorno/analytics/` y los módulos compartidos que
-usa, y lo construye. No sube nada de entrenamiento. En la carpeta del Actor van además, ya hechos:
+`empaquetar` publica en la carpeta del Actor (`actores/analytics/src/`) los artefactos ya hechos
+fuera de él, con la huella verificada, para que queden versionados en Git junto al código:
 
-- `modelo/`: el modelo entrenado (`data/processed/inferencia/modelo.joblib`) y su `evaluacion.json`,
-  con la huella verificada. El binario no va a Git.
+- `modelo/`: el modelo entrenado (`data/processed/inferencia/modelo.joblib`, que genera
+  `python -m entrenamiento.entrenar entrenar`) y su `evaluacion.json`.
 - `referencias/delitos_barrio.json`: el resumen por barrio de `data/raw/delitos_2025.csv`, con el
   SHA-256 del archivo oficial verificado.
 
-Así el Actor no descarga nada ni carga el modelo desde un almacén. `probar` corre ETL,
-EDA e inferencia con `run-sync`, igual que Make, y guarda las salidas en
+`subir` crea el Actor (privado) si no existe, reemplaza su código por la carpeta `actores/analytics/`
+tal como está (más los dos módulos del contrato de avisos que comparte con Lüga) y lo construye. No
+sube nada de entrenamiento. Así el Actor no descarga nada ni carga el modelo desde un almacén.
+`probar` corre ETL, EDA e inferencia con `run-sync`, igual que Make, y guarda las salidas en
 `data/processed/pipeline-apify/`. Antes de cada operación paga se controla que la cuenta quede
 debajo del tope de USD 5. El token nunca se imprime.
 """
@@ -34,9 +36,9 @@ from precio_entorno.run_pilot import apify_token
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'precio-entorno-analytics'
 VERSION = '0.1'
-ACTOR_DIR = ROOT / 'actores/analytics/.actor'
-# Módulos compartidos que usa el Actor, además de todo `precio_entorno/analytics/`.
-SHARED_MODULES = ['__init__.py', 'importing.py', 'descripcion.py', 'eda_delitos.py']
+ACTOR_DIR = ROOT / 'actores/analytics'
+# Módulos del contrato de avisos que el Actor comparte con el resto de Lüga.
+SHARED_MODULES = ['__init__.py', 'importing.py', 'descripcion.py']
 MODEL_DIR = ROOT / 'data/processed/inferencia'
 CRIMES = ROOT / 'data/raw/delitos_2025.csv'
 ACCOUNT_CAP_USD = 5.0
@@ -69,34 +71,40 @@ class Apify:
         return float(data.get('totalUsageCreditsUsdAfterVolumeDiscount') or 0), data['usageCycle']
 
 
+def actor_paths():
+    """Archivos de la carpeta del Actor que se suben: `.actor/`, `main.py` y `src/` con sus artefactos."""
+    paths = sorted(p for p in ACTOR_DIR.rglob('*') if p.is_file() and '__pycache__' not in p.parts)
+    return [p for p in paths if p.relative_to(ACTOR_DIR).as_posix() != '__init__.py']
+
+
 def source_files():
-    """Código del Actor: su carpeta `.actor/`, el paquete de Analytics y los módulos compartidos."""
-    files = [{'name': f'.actor/{p.name}', 'format': 'TEXT', 'content': p.read_text(encoding='utf-8')}
-             for p in sorted(ACTOR_DIR.iterdir()) if p.is_file()]
-    modules = [ROOT / 'precio_entorno' / m for m in SHARED_MODULES]
-    modules += sorted((ROOT / 'precio_entorno/analytics').glob('*.py'))
-    files += [{'name': p.relative_to(ROOT).as_posix(), 'format': 'TEXT', 'content': p.read_text(encoding='utf-8')}
-              for p in modules]
+    """Código y artefactos del Actor, con nombres relativos a su carpeta, y el contrato de avisos."""
+    files = [{'name': p.relative_to(ACTOR_DIR).as_posix(), 'format': 'BASE64' if p.suffix == '.joblib' else 'TEXT',
+              'content': base64.b64encode(p.read_bytes()).decode() if p.suffix == '.joblib'
+              else p.read_text(encoding='utf-8')} for p in actor_paths()]
+    files += [{'name': f'precio_entorno/{m}', 'format': 'TEXT',
+               'content': (ROOT / 'precio_entorno' / m).read_text(encoding='utf-8')} for m in SHARED_MODULES]
     return files
 
 
-def artifact_files(model_dir=MODEL_DIR, crimes=CRIMES):
-    """Lo que el Actor necesita ya hecho en su carpeta: el modelo entrenado y el resumen de delitos."""
-    from precio_entorno.analytics import ETL, inference
+def package(model_dir=MODEL_DIR, crimes=CRIMES):
+    """Publica en la carpeta del Actor el modelo entrenado y el resumen de delitos, con la huella verificada."""
+    from actores.analytics.src import inferencia, limpieza
+    from precio_entorno.eda_delitos import barrio_summary
 
-    model = (model_dir / inference.MODEL_FILE).read_bytes()
-    report_text = (model_dir / inference.REPORT_FILE).read_text(encoding='utf-8')
+    model = (model_dir / inferencia.MODELO.name).read_bytes()
+    report_text = (model_dir / inferencia.EVALUACION.name).read_text(encoding='utf-8')
     if hashlib.sha256(model).hexdigest() != json.loads(report_text).get('artefacto_sha256'):
-        raise SystemExit('La huella de modelo.joblib no coincide con evaluacion.json: no se sube nada.')
-    summary = ETL.crimes_summary(crimes)
-    if summary['calidad']['sha256'] != ETL.CRIMES_SHA256:
-        raise SystemExit(f'{crimes} no es el archivo oficial esperado (SHA-256 distinto): no se sube nada.')
-    return [
-        {'name': f'modelo/{inference.MODEL_FILE}', 'format': 'BASE64', 'content': base64.b64encode(model).decode()},
-        {'name': f'modelo/{inference.REPORT_FILE}', 'format': 'TEXT', 'content': report_text},
-        {'name': ETL.PACKAGED_CRIMES.relative_to(ROOT).as_posix(), 'format': 'TEXT',
-         'content': json.dumps(summary, ensure_ascii=False, indent=1)},
-    ]
+        raise SystemExit('La huella de modelo.joblib no coincide con evaluacion.json: no se publica nada.')
+    summary = barrio_summary(crimes)
+    if summary['calidad']['sha256'] != limpieza.CRIMES_SHA256:
+        raise SystemExit(f'{crimes} no es el archivo oficial esperado (SHA-256 distinto): no se publica nada.')
+    inferencia.MODELO.parent.mkdir(parents=True, exist_ok=True)
+    inferencia.MODELO.write_bytes(model)
+    inferencia.EVALUACION.write_text(report_text, encoding='utf-8')
+    limpieza.DELITOS.parent.mkdir(parents=True, exist_ok=True)
+    limpieza.DELITOS.write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    return [inferencia.MODELO, inferencia.EVALUACION, limpieza.DELITOS]
 
 
 def check_budget(api):
@@ -117,7 +125,7 @@ def find_actor(api):
 def upload(api):
     check_budget(api)
     version = {'versionNumber': VERSION, 'sourceType': 'SOURCE_FILES', 'buildTag': 'latest',
-               'sourceFiles': source_files() + artifact_files()}
+               'sourceFiles': source_files()}
     actor = find_actor(api)
     if actor is None:
         actor = api.json('POST', 'acts', body={
@@ -177,10 +185,16 @@ def probe(api, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('accion', choices=('subir', 'probar', 'gasto'))
-    parser.add_argument('--account', type=int, required=True, help='Cuenta de Apify según el orden del .env')
+    parser.add_argument('accion', choices=('empaquetar', 'subir', 'probar', 'gasto'))
+    parser.add_argument('--account', type=int, help='Cuenta de Apify según el orden del .env')
     parser.add_argument('--salida', type=Path, default=ROOT / 'data/processed/pipeline-apify')
     args = parser.parse_args()
+    if args.accion == 'empaquetar':
+        for path in package():
+            print(f'Publicado: {path.relative_to(ROOT).as_posix()}')
+        return
+    if args.account is None:
+        parser.error('--account es obligatorio para hablar con Apify')
     api = Apify(apify_token(args.account))
     if args.accion == 'subir':
         upload(api)

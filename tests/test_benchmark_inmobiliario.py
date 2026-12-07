@@ -5,7 +5,7 @@ import pandas as pd
 from sklearn.model_selection import GroupKFold
 from threadpoolctl import threadpool_limits
 
-from precio_entorno.benchmark_inmobiliario import (
+from entrenamiento.benchmark_inmobiliario import (
     CATEGORICAL, EXTRA, NUMERIC, bootstrap_mae_delta, model_specs, scores, simple_baselines, training_comparables,
 )
 

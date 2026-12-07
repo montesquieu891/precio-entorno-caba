@@ -5,10 +5,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from precio_entorno.analytics.EDA import eda
-from precio_entorno.analytics.ETL import CLEAN_COLUMNS, etl
-from precio_entorno.analytics.preprocessing import read_clean, to_csv
-from precio_entorno.analytics.tooling_business import SHEETS, clear_body, sheets_body
+from unittest import mock
+
+from actores.analytics.src import limpieza
+from actores.analytics.src.eda import eda
+from actores.analytics.src.entrada import read_clean, to_csv
+from actores.analytics.src.limpieza import CLEAN_COLUMNS, etl
+from actores.analytics.src.negocio import SHEETS, clear_body, sheets_body
+from precio_entorno.eda_delitos import barrio_summary
 
 CRIME_HEADER = '"id-mapa","anio","mes","dia","fecha","franja","tipo","subtipo","uso_arma","uso_moto","barrio","comuna","latitud","longitud","cantidad"'
 
@@ -41,9 +45,10 @@ class PipelineAnalyticsTests(unittest.TestCase):
             aviso(5, 'remax', 'Atlantis', 100000),                                         # Barrio inválido.
             aviso(6, 'remax', 'Almagro', None),                                            # Sin precio.
         ]).encode()
+        self.summary = barrio_summary(self.crimes)
 
     def test_etl_cleans_dedups_and_adds_crime_context_by_barrio(self):
-        clean, report = etl(self.raw, 'avisos.json', self.crimes)
+        clean, report = etl(self.raw, 'avisos.json', self.summary)
         self.assertEqual(list(clean.columns), CLEAN_COLUMNS)
         self.assertEqual(report['filas_leidas'], 7)
         self.assertEqual(report['filas_descartadas'], 2)
@@ -63,25 +68,29 @@ class PipelineAnalyticsTests(unittest.TestCase):
         self.assertEqual(row['unidad_delitos'], 'barrio')
 
     def test_packaged_crime_summary_gives_the_same_clean_csv_as_the_official_file(self):
-        # El Actor no descarga el Mapa del Delito: usa el resumen por barrio guardado en su carpeta.
-        from precio_entorno.analytics.ETL import crimes_summary, load_crimes_summary
-        summary = crimes_summary(self.crimes)
+        # El Actor no descarga el Mapa del Delito: usa el resumen por barrio publicado en su carpeta.
         packaged = Path(self.crimes).with_name('delitos_barrio.json')
-        packaged.write_text(json.dumps(summary, ensure_ascii=False), encoding='utf-8')
-        from_file, report_file = etl(self.raw, 'avisos.json', self.crimes)
-        from_summary, report_summary = etl(self.raw, 'avisos.json', load_crimes_summary(packaged))
-        self.assertEqual(to_csv(from_file), to_csv(from_summary))
-        self.assertEqual(report_file['delitos'], report_summary['delitos'])
-        self.assertEqual({b['barrio'] for b in summary['barrios']}, {'Caballito', 'Almagro'})
-        self.assertNotIn('Robo', json.dumps(summary))       # Solo totales por barrio, sin hechos individuales.
+        packaged.write_text(json.dumps(self.summary, ensure_ascii=False), encoding='utf-8')
+        with mock.patch.object(limpieza, 'DELITOS', packaged):
+            from_packaged, report_packaged = etl(self.raw, 'avisos.json', limpieza.load_crimes_summary())
+        from_summary, report_summary = etl(self.raw, 'avisos.json', self.summary)
+        self.assertEqual(to_csv(from_packaged), to_csv(from_summary))
+        self.assertEqual(report_packaged['delitos'], report_summary['delitos'])
+        self.assertEqual({b['barrio'] for b in self.summary['barrios']}, {'Caballito', 'Almagro'})
+        self.assertNotIn('Robo', json.dumps(self.summary))  # Solo totales por barrio, sin hechos individuales.
 
     def test_missing_packaged_crime_summary_fails_clearly(self):
-        from precio_entorno.analytics.ETL import load_crimes_summary
-        with self.assertRaisesRegex(FileNotFoundError, 'apify_analytics subir'):
-            load_crimes_summary(Path(self.crimes).with_name('no-existe.json'))
+        with mock.patch.object(limpieza, 'DELITOS', Path(self.crimes).with_name('no-existe.json')):
+            with self.assertRaisesRegex(FileNotFoundError, 'apify_analytics empaquetar'):
+                limpieza.load_crimes_summary()
+
+    def test_published_crime_summary_is_anchored_in_the_actor_folder(self):
+        self.assertEqual(limpieza.DELITOS, Path(limpieza.__file__).parent / 'referencias' / 'delitos_barrio.json')
+        self.assertTrue(limpieza.DELITOS.exists())
+        self.assertEqual(limpieza.load_crimes_summary()['calidad']['sha256'], limpieza.CRIMES_SHA256)
 
     def test_eda_tables_from_clean_csv_and_sheets_body(self):
-        clean, report = etl(self.raw, 'avisos.json', self.crimes)
+        clean, report = etl(self.raw, 'avisos.json', self.summary)
         tables = eda(read_clean(to_csv(clean).encode()), report)
         self.assertEqual(set(tables), set(SHEETS))
         resumen = tables['resumen'].iloc[0]
@@ -112,7 +121,7 @@ class PipelineAnalyticsTests(unittest.TestCase):
             aviso(4, 'zonaprop', 'Almagro', 100000, latitude=None),                     # Medio par.
             aviso(5, 'migliorisi', 'Boedo', 100000, latitude=None, longitude=None),     # Barrio sin pines.
         ]).encode()
-        clean, report = etl(raw, 'avisos.json', self.crimes)
+        clean, report = etl(raw, 'avisos.json', barrio_summary(self.crimes))
         self.assertEqual(int(clean.isna().sum().sum()), 0)
         self.assertEqual(int(read_clean(to_csv(clean)).isna().sum().sum()), 0)
         rows = clean.set_index('id')
@@ -159,11 +168,11 @@ class PipelineAnalyticsTests(unittest.TestCase):
         # Palermo no está en el archivo de delitos: no hay comuna ni contexto delictivo para ese barrio.
         raw = json.dumps([aviso(1, 'remax', 'Palermo', 150000), aviso(2, 'remax', 'Almagro', 150000)]).encode()
         with self.assertRaisesRegex(ValueError, 'nulls en: comuna'):
-            etl(raw, 'avisos.json', self.crimes)
+            etl(raw, 'avisos.json', self.summary)
 
     def test_etl_rejects_file_without_valid_listings(self):
         with self.assertRaises(ValueError):
-            etl(json.dumps([aviso(9, 'remax', 'Atlantis', 1)]).encode(), 'avisos.json', self.crimes)
+            etl(json.dumps([aviso(9, 'remax', 'Atlantis', 1)]).encode(), 'avisos.json', self.summary)
 
 
 if __name__ == '__main__':

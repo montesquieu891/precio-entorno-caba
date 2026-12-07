@@ -2,7 +2,7 @@
 
 Aplicación de la skill local `auditoria-estadistica-capstone`, 18/11/2026. El objetivo de esta revisión es comprobar coherencia entre preguntas, fundamentos, implementaciones y evidencia; sus conclusiones no son una certificación de representatividad ni de utilidad comercial.
 
-La [memoria matemática](memoria-matematica.md) desarrolla las ecuaciones. La [corrida auditada](../reports/benchmark-auditado/resultados.md) conserva los resultados reproducidos. El código está en `precio_entorno/benchmark_inmobiliario.py` y el ejecutor en `precio_entorno/auditoria_estadistica.py`.
+La [memoria matemática](memoria-matematica.md) desarrolla las ecuaciones. La [corrida auditada](../reports/benchmark-auditado/resultados.md) conserva los resultados reproducidos. El código está en `entrenamiento/benchmark_inmobiliario.py` y el ejecutor en `precio_entorno/auditoria_estadistica.py`.
 
 ## Matriz de experimentos
 

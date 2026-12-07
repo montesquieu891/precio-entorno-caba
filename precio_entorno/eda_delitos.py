@@ -122,6 +122,31 @@ def comuna_by_barrio(rows):
     return rows.groupby('barrio')['comuna'].agg(lambda c: c.mode().iat[0]).astype(int)
 
 
+def barrio_summary(crimes_path):
+    """Mapa del Delito (CSV oficial) → resumen por barrio, chico y serializable en JSON.
+
+    Hechos delictivos registrados por barrio en todo el archivo, sin siniestros viales. Lo publica `apify_analytics
+    empaquetar` en la carpeta del Actor: es lo único del archivo de delitos que el Actor necesita.
+    """
+    rows, quality = load(crimes_path)
+    crimes = rows[rows['delito']]
+    by_barrio = pd.DataFrame({
+        'delitos_barrio': crimes.groupby('barrio')['cantidad'].sum(),
+        'robos_hurtos_barrio': crimes[crimes['tipo'].isin(['Robo', 'Hurto'])].groupby('barrio')['cantidad'].sum(),
+        'con_arma': crimes[crimes['uso_arma']].groupby('barrio')['cantidad'].sum(),
+    }).fillna(0)
+    # Un barrio sin delitos registrados tiene 0 % con arma, no un cociente indefinido.
+    by_barrio['pct_con_arma_barrio'] = (by_barrio.pop('con_arma') / by_barrio['delitos_barrio'].where(
+        by_barrio['delitos_barrio'] > 0) * 100).round(1).fillna(0.0)
+    by_barrio['comuna'] = comuna_by_barrio(rows)
+    barrios = [{'barrio': barrio, 'delitos_barrio': int(r['delitos_barrio']),
+                'robos_hurtos_barrio': int(r['robos_hurtos_barrio']), 'pct_con_arma_barrio': float(r['pct_con_arma_barrio']),
+                'comuna': None if pd.isna(r['comuna']) else int(r['comuna'])}
+               for barrio, r in by_barrio.sort_index().iterrows()]
+    calidad = {k: quality[k] for k in ('archivo', 'sha256', 'filas_leidas', 'filas_validas', 'periodo', 'hechos_registrados')}
+    return json.loads(json.dumps({'barrios': barrios, 'calidad': calidad}, default=str))
+
+
 def tables(rows):
     franja = rows.assign(franja=rows['franja'].map(
         lambda h: 'Sin dato' if pd.isna(h) else f'{int(h):02d}'))

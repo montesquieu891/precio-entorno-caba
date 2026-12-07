@@ -200,7 +200,7 @@ with ZipFile(PAQUETE) as paquete:
         destino.write_bytes(contenido)
 
 sys.path.insert(0, str(TRABAJO))
-from precio_entorno import benchmark_inmobiliario as bm
+from entrenamiento import benchmark_inmobiliario as bm
 from precio_entorno.auditoria_estadistica import run as ejecutar_auditoria, verify_splits, summarize
 from precio_entorno.anova_barrios import analyze
 

@@ -10,11 +10,11 @@ Como análisis complementario se realizó el [ANOVA de precios entre barrios](an
 
 | Requisito | Implementación / evidencia |
 | --- | --- |
-| Elegir estrategia y entrenar | `precio_entorno/inferencia.py`: búsqueda de 3 configuraciones, 5 pliegues agrupados dentro de entrenamiento |
+| Elegir estrategia y entrenar | `entrenamiento/entrenar.py`: búsqueda de 3 configuraciones, 5 pliegues agrupados dentro de entrenamiento |
 | Configuración, datos y supuestos | Este documento y `reports/evaluacion_inferencia.json`, con SHA-256 de todos los insumos y versión de scikit-learn |
 | Evaluación y baseline | MAE, RMSE, R², proporción dentro de ±20 %, errores por barrio y comparación con mediana de comparables. Validación temporal con avisos del 13 al 20/11 |
 | Métrica de negocio | Minutos netos ahorrados por revisión; protocolo y objetivo de aceptación definidos abajo, todavía sin medición de cliente |
-| Integración automática | `actualizar.py --modelo`, habilitado en `scripts/actualizar.cmd` cuando existe el modelo; CLI de inferencia sobre el CSV limpio del ETL; operación `inferencia` del Actor de Apify, sin entrenamiento (`precio_entorno/analytics/`) |
+| Integración automática | `actualizar.py --inferencia`, habilitado en `scripts/actualizar.cmd` cuando existe el modelo publicado; CLI de inferencia sobre el CSV limpio del ETL; operación `inferencia` del Actor de Apify, sin entrenamiento (`precio_entorno/analytics/`) |
 | Dashboard y costos | Sección de referencias en Streamlit, exportación CSV y presupuesto por escenario |
 
 La interfaz web de búsqueda y el informe remoto de Looker Studio mantienen sus vistas actuales. Al 18/11 la integración era solo local. El 20/11 se sumó la operación `inferencia` al Actor `precio-entorno-analytics`: lee el modelo de un almacén de Apify y no entrena. Quedó subida a Apify y conectada a Make: el escenario «Pipeline Analytics» la corre después del EDA y escribe la pestaña `predicciones` de la planilla del dashboard ([pipeline-analytics.md](pipeline-analytics.md)). Looker Studio la muestra en la página «Referencias del modelo». No se ejecutaron nuevas capturas de avisos.
@@ -102,7 +102,8 @@ Desde la raíz del proyecto, usando el Python con `requirements.txt` instalado:
 
 ```powershell
 $env:OMP_NUM_THREADS='2'
-python -m precio_entorno.inferencia entrenar --edificio data/raw/zonaprop-venta-20261108-edificio/avisos.json data/raw/inmobiliarias-20261109-edificio/avisos.json data/raw/zonaprop-venta-20261108-descripcion-completa/avisos.json data/raw/rasgos-inmobiliarias-20261115/avisos.json
+python -m entrenamiento.entrenar entrenar --edificio data/raw/zonaprop-venta-20261108-edificio/avisos.json data/raw/inmobiliarias-20261109-edificio/avisos.json data/raw/zonaprop-venta-20261108-descripcion-completa/avisos.json data/raw/rasgos-inmobiliarias-20261115/avisos.json
+python -m precio_entorno.apify_analytics empaquetar
 python -m precio_entorno.pipeline_analytics inferencia data/processed/pipeline/dataset_limpio.csv
 python -m precio_entorno.apify_analytics subir --account 2
 python -m streamlit run app.py
@@ -111,9 +112,9 @@ python -m unittest discover -s tests -v
 
 El primer comando ajusta, evalúa y después reajusta la configuración elegida con los 3.806 avisos para operación. Guarda `modelo.joblib`, `evaluacion.json`, `errores_prueba.csv` y `predicciones.csv` en `data/processed/inferencia/`. Las predicciones de ese mismo corte son resultados operativos sobre datos ya vistos, no evidencia adicional de generalización. La evaluación reportada corresponde al modelo ajustado solo con desarrollo, no al reajuste final.
 
-El segundo comando carga el modelo, sin entrenarlo, y genera **3.806 referencias** desde el CSV limpio existente. Escribe `data/processed/pipeline/predicciones.csv` y `sheets_predicciones_body.json`. No llama a servicios remotos ni envía el cuerpo a Sheets. Para un dataset enriquecido con el esquema del modelo se puede usar `python -m precio_entorno.inferencia predecir --dataset RUTA.csv --salida CARPETA`.
+El segundo publica el modelo en la carpeta del Actor (`actores/analytics/src/modelo/`), que es el único que cargan el Actor, la app y la actualización. El tercero carga ese modelo, sin entrenarlo, y genera **3.806 referencias** desde el CSV limpio existente. Escribe `data/processed/pipeline/predicciones.csv` y `sheets_predicciones_body.json`. No llama a servicios remotos ni envía el cuerpo a Sheets. Para un dataset enriquecido con el esquema del modelo se puede usar `python -m entrenamiento.entrenar predecir --dataset RUTA.csv --salida CARPETA`.
 
-`scripts/actualizar.cmd`, utilizado por la tarea de Windows existente, añade `--modelo data/processed/inferencia` a la actualización de venta cuando encuentra `evaluacion.json`. Tras una importación exitosa, genera `predicciones.csv` para los avisos de venta activos en USD en la carpeta de la captura y registra estado y versión en el historial. Si falla la inferencia, registra su error sin deshacer importaciones ni alertas; Make sigue recibiendo el estado del flujo de captura/importación. Revisar el campo `inferencia` y el log local para controlar ese fallo. La captura programada no se ejecutó durante esta implementación.
+`scripts/actualizar.cmd`, utilizado por la tarea de Windows existente, añade `--inferencia` a la actualización de venta cuando encuentra el modelo publicado en `actores/analytics/src/modelo/`. Tras una importación exitosa, genera `predicciones.csv` para los avisos de venta activos en USD en la carpeta de la captura y registra estado y versión en el historial. Si falla la inferencia, registra su error sin deshacer importaciones ni alertas; Make sigue recibiendo el estado del flujo de captura/importación. Revisar el campo `inferencia` y el log local para controlar ese fallo. La captura programada no se ejecutó durante esta implementación.
 
 En Streamlit, elegir **Comprar → Datos reales**. La sección «Referencia de precio publicado» muestra métricas, fecha, versión, predicciones para el barrio seleccionado, faltantes y descarga CSV. Demo y alquileres no reciben referencias de este modelo. Se recalcula con el modelo guardado al consultar, sin reentrenar. Se verifican SHA-256 y versión de scikit-learn antes de deserializar; solo se cargan artefactos locales propios. El binario se regenera al cambiar versiones de dependencias.
 
