@@ -11,6 +11,7 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import astuple, dataclass
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 
 from . import importing
@@ -151,6 +152,17 @@ def radius_summary(totals, year, radius, kind):
     return {'anio': year, 'radio_m': radius, 'tipo': kind, **values, 'total': sum(values.values())}
 
 
+def threshold(grid):
+    """Umbral de persistencia de un año: el quintil superior de las celdas con registros, y al menos 5 hechos."""
+    positive = sorted(n for n in grid.values() if n > 0)
+    return max(5, positive[max(0, math.ceil(len(positive) * .8) - 1)]) if positive else 5
+
+
+def radii_hits(event, distance):
+    """Hechos del evento en cada radio acumulativo que lo alcanza."""
+    return {(event.year, r, event.kind, event.band): event.count for r in RADIOS if distance <= r}
+
+
 class CrimeIndex:
     def __init__(self, paths):
         self.events, self.sources = [], []
@@ -198,7 +210,7 @@ class CrimeIndex:
             if None in raw:
                 self.quality['descartadas'] += 1
                 continue
-            row = {names[k]: v for k, v in raw.items()}
+            row = dict(zip(map(names.__getitem__, raw), raw.values()))
             try:
                 day = crime_date(value(row, 'fecha'))
                 year, month = int(day[:4]), int(day[5:7])
@@ -239,12 +251,16 @@ class CrimeIndex:
             for event in self.events:
                 if (kind == 'todos' or event.kind == kind) and (band == 'todas' or event.band == band):
                     grids[event.year][event.cell] += event.count
-            thresholds = {}
-            for year, grid in grids.items():
-                positive = sorted(n for n in grid.values() if n > 0)
-                thresholds[year] = max(5, positive[max(0, math.ceil(len(positive) * .8) - 1)]) if positive else 5
+            thresholds = {year: threshold(grid) for year, grid in grids.items()}
             self._grids[signature] = grids, thresholds
         return self._grids[signature]
+
+    def _cell(self, cell, lon, lat, grids, thresholds, complete, year):
+        """Hechos de una celda por año y los años en que quedó en el quintil superior."""
+        counts = {y: grids[y].get(cell, 0) for y in self.years}
+        high_years = [y for y in complete if counts[y] >= thresholds[y]]
+        return {'lon': lon, 'lat': lat, 'hechos': counts.get(year, 0) if year else sum(counts.values()),
+                'por_anio': counts, 'anios_altos': high_years, 'persistente': len(high_years) >= 2}
 
     def analyze(self, bbox, listing=None, radius=500, kind='todos', band='todas', year=None):
         if radius not in RADIOS or kind not in ('todos', 'robo', 'hurto') or band not in (
@@ -267,18 +283,14 @@ class CrimeIndex:
                     continue
             elif not (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]):
                 continue
-            counts = {y: grids[y].get(cell, 0) for y in self.years}
-            high_years = [y for y in complete if counts[y] >= thresholds[y]]
-            cells.append({'lon': lon, 'lat': lat, 'hechos': counts.get(year, 0) if year else sum(counts.values()),
-                          'por_anio': counts, 'anios_altos': high_years,
-                          'persistente': len(high_years) >= 2})
+            cells.append(self._cell(cell, lon, lat, grids, thresholds, complete, year))
         summaries = []
         if pin:
             totals = Counter()
             for event in self.events:
                 distance = distance_m(listing['longitude'], listing['latitude'], event.lon, event.lat)
-                totals.update({(event.year, r, event.kind, event.band): event.count for r in RADIOS if distance <= r})
-            combinations = [(y, r, k) for y in self.years for r in RADIOS for k in ('robo', 'hurto')]
+                totals.update(radii_hits(event, distance))
+            combinations = product(self.years, RADIOS, ('robo', 'hurto'))
             summaries = [radius_summary(totals, y, r, k) for y, r, k in combinations]
         return {'disponible': True, 'anios': self.years, 'anio': year, 'radio_m': radius,
                 'tipo': kind, 'franja': band, 'celda_m': CELL_M, 'fuentes': self.sources,

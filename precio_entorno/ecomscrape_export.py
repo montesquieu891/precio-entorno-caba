@@ -3,6 +3,7 @@
 import argparse
 import json
 from datetime import datetime
+from itertools import chain
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -12,7 +13,13 @@ from precio_entorno.run_pilot import SOURCE, batch_stats, listing_link
 
 def sale_prices(operations):
     """Precios de las operaciones de venta de un aviso."""
-    return [price for operation in operations if key(operation['operation_type']['name']) == 'venta' for price in operation['prices']]
+    sales = (operation['prices'] for operation in operations if key(operation['operation_type']['name']) == 'venta')
+    return list(chain.from_iterable(sales))
+
+
+def usd_or_first(prices):
+    """El precio en dólares; si no hay, el primero."""
+    return next((p for p in prices if key(p.get('currency')) == 'usd'), prices[0])
 
 
 def barrio_of(node):
@@ -44,7 +51,7 @@ def adapt_export(rows, captured_at):
             prices = sale_prices(row['price_operation_types'])
             if not prices:
                 continue
-            price = next((p for p in prices if key(p.get('currency')) == 'usd'), prices[0])
+            price = usd_or_first(prices)
             location = row['posting_location']
             barrio = barrio_of(location['location'])
             if barrio not in ('Caballito', 'Almagro'):

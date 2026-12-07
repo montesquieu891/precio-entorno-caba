@@ -206,8 +206,7 @@ def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25):
         run_ = client.wait(run_['id'], max_seconds=1000)
         items = client.request(f"datasets/{run_['defaultDatasetId']}/items", params={'format': 'json', 'clean': 'true'})
         batch, skipped = adapt_all(items, captured_at, operation)
-        known = {x['listing_id'] for x in listings}
-        listings += [x for x in batch if x['listing_id'] not in known]
+        listings += not_in(batch, listings)
         log['corridas'].append({'barrio': barrio, 'cuenta': account, 'estado': run_['status'], 'recibidos': len(items),
                                 'avisos': len(batch), 'omitidos': skipped, 'eventos': run_.get('chargedEventCounts'),
                                 'uso_usd': run_.get('usageTotalUsd'), 'run_id': run_['id']})
@@ -215,6 +214,22 @@ def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25):
         write_json(out / 'registro.json', log)
         print(f"{barrio}: {run_['status']} · {len(batch)} avisos", flush=True)
     return listings, log
+
+
+def not_in(batch, listings):
+    """Avisos de `batch` cuyo ID no está en `listings`."""
+    known = {x['listing_id'] for x in listings}
+    return [x for x in batch if x['listing_id'] not in known]
+
+
+def by_listing_id(batch):
+    """{ID: aviso}; si un ID se repite, gana el último."""
+    return {x['listing_id']: x for x in batch}
+
+
+def trait_total(listings, column):
+    """Avisos que mencionan el rasgo."""
+    return sum(x[column] or 0 for x in listings)
 
 
 def reread_runs(source, clients, by_id, log):
@@ -231,7 +246,7 @@ def reread_runs(source, clients, by_id, log):
             print(f"{entry['barrio']}: sin leer ({error})", flush=True)
             continue
         batch, skipped = adapt_all(items, source['captura'], source['operacion'])
-        by_id.update((x['listing_id'], x) for x in batch)
+        by_id.update(by_listing_id(batch))
         log['corridas'].append({'barrio': entry['barrio'], 'run_id': entry['run_id'], 'avisos': len(batch),
                                 'omitidos': skipped})
         print(f"{entry['barrio']}: {len(batch)} avisos", flush=True)
@@ -256,7 +271,7 @@ def reread(registros, clients, out):
     log['corridas_sin_leer'] = sum('error' in entry for entry in log['corridas'])
     log['con_antiguedad'] = sum(x['age_years'] is not None for x in listings)
     log['con_descripcion'] = sum(x[DESCRIPTION_FIELDS[0]] is not None for x in listings)
-    log['rasgos'] = {c: sum(x[c] or 0 for x in listings) for c in DESCRIPTION_FIELDS}
+    log['rasgos'] = {c: trait_total(listings, c) for c in DESCRIPTION_FIELDS}
     write_json(out / 'avisos.json', listings)
     write_json(out / 'registro.json', log)
     return listings, log

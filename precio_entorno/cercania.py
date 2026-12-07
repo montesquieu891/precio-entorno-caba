@@ -15,6 +15,7 @@ fuente, sin precisión declarada; la API solo lo usa si `ubicacion.quality` lo c
 """
 
 import math
+from itertools import chain, product
 
 import numpy as np
 
@@ -68,8 +69,8 @@ class Puntos:
         return len(self.xy)
 
     def alrededor(self, cx, cy, k):
-        partes = [self.grilla[x, y] for x in range(cx - k, cx + k + 1) for y in range(cy - k, cy + k + 1)
-                  if (x, y) in self.grilla]
+        vecinas = product(range(cx - k, cx + k + 1), range(cy - k, cy + k + 1))
+        partes = [self.grilla[celda] for celda in vecinas if celda in self.grilla]
         return np.concatenate(partes) if partes else np.zeros(0, int)
 
 
@@ -112,7 +113,7 @@ def anillos(geometria):
     if geometria['type'] == 'Polygon':
         return geometria['coordinates']
     if geometria['type'] == 'MultiPolygon':
-        return [ring for poligono in geometria['coordinates'] for ring in poligono]
+        return list(chain.from_iterable(geometria['coordinates']))
     if geometria['type'] == 'LineString':
         return [geometria['coordinates']]
     if geometria['type'] == 'MultiLineString':
@@ -122,8 +123,9 @@ def anillos(geometria):
 
 def bordes(coleccion, paso=PASO_M):
     """Puntos del borde de cada polígono, cada `paso` metros como máximo, en metros planos."""
-    rings = [ring for feature in coleccion.get('features', []) for ring in anillos(feature.get('geometry') or {'type': None})]
-    salida = [parte for ring in rings for parte in _muestrear(ring, paso)]
+    features = coleccion.get('features', [])
+    rings = chain.from_iterable(anillos(feature.get('geometry') or {'type': None}) for feature in features)
+    salida = list(chain.from_iterable(_muestrear(ring, paso) for ring in rings))
     return np.vstack(salida) if salida else np.zeros((0, 2))
 
 
@@ -139,6 +141,16 @@ def _muestrear(ring, paso):
     return [a[tramo] + t[:, None] * delta[tramo], xy[-1:]]
 
 
+def de_nivel(escuelas, nivel):
+    return [e for e in escuelas if nivel in e.get('levels', ())]
+
+
+def grilla_ruido(celdas):
+    """Índice de las celdas de ruido de un período y su valor típico (dBA)."""
+    xy = Puntos(metros([c[0] for c in celdas], [c[1] for c in celdas]) if celdas else [])
+    return xy, [c[2] for c in celdas]
+
+
 class Cercania:
     """Índice de las capas del entorno; se arma una vez por versión de las capas."""
 
@@ -151,8 +163,7 @@ class Cercania:
 
         self.subte, self.subte_xy = de(puntos.get('subte', []))
         self.ascensor, self.ascensor_xy = de(s for s in puntos.get('subte', []) if (s.get('elevators') or 0) > 0)
-        self.escuelas = {nivel: de(e for e in puntos.get('escuelas', []) if nivel in e.get('levels', ()))[1]
-                         for nivel in NIVELES}
+        self.escuelas = {nivel: de(de_nivel(puntos.get('escuelas', []), nivel))[1] for nivel in NIVELES}
         self.cesac = de(puntos.get('cesac', []))[1]
         self.hospitales = de(puntos.get('hospitales', []))[1]
         self.verdes = Puntos(bordes(capas.get('verdes') or {}))
@@ -171,9 +182,7 @@ class Cercania:
         # Una grilla por período: las celdas relevadas de día y de noche no son exactamente las mismas.
         self.ruido = {}
         for periodo in ('diurno', 'nocturno'):
-            celdas = ruido.get(periodo, [])
-            self.ruido[periodo] = (Puntos(metros([c[0] for c in celdas], [c[1] for c in celdas]) if celdas else []),
-                                   [c[2] for c in celdas])
+            self.ruido[periodo] = grilla_ruido(ruido.get(periodo, []))
 
     def calcular(self, lons, lats, capas, nivel='primario'):
         """Una entrada por origen, con las claves de las capas pedidas."""

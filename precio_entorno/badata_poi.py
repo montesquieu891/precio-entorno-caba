@@ -10,6 +10,7 @@ Fuentes (licencia CC-BY 2.5 AR, data.buenosaires.gob.ar):
 
 import argparse
 import json
+from itertools import chain
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ def rings(geometry):
     if geometry['type'] == 'Polygon':
         return geometry['coordinates']
     if geometry['type'] == 'MultiPolygon':
-        return [ring for polygon in geometry['coordinates'] for ring in polygon]
+        return list(chain.from_iterable(geometry['coordinates']))
     return []
 
 
@@ -36,8 +37,13 @@ def parks(collection):
             continue
         kept += 1
         name = feature['properties'].get('nombre')
-        points += [{'name': name, 'lat': lat, 'lon': lon} for ring in rings(feature['geometry']) for lon, lat in ring]
+        points += ring_points(feature['geometry'], name)
     return points, kept
+
+
+def ring_points(geometry, name):
+    """Cada vértice de los anillos del polígono como un punto con el nombre del espacio verde."""
+    return [{'name': name, 'lat': lat, 'lon': lon} for lon, lat in chain.from_iterable(rings(geometry))]
 
 
 def projected_points(collection, transformer):

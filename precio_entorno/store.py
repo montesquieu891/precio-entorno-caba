@@ -10,6 +10,21 @@ from precio_entorno.descripcion import DESCRIPTION_FIELDS
 # Los rasgos de la descripción valen 1 (lo menciona) o 0 (no lo menciona); sin texto quedan sin dato.
 OPTIONAL_DETAILS = ('expenses', 'age_years', 'condition', 'garages', 'floor') + DESCRIPTION_FIELDS
 TRAIT_COLUMNS = ', '.join(f'{column} INTEGER' for column in DESCRIPTION_FIELDS)
+# Bases creadas antes de sumar alquileres o los datos del edificio: columnas que se agregan si faltan.
+ADDED_COLUMNS = (('listing_details', 'expenses', 'REAL'),
+                 ('listing_details', 'age_years', 'INTEGER'),
+                 ('listing_details', 'condition', 'TEXT'),
+                 ('listing_details', 'garages', 'INTEGER'),
+                 ('listing_details', 'floor', 'INTEGER'),
+                 ('listings', 'status', "TEXT NOT NULL DEFAULT 'activo'"),
+                 ('listings', 'status_at', 'TEXT'),
+                 ('listings', 'last_seen', 'TEXT'),
+                 *(('listing_details', c, 'INTEGER') for c in DESCRIPTION_FIELDS))
+DETAIL_COLUMNS = ('url', 'captured_at', 'currency', 'total_area_m2', 'latitude', 'longitude',
+                  'location_accuracy_m') + OPTIONAL_DETAILS
+INSERT_DETAILS = (f"INSERT INTO listing_details (listing_id, source, {', '.join(DETAIL_COLUMNS)}) "
+                  f"VALUES (:id, :source, {', '.join(':' + c for c in DETAIL_COLUMNS)})")
+EMPTY_DETAILS = dict.fromkeys(OPTIONAL_DETAILS)
 
 # Vigencia de un aviso. `no_visto`: faltó en un barrido completo de su fuente, pero sigue contando
 # (puede ser un error pasajero del sitio). `baja`: faltó en dos barridos completos seguidos.
@@ -32,6 +47,10 @@ SEARCH_COLUMNS = """
     rooms_or_more INTEGER NOT NULL DEFAULT 0 CHECK (rooms_or_more IN (0, 1)),
     UNIQUE (neighborhood, budget, min_area, rooms, currency, rooms_or_more)
 """
+
+
+def columns_of(db, table):
+    return {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}
 
 
 class Store:
@@ -87,16 +106,8 @@ class Store:
                 db.execute("DROP TABLE searches")
                 db.execute("ALTER TABLE searches_new RENAME TO searches")
             # Bases creadas antes de sumar alquileres o los datos del edificio: se agregan las columnas nuevas.
-            for table, column, kind in (('listing_details', 'expenses', 'REAL'),
-                                        ('listing_details', 'age_years', 'INTEGER'),
-                                        ('listing_details', 'condition', 'TEXT'),
-                                        ('listing_details', 'garages', 'INTEGER'),
-                                        ('listing_details', 'floor', 'INTEGER'),
-                                        ('listings', 'status', "TEXT NOT NULL DEFAULT 'activo'"),
-                                        ('listings', 'status_at', 'TEXT'),
-                                        ('listings', 'last_seen', 'TEXT'),
-                                        *(('listing_details', c, 'INTEGER') for c in DESCRIPTION_FIELDS)):
-                if column not in {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}:
+            for table, column, kind in ADDED_COLUMNS:
+                if column not in columns_of(db, table):
                     db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {kind}')
             # Bases anteriores a la vigencia: el aviso se vio por última vez en su captura y su primer
             # precio es el guardado. Solo completa lo que falta, así que repetirlo no cambia nada.
@@ -155,12 +166,7 @@ class Store:
                 db.execute("INSERT INTO listing_prices VALUES (?, ?, ?, ?)",
                            (item['id'], item['price'], currency, seen_at))
                 if source is not None:
-                    columns = ('url', 'captured_at', 'currency', 'total_area_m2', 'latitude', 'longitude',
-                               'location_accuracy_m') + OPTIONAL_DETAILS
-                    db.execute(f"""
-                        INSERT INTO listing_details (listing_id, source, {', '.join(columns)})
-                        VALUES (:id, :source, {', '.join(':' + c for c in columns)})
-                    """, {**{k: None for k in OPTIONAL_DETAILS}, **item, 'source': source})
+                    db.execute(INSERT_DETAILS, {**EMPTY_DETAILS, **item, 'source': source})
                 new_listings += 1
                 new_alerts += self._match(db, item, currency)
         if stats is not None:
@@ -175,9 +181,9 @@ class Store:
         """
         sets = ', '.join(f'{c} = COALESCE({c}, :{c})' for c in fields)
         missing = ' OR '.join(f'({c} IS NULL AND :{c} IS NOT NULL)' for c in fields)
+        sql, empty = f"UPDATE listing_details SET {sets} WHERE listing_id = :id AND ({missing})", dict.fromkeys(fields)
         with closing(self.connect()) as db, db:
-            return sum(db.execute(f"UPDATE listing_details SET {sets} WHERE listing_id = :id AND ({missing})",
-                                  {**{c: None for c in fields}, **item}).rowcount for item in listings)
+            return sum(db.execute(sql, {**empty, **item}).rowcount for item in listings)
 
     @staticmethod
     def _match(db, item, currency):

@@ -102,11 +102,21 @@ def load_osm_folder(folder, capped, points, truncated, sources):
             if path.stem not in points:
                 truncated.add(path.stem)
             continue
-        rows = json.loads(path.read_text(encoding='utf-8'))
-        coords = [(r.get('lat', r.get('latitude')), r.get('lon', r.get('longitude'))) for r in rows]
-        points[path.stem] = np.array([c for c in coords if None not in c], dtype=float).reshape(-1, 2)
+        points[path.stem] = osm_points(json.loads(path.read_text(encoding='utf-8')))
         sources[path.stem] = folder.name
         truncated.discard(path.stem)
+
+
+def osm_points(rows):
+    """Array [lat, lon] de los puntos de OSM que tienen las dos coordenadas."""
+    coords = [(r.get('lat', r.get('latitude')), r.get('lon', r.get('longitude'))) for r in rows]
+    return np.array([c for c in coords if None not in c], dtype=float).reshape(-1, 2)
+
+
+def capped_categories(log):
+    """Categorías de una corrida de OSM que llegaron a su tope de puntos."""
+    return {r['nombre'] for r in log
+            if r.get('puntos') is not None and r.get('max_items') is not None and r['puntos'] >= r['max_items']}
 
 
 def load_osm(*folders):
@@ -121,11 +131,14 @@ def load_osm(*folders):
     for folder in map(Path, folders):
         log_path = folder / 'corridas.json'
         log = json.loads(log_path.read_text(encoding='utf-8')) if log_path.exists() else []
-        capped = {r['nombre'] for r in log
-                  if r.get('puntos') is not None and r.get('max_items') is not None and r['puntos'] >= r['max_items']}
-        load_osm_folder(folder, capped, points, truncated, sources)
+        load_osm_folder(folder, capped_categories(log), points, truncated, sources)
     load_osm.truncated, load_osm.sources = sorted(truncated), sources
     return points
+
+
+def available(points, files):
+    """Los puntos de las categorías del grupo que están cargadas y no vacías."""
+    return [points[f] for f in files if f in points and len(points[f])]
 
 
 def amenities(listings, points, radius_m=RADIUS_M):
@@ -133,7 +146,7 @@ def amenities(listings, points, radius_m=RADIUS_M):
     out = listings.copy()
     for name, (kind, files) in OSM_GROUPS.items():
         out[name] = np.nan
-        found = [points[f] for f in files if f in points and len(points[f])]
+        found = available(points, files)
         if len(found) < len(files):
             continue  # Falta alguna categoría del grupo, o está incompleta: sin dato.
         fill_amenity(out, name, kind, np.vstack(found), radius_m)
@@ -161,6 +174,11 @@ def crime_window(capture, months):
     return tuple(window) if window == expected else None
 
 
+def months_after(captured, last):
+    """Meses completos entre el fin de la ventana de delitos y la captura de cada aviso."""
+    return [(pd.Period(c, freq='M') - last).n - 1 for c in captured]
+
+
 def environment(listings, crimes, radius_m=RADIUS_M):
     """Agrega a cada captura los delitos de su barrio y, si el pin lo permite, de su entorno.
 
@@ -186,7 +204,7 @@ def environment(listings, crimes, radius_m=RADIUS_M):
         out.loc[idx, BARRIO_FEATURES] = by_barrio.reindex(out.loc[idx, 'neighborhood']).to_numpy()
         out.loc[idx, 'ventana'] = f'{window[0]} a {window[-1]}'
         last = pd.Period(window[-1], freq='M')
-        out.loc[idx, 'desfase_meses'] = [(pd.Period(c, freq='M') - last).n - 1 for c in out.loc[idx, 'captured_at']]
+        out.loc[idx, 'desfase_meses'] = months_after(out.loc[idx, 'captured_at'], last)
 
         pinned = idx[out.loc[idx, 'pin_para_radio'].to_numpy(dtype=bool)]
         fill_radius_crimes(out, pinned, sub['latitud'].to_numpy(), sub['longitud'].to_numpy(), rh.to_numpy(), radius_m)
@@ -242,6 +260,11 @@ def boosting(train, test, features, seed):
     return model.predict(test[features])
 
 
+def random_by_name(names, rng):
+    """Un valor al azar por nombre, en el orden recibido (el orden fija la secuencia del generador)."""
+    return {n: rng.uniform(0, 1000) for n in names}
+
+
 def placebo(df, seed):
     """Reemplaza el entorno por valores sin información sobre delitos.
 
@@ -253,7 +276,7 @@ def placebo(df, seed):
     out = df.copy()
     for f in BARRIO_FEATURES:
         if out[f].notna().any():
-            out[f] = out['neighborhood'].map({n: rng.uniform(0, 1000) for n in out['neighborhood'].unique()})
+            out[f] = out['neighborhood'].map(random_by_name(out['neighborhood'].unique(), rng))
     has = out['radio_delitos'].notna().to_numpy()
     if has.any():
         rows = np.flatnonzero(has)
