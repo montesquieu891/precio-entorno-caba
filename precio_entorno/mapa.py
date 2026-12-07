@@ -63,24 +63,6 @@ def band(value):
 CRIME_ALPHA = [70, 110, 150, 185, 215]
 
 
-def crime_step(count, top):
-    return min(len(CRIME_RAMP) - 1, int((count / top) * len(CRIME_RAMP))) if top else 0
-
-
-def crime_color(count, top):
-    step = crime_step(count, top)
-    return CRIME_RAMP[step] + [CRIME_ALPHA[step]]
-
-
-def crime_legend(top):
-    """Rangos de hechos por celda que corresponden a cada tono de la escala."""
-    groups = {}
-    for count in range(1, top + 1):
-        groups.setdefault(crime_step(count, top), []).append(count)
-    return [(hex_color(CRIME_RAMP[step]), f'{c[0]} hecho' + ('' if c[0] == 1 == c[-1] else 's')
-             if c[0] == c[-1] else f'{c[0]}–{c[-1]} hechos') for step, c in sorted(groups.items())]
-
-
 def build(capas, barrio, active, level='primario', noise_period='diurno', crime=None, crime_label='',
           focus=None, radius=500, persistence=False):
     """Devuelve las capas de pydeck, la vista y la leyenda de las capas activas."""

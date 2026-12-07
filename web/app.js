@@ -640,25 +640,6 @@ function avisar(texto, deshacer) {
 
 /* Textos del entorno */
 
-function datosEntorno(e) {
-  if (!e) return {};
-  const escuelas = e.escuelas[estado.nivel] || {};
-  const totalEscuelas = (escuelas.Estatal || 0) + (escuelas.Privada || 0);
-  const ruidoDia = porcentaje(e.ruido.diurno.alto);
-  return {
-    subte: e.subte_lineas.length ? `Subte ${enumerar(e.subte_lineas)}` : 'Sin estaciones de subte',
-    verdes: e.verdes_cantidad
-      ? `${e.verdes_cantidad} ${plural(e.verdes_cantidad, 'plaza o parque', 'plazas y parques')}, ${decimal.format(e.verdes_ha)} ha`
-      : 'Sin plazas ni parques en el inventario',
-    escuelas: `${totalEscuelas} ${plural(totalEscuelas, 'escuela', 'escuelas')} de nivel ${estado.nivel}`,
-    salud: `${e.cesac} CeSAC y ${e.hospitales} ${plural(e.hospitales, 'hospital', 'hospitales')}`,
-    ruido: ruidoDia == null ? 'Ruido sin cobertura suficiente'
-      : `Ruido de día de 70 dBA o más en el ${ruidoDia} % de las celdas`,
-    riesgo: `${porcentaje(e.riesgo_hidrico)} % en área de riesgo hídrico`,
-    recreacion: e.recreacion ? textoRecreacion(e.recreacion) : 'Recreación sin datos cargados',
-  };
-}
-
 // «3 cines, 5 teatros y 2 museos»: solo los tipos que el barrio tiene.
 function textoRecreacion(r) {
   const partes = Object.entries(RECREACION).filter(([k]) => r[k])
@@ -667,13 +648,6 @@ function textoRecreacion(r) {
 }
 
 const totalRecreacion = (r) => Object.keys(RECREACION).reduce((suma, k) => suma + (r[k] || 0), 0);
-
-function lineaEntorno(e) {
-  const datos = datosEntorno(e);
-  const elegidas = EXPLORADOR ? new Set(explorador().capas) : estado.prefs;
-  const partes = PREFERENCIAS.filter((p) => elegidas.has(p.clave)).map((p) => datos[p.clave]);
-  return partes.length ? `${partes.join('. ')}.` : '';
-}
 
 /* Panel: lista de barrios */
 
