@@ -872,7 +872,32 @@ La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 
 3. ¿Un artefacto de datos ya procesado dentro de la carpeta del Actor (el resumen de delitos por barrio, con su sha256) cuenta como «dato fijo», igual que el modelo?
 4. ¿Podemos volver a correr el análisis antes de la entrega, o recibir el script, para comparar después de cada corrección como pide el informe?
 
+### 8.9 Avance al 7/12/2026 [C]
+
+| Paso | Estado | Dónde |
+| --- | --- | --- |
+| E1 | Hecho: `auditoria-h1` integrada a `main` (PR #53), `api.py` y `analytics/main.py` como cáscaras | `main` |
+| E2 | Hecho para el Actor de analytics. `actores/analytics/` es una carpeta cerrada: `main.py` más `src/`, y solo importa la biblioteca estándar, `apify`, pandas, numpy, joblib, scikit-learn y dos módulos del contrato de datos (`importing`, `descripcion`). El resumen de delitos por barrio entra como artefacto (`src/referencias/delitos_barrio.json`). Todo `.fit` vive en `entrenamiento/`. | `unidades`, b7ed3c6 |
+| E3 | Hecho en el alcance del Actor: 0 funciones con 2+ niveles, contando los generadores de las comprensiones | `unidades`, 8ea46a9 |
+| E4 | Hecho en el Actor: `MODELO = Path(__file__).parent / 'modelo' / 'modelo.joblib'`, `exists()`, `FileNotFoundError` y `joblib.load(MODELO)` directo. Hay un solo modelo publicado y todo el producto lo carga por `inferencia.load()`. **Pendiente fuera del Actor:** el `pickle` de `concentracion.py` (índice de delitos de la web). | `unidades`, b7ed3c6 |
+| E5 | Hecho: se borraron `crime_step`, `crime_color`, `crime_legend`, `lineaEntorno` y `datosEntorno`. `ranking` pasó al cuaderno del benchmark. `tests/test_codigo_muerto.py` corre en la CI. | `unidades`, cdae235 |
+| E6 | Hecho: el webhook ficticio de las pruebas ya no tiene forma de webhook (`https://ficticio.make.com/marcador`). Las URL de `tests/test_api.py` ya no estaban. | `unidades` |
+| E7 | Pendiente: reflexiones, reconstruir el Actor en Apify y reenviar | — |
+
+**Medición propia del contenedor del Actor**, con los 11 archivos que copia el Dockerfile:
+
+| Criterio | Antes (8.3) | Ahora |
+| --- | --- | --- |
+| Funciones | 60 | 52 |
+| Funciones con bucles anidados | 5 | 0 |
+| C1: `main` | 31 sentencias | 10 sentencias, 1 función, profundidad 1 |
+| C4: `.fit` | — | 0 |
+| C2 y C6: red, `pickle` y URL | — | 0 |
+
+- El único import que se parece a red es `urllib.parse.urlsplit` en `importing.web_url`. Solo valida el texto de la URL del aviso y no abre conexiones.
+- Las pruebas de `tests/test_actor_analytics.py` fijan estos límites. Si un cambio los rompe, la CI queda en rojo.
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
-- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 337 OK después de H1.6 y 345 OK después de H1.7.
+- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 337 OK después de H1.6 y 345 OK después de H1.7. Con las correcciones de la devolución (§8.9) da 350 OK, más 50 de JS.
