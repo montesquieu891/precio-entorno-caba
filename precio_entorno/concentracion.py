@@ -4,12 +4,12 @@ Radios geodésicos acumulativos sobre el pin publicado y grilla fija de 200 m.
 La persistencia es una regla exploratoria reproducible, no un test estadístico.
 """
 
+import json
 import math
 import os
-import pickle
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from hashlib import sha256
 from pathlib import Path
 
@@ -62,39 +62,51 @@ class Event:
 
 
 def load_index(paths, cache_file=None):
-    """CrimeIndex de los CSV, guardado en `cache_file` para no volver a leerlos en cada arranque.
+    """CrimeIndex de los CSV, guardado en `cache_file` (JSON) para no volver a leerlos en cada arranque.
 
-    Leer los dos CSV anuales (37 MB) lleva unos 8 s; el índice guardado se carga en medio segundo. Se vuelve a
+    Leer los dos CSV anuales (37 MB) lleva unos 8 s; el índice guardado se carga en menos de un segundo. Se vuelve a
     armar si cambia un CSV (nombre, fecha o tamaño) o el código que los interpreta. El archivo es local y lo escribe
-    esta misma función: no se comparte ni se versiona (data/local/ está fuera de Git).
+    esta misma función: no se comparte ni se versiona (data/local/ está fuera de Git). Es JSON: leerlo
+    nunca ejecuta código.
     """
     paths = tuple(Path(p) for p in paths)
-    signature = index_signature(paths)
+    signature = json.loads(json.dumps(index_signature(paths)))
     if cache_file is not None:
-        try:
-            with open(cache_file, 'rb') as stream:
-                if pickle.load(stream) == signature:  # la firma va primero: no se lee el índice si no sirve
-                    return pickle.load(stream)
-        except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError, TypeError, ValueError):
-            pass
+        saved = read_saved(cache_file, signature)
+        if saved is not None:
+            return saved
     index = CrimeIndex(paths)
     if cache_file is not None:
-        cache_file = Path(cache_file)
-        partial = cache_file.with_name(cache_file.name + '.parcial')
-        try:
-            cache_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(partial, 'wb') as stream:
-                pickle.dump(signature, stream, protocol=pickle.HIGHEST_PROTOCOL)
-                pickle.dump(index, stream, protocol=pickle.HIGHEST_PROTOCOL)
-            os.replace(partial, cache_file)
-        except OSError:
-            # Sin disco escribible (Vercel monta el paquete como solo lectura) el índice sirve igual desde memoria.
-            # Borrar el parcial también puede fallar ahí: no tiene que tirar abajo el pedido.
-            try:
-                partial.unlink(missing_ok=True)
-            except OSError:
-                pass
+        write_saved(Path(cache_file), signature, index)
     return index
+
+
+def read_saved(cache_file, signature):
+    """El índice guardado si su firma (la primera línea) coincide; si no, o si el archivo no sirve, None."""
+    try:
+        with open(cache_file, encoding='utf-8') as stream:
+            if json.loads(stream.readline()) != signature:  # la firma va primero: no se lee el índice si no sirve
+                return None
+            return CrimeIndex.from_saved(json.loads(stream.readline()))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def write_saved(cache_file, signature, index):
+    """Guarda firma e índice en dos líneas JSON, con reemplazo atómico."""
+    partial = cache_file.with_name(cache_file.name + '.parcial')
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(partial, 'w', encoding='utf-8') as stream:
+            stream.write(json.dumps(signature) + '\n' + json.dumps(index.saved(), separators=(',', ':')) + '\n')
+        os.replace(partial, cache_file)
+    except OSError:
+        # Sin disco escribible (Vercel monta el paquete como solo lectura) el índice sirve igual desde memoria.
+        # Borrar el parcial también puede fallar ahí: no tiene que tirar abajo el pedido.
+        try:
+            partial.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def index_signature(paths):
@@ -151,6 +163,23 @@ class CrimeIndex:
         if not self.years:
             raise ValueError('No hay registros válidos con fecha y barrio en las fuentes locales.')
         self._grids = {}
+
+    def saved(self):
+        """Lo que hace falta para rearmar el índice sin releer los CSV: eventos, fuentes, meses y calidad."""
+        return {'eventos': [astuple(event) for event in self.events], 'fuentes': self.sources,
+                'meses': {str(year): sorted(months) for year, months in self.months.items()},
+                'calidad': dict(self.quality)}
+
+    @classmethod
+    def from_saved(cls, data):
+        index = cls.__new__(cls)
+        index.events = [Event(*row) for row in data['eventos']]
+        index.sources = data['fuentes']
+        index.months = defaultdict(set, {int(year): set(months) for year, months in data['meses'].items()})
+        index.quality = Counter(data['calidad'])
+        index.years = sorted(index.months)
+        index._grids = {}
+        return index
 
     def _load(self, path, seen):
         """Agrega los robos y hurtos de un archivo del Mapa del Delito y anota la calidad de sus filas."""

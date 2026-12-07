@@ -64,7 +64,7 @@ class ConcentracionTests(unittest.TestCase):
 
     def test_saved_index_is_reused_until_a_source_changes(self):
         path = self.file('delitos_2024.csv', [self.event('a', count=2)])
-        saved = self.root / 'local' / 'indice.pickle'
+        saved = self.root / 'local' / 'indice.json'
         first = concentracion.load_index([path], saved)
         self.assertTrue(saved.exists())
         with mock.patch.object(concentracion, 'csv_rows', side_effect=AssertionError('no debía releer los CSV')):
@@ -78,7 +78,7 @@ class ConcentracionTests(unittest.TestCase):
     def test_saved_index_survives_a_copy_that_changes_the_file_date(self):
         # Al copiar los CSV al paquete de Vercel cambia la fecha, no el contenido: el índice armado tiene que servir.
         path = self.file('delitos_2024.csv', [self.event('a', count=2)])
-        saved = self.root / 'local' / 'indice.pickle'
+        saved = self.root / 'local' / 'indice.json'
         concentracion.load_index([path], saved)
         os.utime(path, (1, 1))
         with mock.patch.object(concentracion, 'csv_rows', side_effect=AssertionError('no debía releer los CSV')):
@@ -87,7 +87,7 @@ class ConcentracionTests(unittest.TestCase):
     def test_read_only_disk_does_not_break_the_request(self):
         # En Vercel no se puede escribir el índice ni borrar el parcial: el índice tiene que llegar igual.
         path = self.file('delitos_2024.csv', [self.event('a', count=2)])
-        saved = self.root / 'solo-lectura' / 'indice.pickle'
+        saved = self.root / 'solo-lectura' / 'indice.json'
         def abrir(archivo, modo='r', *args, **kwargs):
             if 'w' in modo:
                 raise OSError(30, 'Read-only file system', str(archivo))
