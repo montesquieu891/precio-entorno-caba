@@ -42,12 +42,14 @@ import warnings
 from collections import Counter, defaultdict
 from datetime import date
 from hashlib import sha256
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
 from matplotlib.path import Path as Shape
 
 from . import colectivos as colectivos_gtfs
+from .comun import joined, keyed
 from .badata_poi import PARK_CLASSES
 from .importing import BARRIOS, key
 
@@ -211,10 +213,21 @@ def rounded(geometry, transform=None):
     """Redondea a 5 decimales (≈1 m) y descarta vértices repetidos tras redondear."""
     out = []
     for polygon in polygons(geometry):
-        new = [points for points in (rounded_ring(ring, transform) for ring in polygon) if len(points) >= 4]
+        new = rounded_polygon(polygon, transform)
         if new:
             out.append(new)
     return {'type': 'MultiPolygon', 'coordinates': out}
+
+
+def rounded_polygon(polygon, transform=None):
+    """Anillos de un polígono redondeados; se descartan los que quedan con menos de 4 vértices."""
+    rings = [rounded_ring(ring, transform) for ring in polygon]
+    return [points for points in rings if len(points) >= 4]
+
+
+def rounded_point(coordinates):
+    """(lon, lat) de un punto GeoJSON redondeado a 5 decimales."""
+    return round(coordinates[0], DECIMALS), round(coordinates[1], DECIMALS)
 
 
 def rounded_ring(ring, transform=None):
@@ -243,23 +256,33 @@ class Barrios:
             self.shapes.append(polygons(feature['geometry']))
             self.comunas[name] = props.get('comuna')
             self.area_ha[name] = round((props.get('area_metro') or 0) / 10_000, 1)
-        rings = np.concatenate([np.asarray(p[0])[:, :2] for shape in self.shapes for p in shape])
+        rings = np.concatenate([np.asarray(p[0])[:, :2] for p in chain.from_iterable(self.shapes)])
         self.bbox = (*rings.min(axis=0), *rings.max(axis=0))
 
     def of(self, points):
         points = np.asarray(points, float).reshape(-1, 2)
         out = [None] * len(points)
         for name, shape in zip(self.names, self.shapes):
-            hit = inside_shape(points, shape)
-            out = [name if h and not o else o for o, h in zip(out, hit)]
+            out = claim(out, inside_shape(points, shape), name)
         return out
 
     def raster(self, grid):
         values = np.full((grid.ny, grid.nx), -1, int)
-        for index, polygon in [(i, polygon) for i, shape in enumerate(self.shapes) for polygon in shape]:
-            iy, ix = grid.cover(polygon)
-            values[iy, ix] = index
+        for index, shape in enumerate(self.shapes):
+            paint(values, grid, shape, index)
         return values
+
+
+def claim(found, hit, name):
+    """Asigna `name` a los puntos que caen en el barrio y todavía no tenían uno."""
+    return [name if h and not o else o for o, h in zip(found, hit)]
+
+
+def paint(values, grid, shape, index):
+    """Escribe `index` en las celdas de la grilla que cubre cada polígono del barrio."""
+    for polygon in shape:
+        iy, ix = grid.cover(polygon)
+        values[iy, ix] = index
 
 
 def projected(transformer):
@@ -355,7 +378,7 @@ def commercial_garages(collection):
         if not (isinstance(lon, (int, float)) and isinstance(lat, (int, float))
                 and -180 <= lon <= 180 and -90 <= lat <= 90):
             continue
-        props = {key(name): value for name, value in (feature.get('properties') or {}).items()}
+        props = keyed(feature.get('properties') or {})
         name = props.get('nombre') or props.get('fna') or props.get('nam') or 'Garaje comercial'
         address = props.get('direccion') or props.get('domicilio')
         if not address and props.get('calle'):
@@ -387,8 +410,14 @@ def bike_lanes(collection):
         props = feature.get('properties') or {}
         name = ' '.join(str(props.get('nombre') or '').split()) or 'Ciclovía'
         kind = 'Mano única' if 'nica' in str(props.get('tipo') or '').lower() else 'Doble mano'
-        out += [lane_feature(coords, name, kind) for coords in (line(part or []) for part in parts) if len(coords) >= 2]
+        out += lane_features(parts, name, kind)
     return out
+
+
+def lane_features(parts, name, kind):
+    """Tramos de una geometría de ciclovía, con al menos 2 vértices después de redondear."""
+    drawn = [line(part or []) for part in parts]
+    return [lane_feature(coords, name, kind) for coords in drawn if len(coords) >= 2]
 
 
 def lane_feature(coords, name, kind):
@@ -403,7 +432,7 @@ def ecobici_stations(rows):
     """Estaciones de Ecobici del nuevo sistema. El listado no dice si cada una está operativa."""
     out = {}
     for row in rows:
-        row = {key(k): v for k, v in row.items()}
+        row = keyed(row)
         try:
             lon, lat = float(row.get('longitud')), float(row.get('latitud'))
         except (TypeError, ValueError):
@@ -412,7 +441,7 @@ def ecobici_stations(rows):
         address = ' '.join((row.get('direccion') or '').split())
         lon, lat = round(lon, DECIMALS), round(lat, DECIMALS)
         out[lon, lat] = {'name': name, 'lon': lon, 'lat': lat,
-                         'tooltip': ' · '.join(p for p in (f'Ecobici {name}', address) if p)}
+                         'tooltip': joined((f'Ecobici {name}', address))}
     return list(out.values())
 
 
@@ -427,9 +456,9 @@ def universities(collection):
         clean = lambda key: ' '.join(str(props.get(key) or '').split())
         name, unit, campus = clean('nombre') or 'Universidad', clean('unidad_aca'), clean('sede')
         address = clean('dirreccion') or clean('direccion')
-        lon, lat = (round(v, DECIMALS) for v in geometry['coordinates'][:2])
+        lon, lat = rounded_point(geometry['coordinates'])
         out.append({'name': name, 'unit': unit or None, 'lon': lon, 'lat': lat,
-                    'tooltip': ' · '.join(p for p in (name, unit, campus, address) if p)})
+                    'tooltip': joined((name, unit, campus, address))})
     return out
 
 
@@ -446,7 +475,7 @@ def train_stations(collection):
         line = LINEAS_TREN.get(key(raw), ' '.join(raw.split()).title())
         if not name or not line:
             continue
-        lon, lat = (round(v, DECIMALS) for v in geometry['coordinates'][:2])
+        lon, lat = rounded_point(geometry['coordinates'])
         out.setdefault((key(name), line), {'name': name, 'line': line, 'lon': lon, 'lat': lat,
                                             'tooltip': f'Estación {name} · Línea {line}'})
     return list(out.values())
@@ -463,22 +492,22 @@ def libraries(collection):
         name = ' '.join(str(props.get('nombre') or 'Biblioteca').split())
         kind = ' '.join(str(props.get('tipo') or '').split())
         address = ' '.join(str(props.get('dirreccion') or props.get('direccion') or '').split())
-        lon, lat = (round(v, DECIMALS) for v in geometry['coordinates'][:2])
-        out.append({'name': name, 'lon': lon, 'lat': lat, 'tooltip': ' · '.join(p for p in (name, kind, address) if p)})
+        lon, lat = rounded_point(geometry['coordinates'])
+        out.append({'name': name, 'lon': lon, 'lat': lat, 'tooltip': joined((name, kind, address))})
     return out
 
 
 def add_ramps(out, rows, survey):
     """Agrega a `out` las rampas de un relevamiento, agrupadas por punto."""
     for row in rows:
-        row = {key(k): (v or '').strip() for k, v in row.items() if k}
+        row = stripped(keyed(row))
         try:
             lon, lat = round(float(row['x']), DECIMALS), round(float(row['y']), DECIMALS)
         except (KeyError, ValueError):
             continue
         if not (-58.6 < lon < -58.2 and -34.75 < lat < -34.5):
             continue
-        address = row.get('dom_norma') or ' '.join(p for p in (row.get('calle'), row.get('altura')) if p)
+        address = row.get('dom_norma') or joined((row.get('calle'), row.get('altura')), ' ')
         when = f"obra de {row['anio']}" if row.get('anio') else f'relevamiento {survey}'
         previous = out.get((lon, lat))
         # Un mismo punto puede reunir varias rampas (las esquinas se ubicaron por dirección).
@@ -486,6 +515,11 @@ def add_ramps(out, rows, survey):
         out[lon, lat] = {'name': 'Rampa', 'lon': lon, 'lat': lat, 'survey': survey,
                          'count': previous['count'] + 1 if same else 1, 'address': address.title(), 'when': when,
                          'building': (same and previous['building']) or row.get('estado', '').lower().startswith('en ejec')}
+
+
+def stripped(row):
+    """La fila con cada valor sin espacios de los bordes (vacío si falta)."""
+    return dict(zip(row, (str(v or '').strip() for v in row.values())))
 
 
 def ramps(files):
@@ -503,7 +537,7 @@ def ramps(files):
         label = 'Rampa registrada' if ramp['count'] == 1 else f"{ramp['count']} rampas registradas"
         when = ramp.pop('when') + (('' if ramp['count'] == 1 else ', alguna') + ' en ejecución al relevar'
                                    if ramp.pop('building') else '')
-        ramp['tooltip'] = ' · '.join(p for p in (label, ramp.pop('address'), when) if p)
+        ramp['tooltip'] = joined((label, ramp.pop('address'), when))
     return list(out.values())
 
 
@@ -523,7 +557,7 @@ def sports_clubs(club_rows, polideportivos=None):
         name = (row.get('nombre') or 'Club').strip()
         parts = [name, (row.get('tipo') or 'Club').strip(), (row.get('direccion') or '').strip()]
         lon, lat = round(point[0], DECIMALS), round(point[1], DECIMALS)
-        out[lon, lat, name] = {'name': name, 'lon': lon, 'lat': lat, 'tooltip': ' · '.join(p for p in parts if p)}
+        out[lon, lat, name] = {'name': name, 'lon': lon, 'lat': lat, 'tooltip': joined(parts)}
     for feature in (polideportivos or {}).get('features', []):
         geometry = feature.get('geometry') or {}
         if geometry.get('type') != 'Point':
@@ -531,9 +565,9 @@ def sports_clubs(club_rows, polideportivos=None):
         props = feature.get('properties') or {}
         name = (props.get('nombre') or 'Polideportivo').strip()
         address = (props.get('dirreccion') or props.get('direccion') or '').strip()
-        lon, lat = (round(v, DECIMALS) for v in geometry['coordinates'][:2])
+        lon, lat = rounded_point(geometry['coordinates'])
         out[lon, lat, name] = {'name': name, 'lon': lon, 'lat': lat,
-                               'tooltip': ' · '.join(p for p in (name, 'Polideportivo de la Ciudad', address) if p)}
+                               'tooltip': joined((name, 'Polideportivo de la Ciudad', address))}
     return list(out.values())
 
 
@@ -547,7 +581,7 @@ def gyms(overpass):
         if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
             continue
         name = (tags.get('name') or 'Gimnasio').strip()
-        street = ' '.join(v for v in (tags.get('addr:street'), tags.get('addr:housenumber')) if v)
+        street = joined((tags.get('addr:street'), tags.get('addr:housenumber')), ' ')
         lon, lat = round(lon, DECIMALS), round(lat, DECIMALS)
         out[lon, lat, name] = {'name': name, 'lon': lon, 'lat': lat,
                                'tooltip': f'{name} · {street}' if street else name}
@@ -590,10 +624,10 @@ def recreation(overpass):
         if near_twin(lon, lat, twins):
             continue
         twins.append((lon, lat))
-        street = ' '.join(v for v in (tags.get('addr:street'), tags.get('addr:housenumber')) if v)
+        street = joined((tags.get('addr:street'), tags.get('addr:housenumber')), ' ')
         lon, lat = round(lon, DECIMALS), round(lat, DECIMALS)
         out.append({'name': name, 'kind': kind, 'lon': lon, 'lat': lat,
-                    'tooltip': ' · '.join(p for p in (name, RECREACION[kind], street) if p)})
+                    'tooltip': joined((name, RECREACION[kind], street))})
     return out
 
 
@@ -646,8 +680,12 @@ def simplify_ring(ring, tolerance_m=SIMPLIFICAR_VERDES_M):
 
 
 def simplify_polygons(geometry):
-    coords = [[simplify_ring(ring) for ring in polygon] for polygon in geometry['coordinates']]
+    coords = [simplify_polygon(polygon) for polygon in geometry['coordinates']]
     return {'type': geometry['type'], 'coordinates': coords}
+
+
+def simplify_polygon(polygon):
+    return [simplify_ring(ring) for ring in polygon]
 
 
 def green_spaces(collection):
@@ -681,7 +719,7 @@ def noise_grid(collection, grid):
         except (KeyError, TypeError, ValueError):
             continue
         if props.get('color'):
-            colors[int(low)] = [int(c) for c in str(props['color']).split()[:3]]
+            colors[int(low)] = list(map(int, str(props['color']).split()[:3]))
         raise_to(values, grid, feature['geometry'], low)
     return values, colors
 
@@ -718,9 +756,12 @@ def digest(path):
 
 def latest_osm(raw_dir):
     """Carpeta `osm-AAAAMMDD` más reciente que tenga las tres categorías de gastronomía, o None."""
-    found = sorted(p for p in Path(raw_dir).glob('osm-[0-9]*')
-                   if p.is_dir() and all((p / f'{name}.json').exists() for name in GASTRONOMIA))
+    found = sorted(p for p in Path(raw_dir).glob('osm-[0-9]*') if p.is_dir() and has_gastronomy(p))
     return found[-1] if found else None
+
+
+def has_gastronomy(folder):
+    return all((folder / f'{name}.json').exists() for name in GASTRONOMIA)
 
 
 def osm_capture_date(folder):
@@ -739,18 +780,23 @@ def gastronomy(osm_dir, barrios):
         return None
     counts, found = defaultdict(Counter), []
     for name in GASTRONOMIA:
-        items = read(osm_dir / f'{name}.json')
-        coords = [(i.get('lon', i.get('longitude')), i.get('lat', i.get('latitude'))) for i in items]
-        coords = [c for c in coords if isinstance(c[0], (int, float)) and isinstance(c[1], (int, float))]
-        found += [(barrio, name) for barrio in (barrios.of(coords) if coords else []) if barrio]
+        found += located(read(osm_dir / f'{name}.json'), barrios, name)
     for barrio, name in found:
         counts[barrio][name] += 1
     return counts
 
 
+def located(items, barrios, name):
+    """(barrio, categoría) de cada punto de OSM con coordenadas que cae en algún barrio."""
+    coords = [(i.get('lon', i.get('longitude')), i.get('lat', i.get('latitude'))) for i in items]
+    coords = [c for c in coords if isinstance(c[0], (int, float)) and isinstance(c[1], (int, float))]
+    return [(barrio, name) for barrio in (barrios.of(coords) if coords else []) if barrio]
+
+
 def with_barrio(items, barrios):
     """Anota el barrio de cada punto y deja solo los que caen en alguno."""
-    for item, name in zip(items, barrios.of([(i['lon'], i['lat']) for i in items])):
+    names = barrios.of([(i['lon'], i['lat']) for i in items])
+    for item, name in zip(items, names):
         item['barrio'] = name
     return [item for item in items if item['barrio']]
 
@@ -794,8 +840,7 @@ def convert(poi_dir, entorno_dir, target, downloaded=None, osm_dir=None, gyms_pa
     cell_barrio = np.full((grid.ny // grid.sub, grid.nx // grid.sub), -1, int)
     blocks = grid.blocks(city)
     for cy, cx in zip(*np.nonzero((blocks >= 0).any(axis=-1))):
-        votes = Counter(int(v) for v in blocks[cy, cx] if v >= 0)
-        cell_barrio[cy, cx] = votes.most_common(1)[0][0]
+        cell_barrio[cy, cx] = majority(blocks[cy, cx])
     names = barrios.names
     local = projected(Transformer.from_crs('EPSG:9498', 'EPSG:4326', always_xy=True))
     gkba = Transformer.from_crs(GKBA, 'EPSG:4326', always_xy=True)
@@ -872,41 +917,9 @@ def convert(poi_dir, entorno_dir, target, downloaded=None, osm_dir=None, gyms_pa
     food = gastronomy(osm_dir, barrios) if osm_dir else None
     capture = osm_capture_date(osm_dir) if osm_dir else None
 
-    summary = {}
-    for index, name in enumerate(names):
-        within = city == index
-        mine = {layer: [i for i in items if i['barrio'] == name] for layer, items in points.items()}
-        school_counts = {level: Counter(s['management'] for s in mine['escuelas'] if level in s['levels']) for level in LEVELS}
-        own_greens = [f['properties'] for f in greens if f['properties']['barrio'] == name]
-        noise_summary = {period: noise_share(cells, name, period) for period, cells in noise.items()}
-        summary[name] = {
-            'comuna': barrios.comunas[name],
-            'area_ha': barrios.area_ha[name],
-            'subte_lineas': sorted({s['line'] for s in mine['subte']}),
-            'subte_estaciones': len(mine['subte']),
-            'verdes_cantidad': len(own_greens),
-            'verdes_ha': round(sum(g['area_m2'] for g in own_greens) / 10_000, 1),
-            'escuelas': {level: dict(counts) for level, counts in school_counts.items()},
-            'cesac': len(mine['cesac']),
-            'hospitales': len(mine['hospitales']),
-            'ruido': noise_summary,
-            'riesgo_hidrico': share(risk, within),
-        }
-        layers = ('clubes', 'gimnasios', 'ecobici', 'bibliotecas', 'universidades')
-        summary[name].update({layer: len(mine[layer]) for layer in layers if layer in points})
-        if 'trenes' in points:
-            summary[name]['trenes'] = len({s['name'] for s in mine['trenes']})
-            summary[name]['trenes_lineas'] = sorted({s['line'] for s in mine['trenes']})
-        if 'recreacion' in points:
-            kinds = Counter(item['kind'] for item in mine['recreacion'])
-            summary[name]['recreacion'] = {kind: kinds[kind] for kind in RECREACION}
-        if lanes is not None:
-            summary[name]['ciclovias_km'] = round(
-                sum(f['properties']['length_m'] for f in lanes if f['properties']['barrio'] == name) / 1000, 1)
-        if lines is not None:
-            summary[name]['colectivos'] = lines_of.get(name, [])
-        if food is not None:
-            summary[name]['gastronomia'] = {**{k: food[name][k] for k in GASTRONOMIA}, 'captura': capture}
+    layers = {'city': city, 'points': points, 'greens': greens, 'noise': noise, 'risk': risk, 'barrios': barrios,
+              'lanes': lanes, 'lines': lines, 'lines_of': lines_of, 'food': food, 'capture': capture}
+    summary = {name: barrio_summary(index, name, layers) for index, name in enumerate(names)}
 
     barrio_features = []
     for feature in read(path['barrios'])['features']:
@@ -985,6 +998,57 @@ def convert(poi_dir, entorno_dir, target, downloaded=None, osm_dir=None, gyms_pa
     return summary
 
 
+def majority(block):
+    """Barrio con más subceldas en una celda gruesa de la grilla."""
+    return Counter(int(v) for v in block if v >= 0).most_common(1)[0][0]
+
+
+def of_barrio(items, name):
+    return [item for item in items if item['barrio'] == name]
+
+
+def level_counts(schools, level):
+    """Escuelas de un nivel por tipo de gestión."""
+    return dict(Counter(s['management'] for s in schools if level in s['levels']))
+
+
+def barrio_summary(index, name, layers):
+    """Resumen de las capas de un barrio. `layers` tiene las capas ya armadas en `convert`."""
+    points, lanes, lines, food = layers['points'], layers['lanes'], layers['lines'], layers['food']
+    barrios = layers['barrios']
+    within = layers['city'] == index
+    mine = {layer: of_barrio(items, name) for layer, items in points.items()}
+    own_greens = [f['properties'] for f in layers['greens'] if f['properties']['barrio'] == name]
+    out = {
+        'comuna': barrios.comunas[name],
+        'area_ha': barrios.area_ha[name],
+        'subte_lineas': sorted({s['line'] for s in mine['subte']}),
+        'subte_estaciones': len(mine['subte']),
+        'verdes_cantidad': len(own_greens),
+        'verdes_ha': round(sum(g['area_m2'] for g in own_greens) / 10_000, 1),
+        'escuelas': {level: level_counts(mine['escuelas'], level) for level in LEVELS},
+        'cesac': len(mine['cesac']),
+        'hospitales': len(mine['hospitales']),
+        'ruido': {period: noise_share(cells, name, period) for period, cells in layers['noise'].items()},
+        'riesgo_hidrico': share(layers['risk'], within),
+    }
+    counted = ('clubes', 'gimnasios', 'ecobici', 'bibliotecas', 'universidades')
+    out.update({layer: len(mine[layer]) for layer in counted if layer in points})
+    if 'trenes' in points:
+        out['trenes'] = len({s['name'] for s in mine['trenes']})
+        out['trenes_lineas'] = sorted({s['line'] for s in mine['trenes']})
+    if 'recreacion' in points:
+        kinds = Counter(item['kind'] for item in mine['recreacion'])
+        out['recreacion'] = {kind: kinds[kind] for kind in RECREACION}
+    if lanes is not None:
+        out['ciclovias_km'] = round(sum(f['properties']['length_m'] for f in lanes if f['properties']['barrio'] == name) / 1000, 1)
+    if lines is not None:
+        out['colectivos'] = layers['lines_of'].get(name, [])
+    if food is not None:
+        out['gastronomia'] = {**{k: food[name][k] for k in GASTRONOMIA}, 'captura': layers['capture']}
+    return out
+
+
 def load(folder):
     """Carga las capas procesadas; devuelve None si todavía no se generaron."""
     folder = Path(folder)
@@ -1033,8 +1097,8 @@ def comparison_columns(summary, preferences, level='primario'):
 
 def bbox_of(feature_collection, name, margin_m=800):
     """Rectángulo del barrio con un margen, para centrar el mapa y recortar capas pesadas."""
-    coords = [point for f in feature_collection['features'] if f['properties']['barrio'] == name
-              for polygon in f['geometry']['coordinates'] for point in polygon[0]]
+    shapes = [f['geometry']['coordinates'] for f in feature_collection['features'] if f['properties']['barrio'] == name]
+    coords = list(chain.from_iterable(polygon[0] for polygon in chain.from_iterable(shapes)))
     if not coords:
         return None
     lons, lats = [c[0] for c in coords], [c[1] for c in coords]
@@ -1052,7 +1116,7 @@ def features_in(collection, bbox):
     def touches(feature):
         geometry = feature['geometry']
         vertices = (geometry['coordinates'] if geometry['type'] == 'LineString'
-                    else (v for polygon in geometry['coordinates'] for v in polygon[0]))
+                    else chain.from_iterable(polygon[0] for polygon in geometry['coordinates']))
         return any(in_bbox(x, y, bbox) for x, y, *_ in vertices)
     return {'type': 'FeatureCollection', 'features': [f for f in collection['features'] if touches(f)]}
 
@@ -1064,7 +1128,7 @@ def crime_cells(csv_path, period, kind=None, bbox=None, cell_m=200):
     dlon = cell_m / (111_320 * math.cos(math.radians(-34.62)))
     with Path(csv_path).open(encoding='utf-8-sig', newline='') as file:
         for row in csv.DictReader(file):
-            row = {key(k): v for k, v in row.items() if k}
+            row = keyed(row)
             if not (row.get('fecha') or '').startswith(period):
                 continue
             try:
