@@ -7,6 +7,7 @@
 - No ejecutar extracciones pagas sin un tope explícito y una fuente con acceso autorizado. Piloto: hasta 50 avisos de Caballito y Almagro, hasta USD 5 en una sola cuenta de Apify. Presupuesto total de extracción: hasta USD 25. Se pueden usar varias cuentas de Apify, cada una con un tope de USD 5.
 - Nunca registrar claves, contactos de anunciantes ni archivos `.env` en Git.
 - Verificar con `python -m unittest discover -s tests -v` y `node --test tests/*.cjs`. GitHub Actions corre las dos en cada PR (`.github/workflows/pruebas.yml`).
+- Python 3.13. Las dependencias directas van en `requirements.in`; `requirements.txt` fija todas las versiones (scikit-learn 1.7.2, igual que los Actores) y se regenera con `uv pip compile` (comando en `requirements.in`).
 - La interfaz web arranca con `python -m precio_entorno.api` y se abre en http://127.0.0.1:8000. Necesita las capas de `data/processed/entorno/`, que se generan con `python -m precio_entorno.entorno`.
 - La app de Streamlit, para importar datos y probar la actualización, arranca con `python -m streamlit run app.py`.
 - El radar de tendencias barriales se recolecta con `python -m precio_entorno.radar` (lunes 9:00 por la tarea de Windows). Es una capa editorial: no mezclar sus conteos con avisos, delitos ni datos ficticios, y no guardar el texto de las notas.
