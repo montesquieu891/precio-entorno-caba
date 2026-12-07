@@ -613,6 +613,16 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
 6. Si se rotaron los tokens de Apify.
 7. Encuadre de la Ley 25.326 para guardar correos en Sheets.
 
+## Actualización del 7/12/2026, después de aplicar H1.1, H1.3 y H1.4
+
+- **Despliegue (punto 1 de «A investigar»):** el despliegue anterior en producción se había hecho ese mismo día desde `e9e44fa`. El nuevo sale de la rama `auditoria-h1`, que lo contiene.
+- **Hallazgo nuevo, grave (O1):** el escenario «Alertas con Apify» estaba inactivo y Make lo había marcado como inválido.
+  - Su conexión «Apify cuenta 4» tiene un token que Apify ya no acepta: «The API token is not valid.», el 19/11 y de nuevo el 7/12 al reactivarlo.
+  - Desde el 17/11 no salió ningún correo de alertas.
+  - El token de la cuenta 4 del `.env` sí funciona: con él se construyó el Actor (versión 0.1.4).
+  - Arreglarlo requiere reautorizar la conexión en Make, y eso lo hace la persona dueña de la cuenta.
+- **Make «Búsquedas»:** ya pide doble confirmación. El blueprint anterior quedó guardado en `data/local/`.
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
