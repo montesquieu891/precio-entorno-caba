@@ -4,6 +4,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -41,6 +42,7 @@ class ApiTests(unittest.TestCase):
         (cls.raw / 'delitos.csv').write_bytes(CRIMES)
         cls.client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=cls.real,
                                            entorno_dir=root / 'entorno', raw_dir=cls.raw))
+        cls.ctx = cls.client.app.state.ctx
 
     @classmethod
     def tearDownClass(cls):
@@ -285,6 +287,40 @@ class ApiTests(unittest.TestCase):
         robos = self.get('/api/delitos', barrio='Caballito', periodo='2025-03', tipo='Robo')
         self.assertEqual(robos['maximo'], 1)
 
+    def test_unknown_crime_types_are_not_cached(self):
+        for n in range(5):
+            data = self.get('/api/delitos', barrio='Caballito', periodo='2025-03', tipo=f'inventado-{n}')
+            self.assertEqual((data['maximo'], data['celdas']['features']), (0, []))
+        keys = [k for k in self.ctx.cache if isinstance(k, tuple) and k[0] == 'delitos']
+        self.assertFalse([k for k in keys if k[3] and k[3].startswith('inventado')])
+
+    def test_inputs_are_bounded(self):
+        for path, params in (('/api/mapa/capas', {'barrio': 'Caballito', 'nivel': 'cualquiera'}),
+                             ('/api/delitos', {'barrio': 'Caballito', 'tipo': 'x' * 81}),
+                             ('/api/delitos/concentracion', {'barrio': 'Caballito', 'anio': 10**12}),
+                             ('/api/barrios', {'presupuesto': 10**30}),
+                             ('/api/barrios', {'ambientes': 500}),
+                             ('/api/barrios/Caballito/avisos', {'capas': ['subte'] * 21})):
+            with self.subTest(path=path, params=params):
+                self.assertEqual(self.client.get(path, params=params).status_code, 422)
+
+    def test_disk_errors_do_not_leak_paths(self):
+        with patch.object(self.ctx, 'crime_index', side_effect=FileNotFoundError(f'{self.temp.name}/secreto.csv')):
+            with self.assertLogs('precio_entorno.servidor.delitos', 'ERROR'):
+                response = self.client.get('/api/delitos/concentracion', params={'barrio': 'Caballito'})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn(self.temp.name, response.text)
+        self.assertNotIn('secreto', response.text)
+
+    def test_security_headers_on_pages_and_api(self):
+        for path in ('/', '/api/estado'):
+            headers = self.client.get(path).headers
+            with self.subTest(path=path):
+                self.assertEqual(headers['x-content-type-options'], 'nosniff')
+                self.assertEqual(headers['x-frame-options'], 'DENY')
+                self.assertIn("frame-ancestors 'none'", headers['content-security-policy'])
+                self.assertIn('https://unpkg.com', headers['content-security-policy'])
+
     def test_crimes_refuse_a_file_that_differs_from_the_loaded_one(self):
         with tempfile.TemporaryDirectory() as temp:
             other_raw = Path(temp)
@@ -423,6 +459,36 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/estado').headers['cache-control'], 'no-cache')
         missing = self.client.get('/api/barrios/NoExiste/avisos')
         self.assertEqual((missing.status_code, missing.headers['cache-control']), (404, 'no-store'))
+
+
+class SecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.web = Path(self.temp.name) / 'web'
+        self.web.mkdir()
+        (self.web / 'index.html').write_text('<p>Lüga</p><script>var a = 1;</script>', encoding='utf-8')
+
+    def app(self, **opciones):
+        return TestClient(create_app(entorno_dir=Path(self.temp.name) / 'sin-capas', web_dir=self.web, **opciones))
+
+    def test_inline_script_is_allowed_by_its_hash_and_follows_edits(self):
+        client = self.app()
+        self.assertIn("'sha256-", client.get('/').headers['content-security-policy'])
+        first = client.get('/').headers['content-security-policy']
+        (self.web / 'index.html').write_text('<p>Lüga</p><script>var a = 2; // otro</script>', encoding='utf-8')
+        self.assertNotEqual(client.get('/').headers['content-security-policy'], first)
+
+    def test_published_site_has_no_interactive_docs(self):
+        self.assertEqual(self.app().get('/api/docs').status_code, 200)
+        published = self.app(documentacion=False)
+        self.assertEqual(published.get('/api/docs').status_code, 404)
+        self.assertEqual(published.get('/api/openapi.json').status_code, 404)
+
+    def test_web_folder_publishes_only_the_app(self):
+        web = Path(__file__).resolve().parents[1] / 'web'
+        self.assertEqual(sorted(p.name for p in web.iterdir()), ['app.js', 'index.html', 'styles.css'])
+        self.assertIn('integrity="sha384-', (web / 'index.html').read_text(encoding='utf-8'))
 
 
 class CacheTests(unittest.TestCase):

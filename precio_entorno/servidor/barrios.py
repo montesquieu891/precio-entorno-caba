@@ -27,8 +27,8 @@ class Filtro:
         return matches(listing, self.presupuesto, self.superficie, self.ambientes, self.moneda, self.ambientes_o_mas)
 
 
-def filtro(presupuesto: int = Query(110_000, ge=1), superficie: int = Query(40, ge=1),
-           ambientes: int = Query(2, ge=1), moneda: str = 'USD', ambientes_o_mas: bool = False):
+def filtro(presupuesto: int = Query(110_000, ge=1, le=10**10), superficie: int = Query(40, ge=1, le=100_000),
+           ambientes: int = Query(2, ge=1, le=50), moneda: str = Query('USD', max_length=3), ambientes_o_mas: bool = False):
     """Parámetros del filtro en la URL; se usa como dependencia de las rutas."""
     return Filtro(presupuesto, superficie, ambientes, moneda, ambientes_o_mas)
 

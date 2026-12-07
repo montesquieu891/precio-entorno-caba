@@ -1,5 +1,7 @@
 """Delitos registrados en el Mapa del Delito: celdas del barrio y concentración alrededor de un aviso."""
 
+import logging
+
 from fastapi import HTTPException
 
 from .. import concentracion, entorno
@@ -7,6 +9,7 @@ from .contexto import OFFICIAL
 from .geo import collection, square
 
 CELL_M = 200  # lado de la celda de /api/delitos
+log = logging.getLogger(__name__)
 
 
 def crimes(ctx, barrio, periodo, tipo, modo, operacion):
@@ -17,18 +20,25 @@ def crimes(ctx, barrio, periodo, tipo, modo, operacion):
     path, periods, reason = ctx.crime_source(ctx.store_for(modo, operacion))
     if reason or data is None:
         return {'disponible': False, 'motivo': reason or 'Las capas no se generaron.', 'periodos': periods}
+    if not periods:
+        return {'disponible': False, 'motivo': 'El archivo de delitos no tiene períodos con fecha.', 'periodos': []}
     period = periodo if periodo in periods else periods[0]
     bbox = entorno.bbox_of(data['barrios'], barrio)
-    key = ('delitos', str(path), period, tipo, bbox)
-    if key not in ctx.cache:
-        ctx.cache[key] = entorno.crime_cells(path, period, tipo, bbox)
-    cells, kinds = ctx.cache[key]
-    if tipo and tipo not in kinds:
-        cells = []
+    cells, kinds = cached_cells(ctx, path, period, None, bbox)
+    if tipo:
+        # Solo se guarda en caché un tipo que existe: un tipo inventado no agrega entradas.
+        cells = cached_cells(ctx, path, period, tipo, bbox)[0] if tipo in kinds else []
     return {'disponible': True, 'archivo': path.name, 'periodo': period, 'periodos': periods,
             'tipo': tipo, 'tipos': kinds, 'maximo': max((c['hechos'] for c in cells), default=0),
             'celdas': collection([{'type': 'Feature', 'geometry': square(c['lon'], c['lat'], CELL_M),
                                    'properties': {'hechos': c['hechos']}} for c in cells])}
+
+
+def cached_cells(ctx, path, period, tipo, bbox):
+    key = ('delitos', str(path), period, tipo, bbox)
+    if key not in ctx.cache:
+        ctx.cache[key] = entorno.crime_cells(path, period, tipo, bbox)
+    return ctx.cache[key]
 
 
 def find_listing(ctx, store, barrio, inmueble):
@@ -70,8 +80,11 @@ def crime_concentration(ctx, barrio, inmueble, radio, tipo, franja, anio, modo, 
         if data is None:
             return {'disponible': False, 'motivo': 'Las capas no se generaron.'}
         result = index.analyze(entorno.bbox_of(data['barrios'], barrio), listing, radio, tipo, franja, anio)
-    except (OSError, ValueError) as error:
+    except ValueError as error:  # mensajes propios: año, radio o columnas que no corresponden
         raise HTTPException(422, str(error)) from error
+    except OSError as error:  # el detalle (rutas del disco) va al registro, no a la respuesta
+        log.exception('No se pudieron leer los delitos')
+        raise HTTPException(503, 'No se pudieron leer los registros de delitos.') from error
     if result['disponible']:
         result['celdas'] = collection([cell_feature(c) for c in result['celdas']])
         result['radios'] = radius_features(listing, radio)
@@ -85,4 +98,4 @@ def warm_up(ctx):
             ctx.proximity_index()
             crime_concentration(ctx, OFFICIAL[0], None, 500, 'todos', 'todas', None, 'real', 'venta')
     except Exception:  # noqa: BLE001 — precalentar es opcional; el pedido real informa el error
-        pass
+        log.warning('No se pudo precalentar el índice de delitos', exc_info=True)

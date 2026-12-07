@@ -623,7 +623,23 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
   - Arreglarlo requiere reautorizar la conexión en Make, y eso lo hace la persona dueña de la cuenta.
 - **Make «Búsquedas»:** ya pide doble confirmación. El blueprint anterior quedó guardado en `data/local/`.
 
+## H1.5 aplicado (7/12/2026): validación y endurecimiento de la API
+
+- **Entradas acotadas (S3):**
+  - `nivel` en `/api/mapa/capas` es una lista cerrada, como en las rutas de barrios.
+  - `tipo`, `periodo` e `inmueble` tienen largo máximo, y `anio` va de 2000 a 2100.
+  - Las listas de capas admiten hasta 20 elementos.
+  - Presupuesto, superficie y ambientes tienen tope.
+- **Caché de delitos:** un `tipo` que no existe en el archivo ya no crea entradas en `ctx.cache`, así que la caché queda acotada a barrios × períodos × tipos reales. Un archivo sin períodos ya no da IndexError.
+- **Errores:** un error de disco en `/api/delitos/concentracion` responde 503 con un mensaje genérico y deja el detalle en el registro. Antes devolvía 422 con la ruta absoluta. El precalentado también deja constancia de su error en vez de descartarlo.
+- **Cabeceras (S4):** `servidor/seguridad.py` suma a todas las respuestas `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y una CSP.
+  - El script en línea de `index.html` se autoriza por su hash, calculado del archivo.
+  - Se comprobó en Edge que el mapa, las teselas, las etiquetas y la tipografía cargan sin violaciones.
+- **Cadena de suministro:** MapLibre 4.7.1 (JS y CSS) se carga con hash de integridad (SRI). Si unpkg sirviera otro archivo, el navegador no lo ejecuta.
+- **Superficie publicada:** la web publicada no sirve `/api/docs` ni el esquema OpenAPI (`create_app(documentacion=False)` en `vercel_app.py`). La maqueta pasó de `web/_maqueta.html` a `docs/maqueta.html`.
+- **Pendiente:** esto no está desplegado todavía. Make sigue con la conexión de Apify inválida.
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
-- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026.
+- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, y 332 OK después de H1.5.

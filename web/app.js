@@ -1537,6 +1537,8 @@ function renderPanel() {
 // recién después de pintarla, para que no compita con el primer pantallazo. Hasta entonces, `mapa`, `popup` y
 // `popupAviso` valen null y las funciones del mapa no hacen nada; prepararMapa() pinta todo al final.
 const MAPLIBRE_JS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+// Hash de integridad: si unpkg sirviera otro archivo, el navegador no lo ejecuta. Cambia con la versión.
+const MAPLIBRE_SRI = 'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj';
 let mapa = null;
 let mapaListo = null;
 let popup = null;
@@ -1547,6 +1549,8 @@ function cargarMapLibre() {
   return new Promise((resolver, rechazar) => {
     const script = document.createElement('script');
     script.src = MAPLIBRE_JS;
+    script.integrity = MAPLIBRE_SRI;
+    script.crossOrigin = 'anonymous';
     script.addEventListener('load', resolver, { once: true });
     script.addEventListener('error', () => rechazar(new Error('no se pudo descargar MapLibre')), { once: true });
     document.head.append(script);

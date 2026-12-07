@@ -12,15 +12,15 @@ def router(ctx):
     rutas = APIRouter()
 
     @rutas.get('/api/delitos')
-    def crimes(barrio: str, periodo: str | None = None, tipo: str | None = None,
+    def crimes(barrio: str, periodo: str | None = Query(None, max_length=7), tipo: str | None = Query(None, max_length=80),
                modo: Mode = 'real', operacion: Operation = 'venta'):
         return logica.crimes(ctx, barrio, periodo, tipo, modo, operacion)
 
     @rutas.get('/api/delitos/concentracion')
-    def crime_concentration(barrio: str, inmueble: str | None = None, radio: int = Query(500, ge=250, le=1000),
+    def crime_concentration(barrio: str, inmueble: str | None = Query(None, max_length=200), radio: int = Query(500, ge=250, le=1000),
                             tipo: Literal['todos', 'robo', 'hurto'] = 'todos',
                             franja: Literal['todas', 'diurno', 'nocturno', 'sin_dato'] = 'todas',
-                            anio: int | None = None, modo: Mode = 'real', operacion: Operation = 'venta'):
+                            anio: int | None = Query(None, ge=2000, le=2100), modo: Mode = 'real', operacion: Operation = 'venta'):
         return logica.crime_concentration(ctx, barrio, inmueble, radio, tipo, franja, anio, modo, operacion)
 
     return rutas

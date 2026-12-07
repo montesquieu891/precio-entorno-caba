@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Query
 
 from .. import mapa as logica
+from ..contexto import Nivel
 
 
 def router(ctx):
@@ -21,12 +22,12 @@ def router(ctx):
         return logica.hospitals(ctx)
 
     @rutas.get('/api/mapa/capas')
-    def map_layers(barrio: str, capas: list[str] = Query(default=[]), nivel: str = 'primario',
+    def map_layers(barrio: str, capas: list[str] = Query(default=[], max_length=20), nivel: Nivel = 'primario',
                    ruido: Literal['diurno', 'nocturno'] = 'diurno'):
         return logica.map_layers(ctx, barrio, capas, nivel, ruido)
 
     @rutas.get('/api/radar')
-    def news_radar(periodo: str | None = None):
+    def news_radar(periodo: str | None = Query(None, max_length=10)):
         """Capa editorial: cobertura de prensa por barrio. No depende del modo ni de la operación."""
         return logica.news_radar(ctx, periodo)
 

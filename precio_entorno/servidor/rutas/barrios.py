@@ -6,9 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from .. import barrios as logica
 from ..barrios import Filtro, filtro
-from ..contexto import Mode, Operation
-
-Nivel = Literal['inicial', 'primario', 'secundario']
+from ..contexto import Mode, Nivel, Operation
 
 
 def router(ctx):
@@ -24,12 +22,12 @@ def router(ctx):
 
     @rutas.get('/api/barrios/{barrio}/avisos')
     def listings_for(barrio: str, modo: Mode = 'demo', operacion: Operation = 'venta',
-                     pedido: Filtro = Depends(filtro), capas: list[str] = Query(default=[]), nivel: Nivel = 'primario'):
+                     pedido: Filtro = Depends(filtro), capas: list[str] = Query(default=[], max_length=20), nivel: Nivel = 'primario'):
         return logica.listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel)
 
     @rutas.get('/api/barrios/{barrio}/parecidos')
     def similar(barrio: str, modo: Mode = 'demo', operacion: Operation = 'venta', pedido: Filtro = Depends(filtro),
-                prefs: list[str] = Query(default=[]), nivel: Nivel = 'primario'):
+                prefs: list[str] = Query(default=[], max_length=20), nivel: Nivel = 'primario'):
         """Barrios con un entorno parecido, sin puntaje. Los precios se informan aparte, no se comparan."""
         return logica.similar(ctx, barrio, modo, operacion, pedido, prefs, nivel)
 

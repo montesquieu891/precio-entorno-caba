@@ -14,6 +14,7 @@ from .busquedas import ALTAS_POR_INSTANCIA, ALTAS_POR_IP, Limite
 
 Mode = Literal['demo', 'real']
 Operation = Literal['venta', 'alquiler']
+Nivel = Literal['inicial', 'primario', 'secundario']  # nivel escolar de la capa de escuelas
 CURRENCIES = {'venta': ('USD',), 'alquiler': ('ARS', 'USD')}
 OFFICIAL = sorted(set(BARRIOS.values()))
 
