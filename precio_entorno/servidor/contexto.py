@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from .. import cercania, concentracion, entorno, lugares as lugares_google, make_webhook, preferencias, radar
 from ..bases import REAL_BASE, ROOT, demo_base, open_store
 from ..importing import BARRIOS
+from .busquedas import ALTAS_POR_INSTANCIA, ALTAS_POR_IP, Limite
 
 Mode = Literal['demo', 'real']
 Operation = Literal['venta', 'alquiler']
@@ -42,6 +43,8 @@ class Contexto:
         self.versions = {}  # archivo → (mtime_ns, tamaño, hash corto); se recalcula si el archivo cambia
         self.index_lock = threading.Lock()
         self.layers_lock = threading.Lock()
+        self.altas_por_ip = Limite(ALTAS_POR_IP)
+        self.altas_por_instancia = Limite(ALTAS_POR_INSTANCIA)
 
     def asset_version(self, name):
         path = self.web_dir / name

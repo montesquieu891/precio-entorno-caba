@@ -991,7 +991,7 @@ function renderFicha() {
         <label class="consentimiento" id="consentimiento-campo" hidden>
           <input type="checkbox" id="consentimiento-alerta">
           Acepto que usen este mail solo para mandarme los avisos nuevos de esta búsqueda.</label>
-        <p class="fuente" id="ayuda-mail">El mail es opcional. Sin mail, consultá los avisos nuevos en Mis alertas. Si lo dejás, también los recibís por correo, con un enlace para darte de baja.</p>
+        <p class="fuente" id="ayuda-mail">El mail es opcional. Sin mail, consultá los avisos nuevos en Mis alertas. Si lo dejás, te mandamos un correo para confirmar la alerta; desde ahí también los recibís por correo, con un enlace para darte de baja.</p>
       </div>` : '<p class="nota">Esta alerta es de ejemplo: usa avisos ficticios y no envía correos.</p>'}
       <button class="boton-primario" type="submit" id="crear-alerta">Crear alerta para ${esc(b.barrio)}</button>`;
   const panel = (clave, contenido) => `<div class="pestana-panel" role="tabpanel" id="panel-${clave}"
@@ -3473,6 +3473,8 @@ async function crearAlerta(boton) {
       : `Ya tenías una alerta para ${barrio} con estos mismos filtros (${contextoAlerta()}).`;
     salida.className = correo && !correo.enviado ? 'estado error' : 'estado ok';
     salida.innerHTML = `${!correo ? local
+      : correo.enviado && correo.confirmar
+        ? `${local} Te mandamos un correo a ${esc(email)}: confirmá la alerta desde el enlace para empezar a recibir avisos.${anotado}`
       : correo.enviado ? `${local} También te vamos a escribir a ${esc(email)}.${anotado}`
         : `${local} No se activó el aviso por correo: ${esc(correo.motivo)}`}
       <button class="boton-texto" type="button" data-ver-alertas>Ver mis alertas</button>`;

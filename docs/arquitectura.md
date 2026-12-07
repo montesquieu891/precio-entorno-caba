@@ -428,6 +428,8 @@ sequenceDiagram
 
 **Alta de búsquedas desde la web.** Con datos reales, la ficha del barrio tiene un campo de mail opcional junto a «Crear alerta». La API guarda la búsqueda en SQLite, como siempre, y además manda un alta al webhook `MAKE_BUSQUEDAS_WEBHOOK_URL`. El mail no se guarda en la base local ni en los registros. Si el webhook no está configurado, la alerta local se crea igual y la web avisa que el correo no quedó activo.
 
+**Doble confirmación y límite (desde el 7/12/2026).** El alta entra a la planilla con `activa` = pendiente y Make manda un correo con el enlace `?tipo=confirmar&id=…`. Recién con ese clic pasa a `activa` = si, y el escenario de alertas solo lee esas filas: nadie recibe avisos que no pidió. La API acepta hasta 5 altas con correo por IP y 30 por instancia en una hora (429 después), y no reintenta el webhook con espera. Se aplica a Make con `python -m precio_entorno.make_escenarios actualizar-busquedas`, que reemplaza el blueprint del escenario existente.
+
 ```json
 {
   "tipo": "alta",
@@ -445,7 +447,7 @@ El `id` es aleatorio (`secrets.token_urlsafe`): identifica la búsqueda ante el 
 
 | Escenario | ID | Disparador | Módulos |
 | --- | --- | --- | --- |
-| Precio y Entorno CABA - Búsquedas | 6964615 | Webhook `precio-entorno-busquedas`, inmediato | Router. **Alta** (`tipo` = alta): Sheets › Add a row en «Busquedas» con `activa` = si → respuesta `{"ok": true}`. **Baja** (`?tipo=baja&id=…`): Sheets › Search rows por `id` → Update a row con `activa` = no y `fecha_baja` → página «Listo» |
+| Precio y Entorno CABA - Búsquedas | 6964615 | Webhook `precio-entorno-busquedas`, inmediato | Router. **Alta** (`tipo` = alta): Sheets › Add a row en «Busquedas» con `activa` = pendiente → respuesta `{"ok": true}` → Gmail con el enlace de confirmación. **Confirmar** (`?tipo=confirmar&id=…`): Search rows por `id` y `activa` = pendiente → Update a row con `activa` = si → página «Listo». **Baja** (`?tipo=baja&id=…`): Sheets › Search rows por `id` → Update a row con `activa` = no y `fecha_baja` → página «Listo» |
 | Precio y Entorno CABA - Alertas con Apify | 6964616 | Programado cada 2 días | Sheets › Search rows con `activa` = si → Text aggregator, que arma el JSON de criterios **sin** `email` → Apify › Run an Actor (`precio-entorno-alertas`, sincrónico) → Router. **Registro:** fila en «Corridas» (fecha, estado, mensaje, corrida, costo) y Gmail al equipo si el estado no es SUCCEEDED. **Avisos:** Apify › Get dataset items → por cada búsqueda, Sheets › Search rows por `id` y `activa` = si → Gmail al `email` con `asunto`, `html` y el enlace de baja → una fila por aviso en la pestaña de alertas (`Untitled`) |
 
 - **Planilla:** «Precio y Entorno CABA - Alertas (venta y alquiler)», con las pestañas `Untitled` (alertas), `Busquedas` y `Corridas`. «Busquedas» va sin tilde porque Make no lee nombres de pestaña con caracteres no ASCII en el rango ("Unable to parse range"). Los encabezados los escribe `make_escenarios encabezados`.

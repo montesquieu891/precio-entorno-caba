@@ -128,7 +128,7 @@ class ApiTests(unittest.TestCase):
             body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
                     'email': 'persona@example.com', 'consentimiento': True}
             result = client.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
-            self.assertEqual(result, {'creada': True, 'correo': {'enviado': True}})
+            self.assertEqual(result, {'creada': True, 'correo': {'enviado': True, 'confirmar': True}})
             alta, = sent
             self.assertEqual((alta['tipo'], alta['email']), ('alta', 'persona@example.com'))
             self.assertEqual({k: v for k, v in alta['busqueda'].items() if k != 'id'},
@@ -140,7 +140,7 @@ class ApiTests(unittest.TestCase):
             self.assertNotIn(b'persona@example.com', real.read_bytes())  # El mail no queda en la base local.
             # Otra persona con los mismos filtros también se suscribe, con otro ID.
             again = client.post('/api/busquedas', params={'modo': 'real'}, json=dict(body, email='otra@example.com'))
-            self.assertEqual(again.json(), {'creada': False, 'correo': {'enviado': True}})
+            self.assertEqual(again.json(), {'creada': False, 'correo': {'enviado': True, 'confirmar': True}})
             self.assertNotEqual(sent[1]['busqueda']['id'], alta['busqueda']['id'])
             bad = {'demo': ({'modo': 'demo'}, body), 'mail': ({'modo': 'real'}, dict(body, email='persona@')),
                    'consentimiento': ({'modo': 'real'}, dict(body, consentimiento=False))}
@@ -152,6 +152,49 @@ class ApiTests(unittest.TestCase):
                                           raw_dir=self.raw, subscriptions_url=None))
             result = unset.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
             self.assertFalse(result['correo']['enviado'])
+
+    def test_email_signups_are_rate_limited_and_not_retried(self):
+        # Cada alta con correo gasta operaciones de Make y manda un mail: se limita por IP y no se reintenta.
+        sent, failing = [], []
+        root = Path(self.temp.name)
+        with tempfile.TemporaryDirectory() as temp:
+            client = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=Path(temp) / 'real.sqlite3',
+                                           entorno_dir=root / 'entorno', raw_dir=self.raw,
+                                           subscriptions_url=WEBHOOK_MAKE,
+                                           post=lambda url, body: sent.append(body) or 200))
+            body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
+                    'email': 'persona@example.com', 'consentimiento': True}
+            ip = {'x-real-ip': '203.0.113.7'}
+            codes = [client.post('/api/busquedas', params={'modo': 'real'}, json=body, headers=ip).status_code
+                     for _ in range(6)]
+            self.assertEqual(codes, [200] * 5 + [429])
+            self.assertEqual(len(sent), 5)
+            other = client.post('/api/busquedas', params={'modo': 'real'}, json=body,
+                                headers={'x-real-ip': '203.0.113.8'})
+            self.assertEqual(other.status_code, 200)  # Otra conexión no queda bloqueada.
+            without_email = {k: v for k, v in body.items() if k not in ('email', 'consentimiento')}
+            self.assertEqual(client.post('/api/busquedas', json=without_email, headers=ip).status_code, 200)
+            for field in ('presupuesto', 'superficie'):
+                with self.subTest(field):
+                    huge = client.post('/api/busquedas', json=dict(without_email, **{field: 2**70}))
+                    self.assertEqual(huge.status_code, 422)
+            down = TestClient(create_app(demo_path=root / 'demo.sqlite3', real_path=Path(temp) / 'real.sqlite3',
+                                         entorno_dir=root / 'entorno', raw_dir=self.raw,
+                                         subscriptions_url=WEBHOOK_MAKE,
+                                         post=lambda url, body: failing.append(body) or 503))
+            result = down.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
+            self.assertFalse(result['correo']['enviado'])
+            self.assertEqual(len(failing), 1)  # Sin reintento con espera mientras la persona mira el botón.
+
+    def test_rate_limit_window_slides(self):
+        from precio_entorno.servidor.busquedas import Limite
+        now = [0.0]
+        limite = Limite(2, ventana=60, reloj=lambda: now[0])
+        self.assertEqual([limite.permitir('a') for _ in range(3)], [True, True, False])
+        self.assertTrue(limite.permitir('b'))
+        now[0] = 61
+        self.assertTrue(limite.permitir('a'))
+        self.assertNotIn('b', limite.eventos)  # Las claves vencidas no se acumulan en memoria.
 
     def test_first_cohort_interest_travels_with_the_email_signup(self):
         # «Anotarme en la primera tanda» manda el nivel elegido a Make junto con el alta; un nivel inventado se rechaza.

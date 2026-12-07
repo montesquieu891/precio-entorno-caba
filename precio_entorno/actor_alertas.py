@@ -25,6 +25,20 @@ MAX_SEARCHES = 200
 MAX_LISTINGS_PER_SITE = 200
 
 
+async def publish(push_data, save_seen, items, new_seen, date):
+    """Publica los avisos nuevos y recién después los marca como vistos.
+
+    El orden hace la entrega «al menos una vez»: si la publicación falla, los IDs no quedan
+    guardados y la corrida siguiente vuelve a alertarlos. Al revés, un fallo entre los dos
+    pasos perdería la alerta sin que nadie lo note. `push_data` y `save_seen` son corrutinas
+    del SDK (`Actor.push_data` y el guardado en el almacén con nombre).
+    """
+    if items:
+        await push_data(items)
+    for operation, ids in new_seen.items():
+        await save_seen(operation, {'actualizado': date, 'ids': ids})
+
+
 def _int(value, name, minimum=1, maximum=10**9):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
         raise ValueError(f'«{name}» debe ser un número entero.')

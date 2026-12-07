@@ -2,7 +2,7 @@
 
 Lee la entrada, recupera los IDs ya vistos de un almacén con nombre (persiste entre
 corridas), corre `actor_alertas.run`, publica un ítem del dataset por búsqueda con avisos
-nuevos y deja el resumen en el registro OUTPUT. Si la corrida falla, igual deja el
+nuevos, recién entonces guarda los IDs vistos y deja el resumen en el registro OUTPUT. Si la corrida falla, igual deja el
 resumen y termina en FAILED, para que Make tome la ruta de error.
 """
 
@@ -10,7 +10,7 @@ import asyncio
 
 from apify import Actor
 
-from precio_entorno.actor_alertas import parse_input, run
+from precio_entorno.actor_alertas import parse_input, publish, run
 from precio_entorno.inmobiliarias import PoliteClient
 
 SEEN_STORE = 'precio-entorno-vistos'
@@ -31,10 +31,9 @@ async def main():
             seen[operation] = record['ids'] if record else None
         items, new_seen, summary = await asyncio.to_thread(
             run, config, seen, PoliteClient(), lambda line: Actor.log.info(line))
-        for operation, ids in new_seen.items():
-            await store.set_value(f'vistos-{operation}', {'actualizado': summary['fecha'], 'ids': ids})
-        if items:
-            await Actor.push_data(items)
+        # Primero se publica y después se marcan los vistos: un fallo entre los dos pasos repite la alerta, no la pierde.
+        await publish(Actor.push_data, lambda operation, record: store.set_value(f'vistos-{operation}', record),
+                      items, new_seen, summary['fecha'])
         await Actor.set_value('OUTPUT', summary)
         message = (f"{summary['estado']} · {summary['alertas']} alertas en "
                    f"{summary['busquedas_con_avisos']} de {summary['busquedas']} búsquedas")

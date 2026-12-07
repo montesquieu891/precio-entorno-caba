@@ -36,20 +36,31 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(by_id[9]['filter']['conditions'][0][0]['o'], 'text:notequal')
         self.assertEqual(by_id[5]['filter']['conditions'][0][0]['b'], 'SUCCEEDED')
 
-    def test_searches_router_separates_signup_and_unsubscribe(self):
-        bp = m.searches_blueprint(123)
+    def test_searches_router_separates_signup_confirmation_and_unsubscribe(self):
+        bp = m.searches_blueprint(123, WEBHOOK_MAKE)
         router = bp['flow'][1]
-        alta, baja = (route['flow'] for route in router['routes'])
+        alta, confirmar, baja = (route['flow'] for route in router['routes'])
         self.assertEqual(alta[0]['filter']['conditions'][0][0]['b'], 'alta')
-        self.assertEqual(alta[0]['mapper']['values'][str(m.COL['activa'])], 'si')
+        # Doble confirmación: el alta queda pendiente, y el escenario de alertas solo lee `activa` = si.
+        self.assertEqual(alta[0]['mapper']['values'][str(m.COL['activa'])], 'pendiente')
+        email = alta[2]['mapper']
+        self.assertEqual(email['to'], ['{{1.email}}'])
+        self.assertIn(f'{WEBHOOK_MAKE}?tipo=confirmar&id={{{{1.busqueda.id}}}}', email['content'])
+        self.assertEqual(confirmar[0]['filter']['conditions'][0][0]['b'], 'confirmar')
+        self.assertEqual(confirmar[0]['mapper']['filter'],
+                         [[{'a': 'A', 'b': '{{1.id}}', 'o': 'text:equal'},
+                           {'a': m.LETTER['activa'], 'b': 'pendiente', 'o': 'text:equal'}]])
+        self.assertEqual(confirmar[1]['mapper']['values'], {str(m.COL['activa']): 'si'})
         self.assertEqual(baja[0]['filter']['conditions'][0][0]['b'], 'baja')
         self.assertEqual(baja[1]['mapper']['values'][str(m.COL['activa'])], 'no')
+        ids = [item['id'] for item in modules(bp['flow'])]
+        self.assertEqual(len(ids), len(set(ids)))  # Make rechaza IDs de módulo repetidos.
         self.assertTrue(bp['metadata']['instant'])
 
     def test_sheet_names_are_ascii_and_blueprints_serialize(self):
         for name in (m.SHEET_SEARCHES, m.SHEET_RUNS, m.SHEET_ALERTS):
             self.assertTrue(name.isascii(), name)  # Make no lee rangos con tildes.
-        for bp in (m.searches_blueprint(1), m.alerts_blueprint(WEBHOOK_MAKE, 'e@example.com'),
+        for bp in (m.searches_blueprint(1, WEBHOOK_MAKE), m.alerts_blueprint(WEBHOOK_MAKE, 'e@example.com'),
                    m.headers_blueprint()):
             json.loads(json.dumps(bp, ensure_ascii=False))
 
