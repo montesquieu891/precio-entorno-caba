@@ -652,7 +652,9 @@ def scrape_clarin(client, captured_at, max_listings, known=frozenset(), operatio
 SITES = {'remax': scrape_remax, 'century21': scrape_century21, 'migliorisi': scrape_migliorisi, 'mob': scrape_mob,
          'clarin': scrape_clarin}
 # La actualización programada usa estos sitios. Clarín se pide explícitamente con --sitios clarin.
-DEFAULT_SITES = ('century21', 'migliorisi', 'mob', 'remax')
+# RE/MAX responde 403 desde el 17/11/2026: salió de la lista el 7/12 (no se insiste ni se evade el bloqueo). Su
+# lector sigue disponible con --sitios remax para cuando vuelva a responder.
+DEFAULT_SITES = ('century21', 'migliorisi', 'mob')
 
 
 # ---------------------------------------------------------------- Consolidación

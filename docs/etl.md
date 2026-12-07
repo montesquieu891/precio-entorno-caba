@@ -140,7 +140,7 @@ Un aviso que deja de publicarse **no se borra**: cambia su `status` en `listings
   que un aviso que falta pudo quedar fuera de la ventana. Solo un **barrido completo** (se leyeron todas las
   páginas de la fuente sin cortar por el tope) puede cambiar vigencias. Cada captura escribe `vistos.json` con
   `barrido_completo` y los IDs vistos por sitio.
-- **Fuentes con barrido completo:** Remax, Century 21 y Migliorisi. En Migliorisi, los avisos ya conocidos cuentan
+- **Fuentes con barrido completo:** Century 21 y Migliorisi (y RE/MAX, que salió de la captura programada el 7/12 porque responde 403 desde el 17/11; se pide con `--sitios remax`). En Migliorisi, los avisos ya conocidos cuentan
   como vistos sin pedir su ficha. Mob y Clarín no permiten recorrer todo el listado, y Zonaprop se lee con Apify por
   barrio con un tope: sus avisos no cambian de vigencia con esta regla (fase 2: verificación selectiva).
 - **Freno de seguridad:** si en un barrido falta más del 30 % de los avisos vigentes de la fuente, se supone una

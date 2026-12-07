@@ -106,6 +106,8 @@ class ScrapeClarinTests(unittest.TestCase):
         self.assertEqual(len(items), 5)
         self.assertIn('clarin', SITES)
         self.assertNotIn('clarin', DEFAULT_SITES)
+        self.assertNotIn('remax', DEFAULT_SITES)  # 403 desde el 17/11
+        self.assertIn('remax', SITES)
 
 
 if __name__ == '__main__':
