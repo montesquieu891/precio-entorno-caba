@@ -639,7 +639,24 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
 - **Superficie publicada:** la web publicada no sirve `/api/docs` ni el esquema OpenAPI (`create_app(documentacion=False)` en `vercel_app.py`). La maqueta pasó de `web/_maqueta.html` a `docs/maqueta.html`.
 - **Pendiente:** esto no está desplegado todavía. Make sigue con la conexión de Apify inválida.
 
+## H1.6 aplicado (7/12/2026): vigencia confiable
+
+- **Regla de caducidad:** la API deja de mostrar los avisos vigentes que no se vieron en los 21 días previos a la última captura de la base. Se cuenta desde esa captura y no desde hoy, así una copia desplegada no se vacía sola. No se escribe nada en la base: si el aviso reaparece, vuelve.
+- **Efecto con las bases del 7/12:**
+
+| Operación | Se muestran | Quedan afuera |
+| --- | ---: | ---: |
+| Venta | 1.688 | 4.036 |
+| Alquiler | 2.635 | 2.675 |
+
+  - Con la búsqueda de la portada (USD 110.000, 40 m², 2 ambientes), los avisos que encajan bajan de 453 a 132.
+  - Es lo que se puede afirmar hoy: no hay señal de que los demás sigan publicados.
+- **En la interfaz:** cada aviso dice «Visto hoy», «Visto ayer» o «Visto hace N días». La portada, la pestaña de avisos y «Fuentes» explican cuántos quedan afuera y por qué.
+- **Barrido semanal:** `actualizar.cmd` pasa `--barrido-cada-dias 7`. Century 21 y Migliorisi se recorren completos una vez por semana y recuperan los avisos que siguen publicados. RE/MAX sigue en 403, y Zonaprop, Mob y Clarín no tienen barrido: sus avisos viejos quedan afuera hasta que reaparezcan.
+- **Informe de cada corrida:** `actualizaciones.jsonl` suma `barrido_pedido` y `frescura`, con los vigentes, los que están sin ver y el porcentaje.
+- **Fuera de alcance:** el modelo y Streamlit siguen leyendo todos los vigentes (M2 queda para H2.4).
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
-- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, y 332 OK después de H1.5.
+- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 y 337 OK después de H1.6.

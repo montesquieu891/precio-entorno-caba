@@ -35,7 +35,8 @@ def filtro(presupuesto: int = Query(110_000, ge=1, le=10**10), superficie: int =
 
 def state(ctx, modo, operacion):
     store = ctx.store_for(modo, operacion)
-    listings = ctx.read(store, 'listings')
+    vigencia = ctx.freshness(store, modo)
+    listings = vigencia['avisos']
     crime_file, periods = ctx.read(store, 'crime_periods')
     per_currency = Counter(i.get('currency') or 'USD' for i in listings)
     return {
@@ -45,6 +46,8 @@ def state(ctx, modo, operacion):
         'lugares': modo == 'real' and ctx.lugares.enabled,
         'catalogo': listings[0].get('source') if listings and listings[0].get('source') else None,
         'avisos': len(listings),
+        # Avisos vigentes que no se volvieron a ver en los días previos a la última captura: no se muestran.
+        'vigencia': None if modo == 'demo' else {k: vigencia[k] for k in ('dias', 'referencia', 'desde', 'ocultos')},
         'avisos_por_moneda': {c: per_currency[c] for c in CURRENCIES[operacion]},
         'capas': ctx.layers() is not None,
         'delitos': None if modo == 'demo' or not crime_file else {
@@ -61,7 +64,7 @@ def neighborhood_row(name, own, pedido, summary):
 
 def neighborhoods(ctx, modo, operacion, pedido):
     ctx.check_currency(operacion, pedido.moneda)
-    listings = ctx.read(ctx.store_for(modo, operacion), 'listings')
+    listings = ctx.listings(ctx.store_for(modo, operacion), modo)
     summary = (ctx.layers() or {}).get('resumen', {})
     by_barrio = {}  # una sola pasada por los avisos, no una por cada uno de los 48 barrios
     for i in listings:
@@ -78,6 +81,7 @@ def listing_out(i, modo, shape, comparacion):
         'id': i['id'], 'precio': i['price'], 'moneda': i.get('currency') or 'USD',
         'superficie': i['covered_area'], 'superficie_total': i.get('total_area_m2'), 'ambientes': i['rooms'],
         'expensas': i.get('expenses'), 'capturado': i.get('captured_at'),
+        'visto': i.get('last_seen') if modo == 'real' else None,
         'cocheras': i.get('garages'),
         'pin_utilizable': modo == 'real' and usable_pin(i),
         # Punto para el mapa: solo si es coherente con el barrio (ver precio_entorno/ubicacion.py).
@@ -110,7 +114,7 @@ def listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel):
     unknown = [name for name in capas if name not in cercania.CAPAS]
     if unknown:
         raise HTTPException(422, f"Sin distancias para la capa {unknown[0]}. Opciones: {', '.join(cercania.CAPAS)}.")
-    own = [i for i in ctx.read(ctx.store_for(modo, operacion), 'listings') if i['neighborhood'] == barrio]
+    own = [i for i in ctx.listings(ctx.store_for(modo, operacion), modo) if i['neighborhood'] == barrio]
     found = sorted((i for i in own if pedido.acepta(i)), key=lambda i: (i['price'], -i['covered_area']))
     # Referencia: todos los avisos vigentes del barrio en la moneda, no solo los que encajan con el filtro.
     comparacion = comparables.comparar_todos(found, own)

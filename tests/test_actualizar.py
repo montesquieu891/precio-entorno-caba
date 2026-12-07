@@ -8,9 +8,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from precio_entorno import inmobiliarias
-from precio_entorno.actualizar import update
+from datetime import datetime, timezone
+
+from precio_entorno.actualizar import sweep_due, update
 from precio_entorno.inmobiliarias import CATALOG, PoliteClient, record, scrape_migliorisi
-from precio_entorno.store import Store
+from precio_entorno.store import Store, freshness
 
 
 def fake_site(ids):
@@ -72,3 +74,54 @@ class UpdateTests(unittest.TestCase):
         self.assertNotEqual(result['estado'], 'error')
         self.assertEqual(result['alertas_nuevas'], 1)
         self.assertEqual(len(self.store.listings()), 1)
+
+
+class FreshnessTests(unittest.TestCase):
+    def test_hides_listings_not_seen_in_the_days_before_the_last_capture(self):
+        rows = [{'id': 'a', 'last_seen': '2026-12-07T12:00:00+00:00'},
+                {'id': 'b', 'last_seen': '2026-11-16T12:00:00+00:00'},  # justo 21 días antes: se muestra
+                {'id': 'c', 'last_seen': '2026-11-15T11:59:59+00:00'},
+                {'id': 'd', 'last_seen': None}]
+        result = freshness(rows)
+        self.assertEqual([i['id'] for i in result['avisos']], ['a', 'b', 'd'])
+        self.assertEqual((result['ocultos'], result['dias'], result['referencia']),
+                         (1, 21, '2026-12-07T12:00:00+00:00'))
+
+    def test_counts_from_the_last_capture_not_from_today(self):
+        rows = [{'id': 'a', 'last_seen': '2020-01-30T00:00:00'}, {'id': 'b', 'last_seen': '2020-01-20T00:00:00'}]
+        self.assertEqual(freshness(rows)['ocultos'], 0)
+        self.assertEqual(freshness([])['ocultos'], 0)
+
+
+class SweepScheduleTests(unittest.TestCase):
+    NOW = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+
+    def history(self, *entries):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / 'actualizaciones.jsonl'
+        lines = [json.dumps(e) for e in entries] + ['no es json']
+        path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        return path
+
+    def test_sweeps_when_none_was_requested_in_the_last_days(self):
+        self.assertTrue(sweep_due(None, 'venta', 7, self.NOW))
+        recent = {'operacion': 'venta', 'fecha': '2026-12-03T12:00:02+00:00', 'estado': 'parcial',
+                  'barrido_pedido': True}
+        self.assertFalse(sweep_due(self.history(recent), 'venta', 7, self.NOW))
+        self.assertTrue(sweep_due(self.history(recent), 'alquiler', 7, self.NOW))
+        self.assertTrue(sweep_due(self.history({**recent, 'fecha': '2026-11-29T12:00:00+00:00'}), 'venta', 7, self.NOW))
+        self.assertTrue(sweep_due(self.history({**recent, 'estado': 'error'}), 'venta', 7, self.NOW))
+        self.assertTrue(sweep_due(self.history({**recent, 'barrido_pedido': False}), 'venta', 7, self.NOW))
+
+    def test_run_records_the_sweep_and_the_share_of_stale_listings(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        store = Store(root / 'real.sqlite3')
+        client = PoliteClient(fetch=lambda url, params=None: (200, ''), pause_s=0, sleep=lambda s: None)
+        with patch.dict(inmobiliarias.SITES, {'ficticia': fake_site(['1', '2'])}, clear=True):
+            entry = update(store, root / 'c1', ['ficticia'], 10, client=client, history=root / 'h.jsonl',
+                           echo=lambda line: None, full_sweep=True)
+        self.assertTrue(entry['barrido_pedido'])
+        self.assertEqual(entry['frescura'], {'vigentes': 2, 'sin_ver': 0, 'dias': 21, 'porcentaje_sin_ver': 0.0})

@@ -355,6 +355,32 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/delitos/concentracion', params={
             'barrio': 'Caballito', 'inmueble': 'inexistente'}).status_code, 404)
 
+    def test_listings_not_seen_lately_are_hidden_and_counted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            store = Store(root / 'real.sqlite3')
+            base = {'neighborhood': 'Caballito', 'price': 100_000, 'covered_area': 45, 'rooms': 2,
+                    'url': 'https://example.invalid/x', 'currency': 'USD', 'total_area_m2': None,
+                    'latitude': None, 'longitude': None, 'location_accuracy_m': None}
+            store.ingest([dict(base, id='reciente', captured_at='2026-12-01T12:00:00+00:00'),
+                          dict(base, id='visto-hace-poco', captured_at='2026-11-20T12:00:00+00:00'),
+                          dict(base, id='viejo', captured_at='2026-11-01T12:00:00+00:00')], source='prueba')
+            client = TestClient(create_app(real_path=store.path, demo_path=root / 'demo.sqlite3',
+                                           entorno_dir=Path(self.temp.name) / 'entorno'))
+            state = client.get('/api/estado', params={'modo': 'real'}).json()
+            self.assertEqual(state['avisos'], 2)
+            self.assertEqual({k: state['vigencia'][k] for k in ('dias', 'ocultos', 'referencia')},
+                             {'dias': 21, 'ocultos': 1, 'referencia': '2026-12-01T12:00:00+00:00'})
+            avisos = client.get('/api/barrios/Caballito/avisos', params={'modo': 'real'}).json()['avisos']
+            self.assertEqual(sorted(a['id'] for a in avisos), ['reciente', 'visto-hace-poco'])
+            self.assertEqual({a['visto'] for a in avisos},
+                             {'2026-12-01T12:00:00+00:00', '2026-11-20T12:00:00+00:00'})
+            row = next(r for r in client.get('/api/barrios', params={'modo': 'real'}).json()['barrios']
+                       if r['barrio'] == 'Caballito')
+            self.assertEqual(row['avisos'], 2)
+            demo = client.get('/api/estado').json()
+            self.assertIsNone(demo['vigencia'])
+
     def test_listings_carry_traits_age_and_optional_proximity(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

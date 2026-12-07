@@ -1,5 +1,6 @@
 import sqlite3
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from precio_entorno.descripcion import DESCRIPTION_FIELDS
@@ -15,6 +16,11 @@ TRAIT_COLUMNS = ', '.join(f'{column} INTEGER' for column in DESCRIPTION_FIELDS)
 # `reservado` queda definido para las fuentes que lo publiquen.
 STATUSES = ('activo', 'no_visto', 'reservado', 'baja')
 VIGENTES = ('activo', 'no_visto')
+# Caducidad por tiempo. Las capturas programadas leen solo los avisos más recientes de cada fuente, así que un aviso
+# viejo que se vendió nunca «falta» en ellas: sin barrido completo (RE/MAX bloquea, Zonaprop es pago) no hay otra
+# señal de baja. Un aviso vigente que no se vio en los DIAS_SIN_VER días previos a la última captura de la base no
+# se muestra. Se cuenta desde la última captura y no desde hoy, para que una copia publicada no se vacíe sola.
+DIAS_SIN_VER = 21
 # Si en un barrido completo falta más de esta proporción de los avisos vigentes de la fuente, se
 # supone una falla del sitio o del lector (no una ola de ventas) y no se cambia ninguna vigencia.
 MAX_FALTANTES = 0.3
@@ -316,3 +322,24 @@ class Store:
                 WHERE neighborhood = ? AND substr(event_date, 1, 7) = ?
                 GROUP BY kind, hour ORDER BY kind, hour
             """, (neighborhood, period))]
+
+
+def _moment(text):
+    moment = datetime.fromisoformat(text)
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def freshness(listings, days=DIAS_SIN_VER):
+    """Separa los avisos vistos en los `days` días previos a la última captura de los que no se volvieron a ver.
+
+    Devuelve los avisos que se muestran, la fecha de la última captura, el límite y cuántos quedan fuera. Un aviso
+    sin `last_seen` (no debería haber: la migración lo completa) se muestra.
+    """
+    seen = [_moment(i['last_seen']) for i in listings if i.get('last_seen')]
+    if not seen:
+        return {'avisos': list(listings), 'referencia': None, 'desde': None, 'dias': days, 'ocultos': 0}
+    reference = max(seen)
+    since = reference - timedelta(days=days)
+    shown = [i for i in listings if not i.get('last_seen') or _moment(i['last_seen']) >= since]
+    return {'avisos': shown, 'referencia': reference.isoformat(), 'desde': since.isoformat(), 'dias': days,
+            'ocultos': len(listings) - len(shown)}

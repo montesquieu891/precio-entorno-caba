@@ -44,7 +44,7 @@ def cached_cells(ctx, path, period, tipo, bbox):
 def find_listing(ctx, store, barrio, inmueble):
     if inmueble is None:
         return None
-    listing = next((i for i in ctx.read(store, 'listings') if i['id'] == inmueble and i['neighborhood'] == barrio), None)
+    listing = next((i for i in ctx.listings(store, 'real') if i['id'] == inmueble and i['neighborhood'] == barrio), None)
     if listing is None:
         raise HTTPException(404, 'El inmueble no pertenece al catálogo y barrio seleccionados.')
     return listing

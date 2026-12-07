@@ -45,3 +45,16 @@ test('sin coincidencias no se inventa mediana y la demo mantiene su identificaci
   assert.ok(!html.includes('USD 0'));
   assert.ok(!html.includes('Plazas y parques'));
 });
+
+test('cada aviso dice cuándo se vio y la nota cuenta los que quedan afuera', () => {
+  const run = runtime();
+  assert.equal(run("textoVisto(new Date(Date.now() - 2 * 3600e3).toISOString())"), 'Visto hoy');
+  assert.equal(run("textoVisto(new Date(Date.now() - 30 * 3600e3).toISOString())"), 'Visto ayer');
+  assert.equal(run("textoVisto(new Date(Date.now() - 5.5 * 86400e3).toISOString())"), 'Visto hace 5 días');
+  assert.equal(run("textoVisto(null)"), '');
+  const vigencia = "{vigencia: {dias: 21, referencia: '2026-12-07T12:00:00+00:00', ocultos: 4036}}";
+  assert.equal(run(`(estado.modo = 'real', notaVigencia(${vigencia}))`),
+    'Mostramos los avisos vistos en los 21 días previos a la última captura (7/12). '
+    + 'En toda la ciudad quedan afuera 4.036 que no volvimos a ver: pueden haberse vendido o alquilado.');
+  assert.equal(run(`(estado.modo = 'demo', notaVigencia(${vigencia}))`), '');
+});

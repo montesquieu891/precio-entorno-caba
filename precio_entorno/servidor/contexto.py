@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from .. import cercania, concentracion, entorno, lugares as lugares_google, make_webhook, preferencias, radar
 from ..bases import REAL_BASE, ROOT, demo_base, open_store
 from ..importing import BARRIOS
+from ..store import freshness
 from .busquedas import ALTAS_POR_INSTANCIA, ALTAS_POR_IP, Limite
 
 Mode = Literal['demo', 'real']
@@ -110,6 +111,21 @@ class Contexto:
         if hit is None or hit[0] != signature:
             hit = self.cache[key] = (signature, getattr(store, method)())
         return hit[1]
+
+    def freshness(self, store, mode):
+        """Vigencia de los avisos de la base (ver store.freshness). En la demo no se aplica: son ficticios."""
+        rows = self.read(store, 'listings')
+        if mode != 'real':
+            return {'avisos': rows, 'referencia': None, 'desde': None, 'dias': None, 'ocultos': 0}
+        key = ('vigencia', str(store.path))
+        hit = self.cache.get(key)
+        if hit is None or hit[0] is not rows:  # se recalcula cuando la lectura de la base se renueva
+            hit = self.cache[key] = (rows, freshness(rows))
+        return hit[1]
+
+    def listings(self, store, mode):
+        """Avisos que se muestran: vigentes y vistos hace poco (en la demo, todos los ficticios)."""
+        return self.freshness(store, mode)['avisos']
 
     @staticmethod
     def check_barrio(name):

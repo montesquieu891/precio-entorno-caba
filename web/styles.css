@@ -1628,3 +1628,4 @@ table.avisos tr.cumple > td:first-child { box-shadow: inset 3px 0 0 #6A4FB3; }
 .celda-nombre { display: block; max-width: 14rem; color: var(--asfalto-suave); font-size: var(--t-chico);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .marca-repetido { display: block; color: var(--asfalto-suave); font-size: var(--t-chico); }
+.avisos .visto { display: block; color: var(--asfalto-suave); font-size: var(--t-chico); white-space: nowrap; }

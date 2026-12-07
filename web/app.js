@@ -466,6 +466,24 @@ const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const celular = () => window.matchMedia('(max-width: 820px)').matches;
 
 const numero = new Intl.NumberFormat('es-AR');
+
+// Cuándo se vio el aviso por última vez en su fuente. Los vigentes que no se ven hace semanas no llegan: la API los
+// deja afuera contando desde la última captura (DIAS_SIN_VER en store.py).
+function textoVisto(fecha) {
+  const momento = Date.parse(fecha || '');
+  if (Number.isNaN(momento)) return '';
+  const dias = Math.max(0, Math.floor((Date.now() - momento) / 86400000));
+  return dias === 0 ? 'Visto hoy' : dias === 1 ? 'Visto ayer' : `Visto hace ${dias} días`;
+}
+
+function notaVigencia(info = estado.info) {
+  const v = estado.modo === 'real' ? info?.vigencia : null;
+  if (!v?.referencia) return '';
+  const fecha = new Date(v.referencia).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric', timeZone: 'America/Argentina/Buenos_Aires' });
+  return `Mostramos los avisos vistos en los ${v.dias} días previos a la última captura (${fecha}).`
+    + (v.ocultos ? ` En toda la ciudad quedan afuera ${numero.format(v.ocultos)} que no volvimos a ver: pueden haberse vendido o alquilado.` : '');
+}
+
 const decimal = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 const dinero = (valor, moneda) => (valor == null ? '—' : `${moneda} ${numero.format(valor)}`);
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
@@ -806,7 +824,7 @@ function renderLista() {
       <p class="portada-guia">Elegí un barrio para revisar el entorno y los avisos. Después podés guardar tu búsqueda y recibir alertas.</p>
       <details class="como-seguir"><summary>Cómo funciona y qué datos usamos</summary>
         <p>${guia}</p><p>${sub}</p><p>${paso2}.</p>
-        <p>${numero.format(encajan)} de ${numero.format(total)} avisos en ${estado.moneda}. Precios publicados, no tasaciones.</p>
+        <p>${numero.format(encajan)} de ${numero.format(total)} avisos en ${estado.moneda}. Precios publicados, no tasaciones. ${esc(notaVigencia())}</p>
         ${acciones}
       </details>
     </header>`
@@ -962,7 +980,7 @@ function renderFicha() {
       <td>${a.ambientes}</td>
       <td>${a.cocheras == null ? 'No informada' : a.cocheras === 0 ? 'Sin cochera' : a.cocheras}</td>
       ${alquiler ? `<td>${a.expensas == null ? '—' : dinero(a.expensas, 'ARS')}</td>` : ''}
-      <td>${a.enlace ? `<a href="${esc(a.enlace)}" target="_blank" rel="noopener">Ver aviso</a>` : 'Ejemplo'}</td>
+      <td>${a.enlace ? `<a href="${esc(a.enlace)}" target="_blank" rel="noopener">Ver aviso</a>` : 'Ejemplo'}${a.visto ? `<span class="visto">${textoVisto(a.visto)}</span>` : ''}</td>
       <td>${a.pin_utilizable ? `<button class="boton-texto" type="button" data-inmueble="${esc(a.id)}">${estado.delitos.inmueble === a.id ? 'Entorno elegido' : 'Ver registros cerca'}</button>`
         : a.ubicacion ? `<button class="boton-texto" type="button" data-ubicar="${esc(a.id)}" title="Ver en el mapa">Ubicar</button>`
           : '<span class="fuente">Sin ubicación</span>'}</td>
@@ -1028,7 +1046,8 @@ function renderFicha() {
         </table></div>
         ${estado.avisos.length > visibles.length ? `<p class="fuente">Se muestran los ${visibles.length} más baratos de ${estado.avisos.length}. <button class="boton-texto" type="button" id="ver-todos">Ver todos</button></p>` : ''}
         <p class="fuente">${estado.modo === 'demo' ? 'Avisos ficticios de ejemplo.' : 'Precios de publicación del catálogo autorizado, no tasaciones ni precios de cierre.'}
-          ${estado.modo === 'real' ? `${ubicados} de ${estado.avisos.length} ${plural(estado.avisos.length, 'aviso tiene', 'avisos tienen')} un punto en el mapa, publicado por la fuente sin precisión declarada.` : ''}</p>
+          ${estado.modo === 'real' ? `${ubicados} de ${estado.avisos.length} ${plural(estado.avisos.length, 'aviso tiene', 'avisos tienen')} un punto en el mapa, publicado por la fuente sin precisión declarada.` : ''}
+          ${esc(notaVigencia())}</p>
         <p class="fuente">${NOTA_COMPARACION}</p>`
         : '<p class="nota">Ningún aviso encaja con tu búsqueda en este barrio. Probá cambiar los filtros o creá una alerta.</p>'}
         ${estado.modo === 'real' ? `<h2>Localizar estacionamientos</h2>
@@ -3633,7 +3652,7 @@ async function abrirFuentes() {
       </tbody></table>
       <h3>Avisos y delitos</h3>
       <p class="nota">${estado.modo === 'demo' ? 'En la demo, los avisos y los delitos son ficticios.'
-        : `Avisos del catálogo autorizado ${esc(catalogo || 'sin cargar')}, con precios de publicación. Delitos del Mapa del Delito de CABA${estado.info?.delitos ? `, archivo ${esc(estado.info.delitos.archivo)}` : ''}.`}</p>`;
+        : `Avisos del catálogo autorizado ${esc(catalogo || 'sin cargar')}, con precios de publicación. ${esc(notaVigencia())} Delitos del Mapa del Delito de CABA${estado.info?.delitos ? `, archivo ${esc(estado.info.delitos.archivo)}` : ''}.`}</p>`;
   } catch (error) {
     contenido.innerHTML = bloqueError(`No se pudieron cargar las fuentes. ${error.message}`, 'fuentes');
   }
