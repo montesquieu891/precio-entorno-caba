@@ -8,6 +8,7 @@ queda en una carpeta de `data/raw/` y se suma a la base sin pisar datos que ya e
 import argparse
 import json
 from datetime import datetime
+from itertools import chain
 from pathlib import Path
 
 from precio_entorno.actualizar import BASES
@@ -26,6 +27,10 @@ def raw_folders(operation, raw=None):
     return sorted(Path(raw or ROOT / 'data/raw').glob(f'inmobiliarias{suffix}-2*/avisos.json'))
 
 
+def lacks_any(row, fields):
+    return any(row[c] is None for c in fields)
+
+
 def pending(store, operation, raw=None, sites=SITES, fields=None):
     """Último registro crudo de cada aviso de la base que todavía no tiene rasgos.
 
@@ -34,12 +39,12 @@ def pending(store, operation, raw=None, sites=SITES, fields=None):
     """
     if fields:
         missing = {row['id'] for row in store.listings()
-                   if row['id'].split(':', 1)[0] in sites and any(row[c] is None for c in fields)}
+                   if row['id'].split(':', 1)[0] in sites and lacks_any(row, fields)}
     else:
         missing = {row['id'] for row in store.listings(include_inactive=True)
                    if row['id'].split(':', 1)[0] in sites and row[DESCRIPTION_FIELDS[0]] is None}
     latest = {}
-    items = [item for path in raw_folders(operation, raw) for item in json.loads(path.read_text(encoding='utf-8'))]
+    items = chain.from_iterable(json.loads(path.read_text(encoding='utf-8')) for path in raw_folders(operation, raw))
     for item in items:
         if item.get('listing_id') in missing:
             latest[item['listing_id']] = item

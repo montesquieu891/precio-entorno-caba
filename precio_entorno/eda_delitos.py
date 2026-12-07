@@ -242,7 +242,8 @@ def figures(t, out):
         # Etiquetas al final de cada línea, separadas si los valores quedan cerca.
         gap = data[list(series)].to_numpy().max() * 0.05
         placed = []
-        for value, col in sorted((data[col].iat[-1], col) for col in series):
+        ends = sorted((data[col].iat[-1], col) for col in series)
+        for value, col in ends:
             y = max(value, placed[-1] + gap) if placed else value
             placed.append(y)
             ax.annotate(col, (len(data) - 1, y), xytext=(8, 0),

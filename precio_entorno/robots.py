@@ -8,7 +8,13 @@
 """
 
 import re
+from itertools import chain
 from urllib.parse import unquote, urlsplit
+
+
+def _names(agents, product):
+    """Si el grupo nombra a este robot (no solo con el comodín)."""
+    return any(a != '*' and a in product for a in agents)
 
 
 def _pattern(path):
@@ -31,7 +37,7 @@ class Robots:
             line = raw.split('#', 1)[0].strip()
             if ':' not in line:
                 continue
-            field, value = (part.strip() for part in line.split(':', 1))
+            field, value = map(str.strip, line.split(':', 1))
             field = field.lower()
             if field == 'user-agent':
                 if last == 'rule':
@@ -48,11 +54,10 @@ class Robots:
         return groups
 
     def _select(self):
-        specific = [rules for agents, rules in self.groups
-                    if any(a != '*' and a in self.product for a in agents)]
+        specific = [rules for agents, rules in self.groups if _names(agents, self.product)]
         if specific:
-            return [rule for rules in specific for rule in rules]
-        return [rule for agents, rules in self.groups if '*' in agents for rule in rules]
+            return list(chain.from_iterable(specific))
+        return list(chain.from_iterable(rules for agents, rules in self.groups if '*' in agents))
 
     def allowed(self, url):
         parts = urlsplit(url)

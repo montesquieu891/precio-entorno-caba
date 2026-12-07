@@ -1,5 +1,6 @@
 """Reúne notebook, insumos y resultados ya verificados para la entrega."""
 
+from itertools import chain
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -14,8 +15,8 @@ def main():
     nb = nbformat.read(trained, as_version=4)
     nbformat.validate(nb)
     code = [c for c in nb.cells if c.cell_type == 'code']
-    if any(c.execution_count is None for c in code) or any(
-            o.output_type == 'error' for c in code for o in c.outputs):
+    outputs = chain.from_iterable(c.outputs for c in code)
+    if any(c.execution_count is None for c in code) or any(o.output_type == 'error' for o in outputs):
         raise ValueError('La copia entrenada debe estar ejecutada completa y sin errores.')
     files = {
         'capstone_integral_colab.ipynb': ROOT / 'notebooks/capstone_integral_colab.ipynb',

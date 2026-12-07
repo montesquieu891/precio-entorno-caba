@@ -116,6 +116,11 @@ def batch_stats(listings, received):
         }
 
 
+def raw_fields(row):
+    """Solo los campos crudos permitidos que trae la fila."""
+    return {field: row[field] for field in RAW_FIELDS if field in row}
+
+
 def collect(client, output, log, barrio, payload, cap):
     record = {'actor': ACTOR, 'barrio': barrio, 'modo': payload['operationMode'],
               'max_usd': cap, 'status': 'START_REQUESTED'}
@@ -136,7 +141,7 @@ def collect(client, output, log, barrio, payload, cap):
     rows = client.request(f'datasets/{dataset}/items', params={'fields': ','.join(RAW_FIELDS)})
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise RuntimeError('El dataset de Apify tiene un formato inesperado.')
-    raw = [{field: row[field] for field in RAW_FIELDS if field in row} for row in rows]
+    raw = [raw_fields(row) for row in rows]
     write_json(output / f'{run["id"]}-crudo.json', raw)
     record['filas'] = len(raw)
     write_json(output / 'corridas.json', log)

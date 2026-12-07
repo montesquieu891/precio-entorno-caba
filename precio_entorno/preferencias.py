@@ -10,6 +10,7 @@ import unicodedata
 import uuid
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
+from itertools import chain
 from pathlib import Path
 from typing import Literal
 
@@ -132,6 +133,11 @@ def validar(p, texto):
 NUMEROS = {'mono': '1', 'un': '1', 'uno': '1', 'dos': '2', 'tres': '3', 'cuatro': '4', 'cinco': '5'}
 
 
+def tiene_valor(propuesta, valor):
+    """Si algún campo de la propuesta ya tiene ese valor."""
+    return any(c.valor == valor for c in propuesta.campos)
+
+
 def reglas(texto):
     """Referencia deliberadamente simple, evaluada con el mismo contrato que el modelo."""
     texto = depurar(texto)
@@ -157,7 +163,7 @@ def reglas(texto):
 
     for name, canonical in sorted(BARRIOS.items(), key=lambda item: -len(item[0])):
         m = re.search(r'\b' + re.escape(name.replace('_', ' ')) + r'\b', plain)
-        if m and not negado(m) and not any(c.valor == canonical for c in p.campos):
+        if m and not negado(m) and not tiene_valor(p, canonical):
             campo('barrio', canonical, m)
     if sum(c.clave == 'barrio' for c in p.campos) > 1:
         duda('barrio', re.search(r'\S+', plain))
@@ -201,7 +207,7 @@ def reglas(texto):
             duda('ambientes', room)
     for keyword, layer in LAYERS.items():
         m = re.search(r'\b' + keyword + r'(?:s)?\b', plain)
-        if m and not negado(m) and not any(c.valor == layer for c in p.campos):
+        if m and not negado(m) and not tiene_valor(p, layer):
             campo('capa', layer, m)
     for m in re.finditer(r'\b(?:balcon|expensas(?: bajas)?|cochera|mascotas?|patio|seguridad|segur[oa])\b', plain):
         prefix = plain[max(0, m.start()-35):m.start()]
@@ -288,8 +294,8 @@ class Interprete:
                 cost = RESERVA
             if data['status'] != 'completed':
                 raise ValueError('incomplete')
-            content = [part for item in data['output'] if item['type'] == 'message'
-                       for part in item['content']]
+            messages = (item['content'] for item in data['output'] if item['type'] == 'message')
+            content = list(chain.from_iterable(messages))
             if len(content) != 1 or content[0]['type'] != 'output_text':
                 raise ValueError('invalid output')
             return validar(Propuesta.model_validate_json(content[0]['text']), texto)

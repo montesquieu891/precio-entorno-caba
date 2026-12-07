@@ -24,6 +24,23 @@ def coincide(a, b):
     return sorted(a) == sorted(b) if isinstance(a, list) and isinstance(b, list) else a == b
 
 
+def aciertos(actual, gold, claves):
+    return sum(coincide(actual.get(clave), gold.get(clave)) for clave in claves)
+
+
+def campos_con_duda(propuesta):
+    return {d.campo for d in propuesta.dudas}
+
+
+def cambios_silenciosos(actual, gold, dudas):
+    """Moneda u operación distintas de las esperadas sin marcarlas como duda."""
+    return sum(k in actual and actual[k] != gold.get(k) and k not in dudas for k in ('moneda', 'operacion'))
+
+
+def obligatorias(propuesta):
+    return sorted(c.obligatoria for c in propuesta.no_soportadas)
+
+
 def evaluar(casos, interpretar):
     correctos = total = dudas_ok = dudas_total = silenciosos = condiciones = 0
     for caso in casos:
@@ -34,14 +51,14 @@ def evaluar(casos, interpretar):
         actual = campos_de(propuesta)
         gold = caso['campos']
         claves = actual.keys() | gold.keys()
-        correctos += sum(coincide(actual.get(clave), gold.get(clave)) for clave in claves)
+        correctos += aciertos(actual, gold, claves)
         total += len(claves)
-        dudas = {d.campo for d in propuesta.dudas}
+        dudas = campos_con_duda(propuesta)
         esperadas = set(caso['dudas'])
         dudas_ok += len(dudas & esperadas)
         dudas_total += len(dudas | esperadas)
-        silenciosos += sum(k in actual and actual[k] != gold.get(k) and k not in dudas for k in ('moneda', 'operacion'))
-        condiciones += sorted(c.obligatoria for c in propuesta.no_soportadas) == sorted(caso['condiciones'])
+        silenciosos += cambios_silenciosos(actual, gold, dudas)
+        condiciones += obligatorias(propuesta) == sorted(caso['condiciones'])
     return {'casos': len(casos), 'exactitud': correctos / max(1, total),
             'deteccion_dudas': dudas_ok / max(1, dudas_total), 'cambios_silenciosos': silenciosos,
             'condiciones_correctas': condiciones}

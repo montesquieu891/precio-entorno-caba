@@ -39,6 +39,15 @@ def take_round(queues, selected, limit):
             selected.append(queue.popleft())
 
 
+def missing(rows, field):
+    return sum(not row[field] for row in rows)
+
+
+def missing_by_field(rows, fields):
+    """Filas sin dato en cada campo."""
+    return {field: missing(rows, field) for field in fields}
+
+
 def main():
     with zipfile.ZipFile(BUNDLE) as bundle:
         sale = list(csv.DictReader(io.StringIO(bundle.read('venta.csv').decode('utf-8-sig'))))
@@ -80,12 +89,12 @@ def main():
                          'prefijo entrega-12-11-v1. Rondas por barrio alfabético hasta 1.800.',
             'sesgo': 'Muestra balanceada por barrio. No estima la distribución de oferta del mercado.',
             'mediana_usd_m2': (prices[899] + prices[900]) / 2,
-            'faltantes_por_campo': {field: sum(not row[field] for row in selected) for field in SALE_FIELDS},
+            'faltantes_por_campo': missing_by_field(selected, SALE_FIELDS),
         },
         'delitos': {
             'filas': len(crimes), 'columnas': list(CRIME_FIELDS), 'barrios': 48,
             'meses': sorted({row['mes'] for row in crimes}),
-            'faltantes_por_campo': {field: sum(not row[field] for row in crimes) for field in CRIME_FIELDS},
+            'faltantes_por_campo': missing_by_field(crimes, CRIME_FIELDS),
             'unidad': 'barrio oficial y mes, enero 2024 a diciembre 2025',
             'limite': 'Serie histórica de contexto. Revisar cambios entre ediciones antes de comparar años. '
                       'Para cruzar con avisos de 2026 se utiliza 2025, con desfase explícito.',

@@ -83,7 +83,8 @@ def build(capas, barrio, active, level='primario', noise_period='diurno', crime=
                                 radius=noise['celda_m'] / math.sqrt(2), disk_resolution=4, angle=45,
                                 extruded=False, pickable=True))
         seen = sorted({r['typical'] for r in rows})
-        legend += [(hex_color(noise_color(v)), noise_label(v)) for v in sorted({max(50, min(80, v)) for v in seen})]
+        bands = sorted({max(50, min(80, v)) for v in seen})
+        legend += [(hex_color(noise_color(v)), noise_label(v)) for v in bands]
 
     if 'Riesgo hídrico' in active:
         layers.append(pdk.Layer('GeoJsonLayer', features_in(capas['riesgo_hidrico'], bbox),
@@ -101,7 +102,8 @@ def build(capas, barrio, active, level='primario', noise_period='diurno', crime=
         layers.append(pdk.Layer('ColumnLayer', rows, get_position=['lon', 'lat'], get_fill_color='color',
                                 radius=200 / math.sqrt(2), disk_resolution=4, angle=45,
                                 extruded=False, pickable=True))
-        legend += ([(hex_color(color(n)), f'Concentración alta en {n} años') for n in sorted({c['hechos'] for c in crime})]
+        years = sorted({c['hechos'] for c in crime})
+        legend += ([(hex_color(color(n)), f'Concentración alta en {n} años') for n in years]
                    if persistence else [(hex_color(CRIME_RAMP[i]), f'{label} hechos / celda')
                                         for i, label in enumerate(('1–4', '5–9', '10–19', '20–49', '50 o más'))])
 
