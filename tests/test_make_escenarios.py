@@ -36,10 +36,13 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(by_id[9]['filter']['conditions'][0][0]['o'], 'text:notequal')
         self.assertEqual(by_id[5]['filter']['conditions'][0][0]['b'], 'SUCCEEDED')
 
-    def test_searches_router_separates_signup_confirmation_and_unsubscribe(self):
-        bp = m.searches_blueprint(123, WEBHOOK_MAKE)
+    def test_searches_router_separates_signup_confirmation_unsubscribe_and_health(self):
+        bp = m.searches_blueprint(123, WEBHOOK_MAKE, 'equipo@example.com')
         router = bp['flow'][1]
-        alta, confirmar, baja = (route['flow'] for route in router['routes'])
+        alta, confirmar, baja, salud = (route['flow'] for route in router['routes'])
+        self.assertEqual(salud[0]['filter']['conditions'][0][0]['b'], 'salud')
+        self.assertEqual(salud[1]['mapper']['to'], ['equipo@example.com'])
+        self.assertEqual((salud[1]['mapper']['subject'], salud[1]['mapper']['content']), ('{{1.asunto}}', '{{1.html}}'))
         self.assertEqual(alta[0]['filter']['conditions'][0][0]['b'], 'alta')
         # Doble confirmación: el alta queda pendiente, y el escenario de alertas solo lee `activa` = si.
         self.assertEqual(alta[0]['mapper']['values'][str(m.COL['activa'])], 'pendiente')
@@ -60,7 +63,7 @@ class BlueprintTests(unittest.TestCase):
     def test_sheet_names_are_ascii_and_blueprints_serialize(self):
         for name in (m.SHEET_SEARCHES, m.SHEET_RUNS, m.SHEET_ALERTS):
             self.assertTrue(name.isascii(), name)  # Make no lee rangos con tildes.
-        for bp in (m.searches_blueprint(1, WEBHOOK_MAKE), m.alerts_blueprint(WEBHOOK_MAKE, 'e@example.com'),
+        for bp in (m.searches_blueprint(1, WEBHOOK_MAKE, 'e@example.com'), m.alerts_blueprint(WEBHOOK_MAKE, 'e@example.com'),
                    m.headers_blueprint()):
             json.loads(json.dumps(bp, ensure_ascii=False))
 

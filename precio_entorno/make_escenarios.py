@@ -138,7 +138,7 @@ def confirmation_email(hook_url):
             '<p style="color:#666;font-size:12px">Lüga. Precios de publicación, no tasaciones.</p>')
 
 
-def searches_blueprint(hook_id, hook_url):
+def searches_blueprint(hook_id, hook_url, team_email):
     b = 'busqueda'
     alta = [
         add_row(3, SHEET_SEARCHES, [
@@ -175,11 +175,20 @@ def searches_blueprint(hook_id, hook_url):
         respond(7, 200, page('Listo', 'No vas a recibir más avisos de esta búsqueda.'),
                 'text/html; charset=utf-8', 1200, 300),
     ]
+    # Chequeo de salud (precio_entorno/salud.py): reenvía al equipo el aviso de captura detenida o escenario apagado.
+    # Va por este escenario porque el plan gratuito de Make admite dos activos y este es el que nunca se apaga.
+    salud = [
+        respond(12, 200, '{"ok": true}', 'application/json', 600, 600) | {
+            'filter': condition('Salud', '{{1.tipo}}', 'salud')},
+        module(13, 'google-email:sendAnEmail', 4, {
+            'to': [team_email], 'subject': '{{1.asunto}}', 'content': '{{1.html}}', 'bodyType': 'rawHtml'},
+            900, 600, {'__IMTCONN__': CONN['gmail']}),
+    ]
     flow = [
         module(1, 'gateway:CustomWebHook', 1, {}, 0, parameters={'hook': hook_id, 'maxResults': 1}),
         {'id': 2, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
          'metadata': {'designer': {'x': 300, 'y': 0}},
-         'routes': [{'flow': alta}, {'flow': confirmar}, {'flow': baja}]},
+         'routes': [{'flow': alta}, {'flow': confirmar}, {'flow': baja}, {'flow': salud}]},
     ]
     return blueprint(NAMES['busquedas'], flow, instant=True)
 
@@ -286,6 +295,13 @@ def save_env(name, value):
     env.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def required_team_email():
+    team_email = env_value('MAKE_EQUIPO_EMAIL')
+    if not team_email:
+        raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el .env: el mail del equipo para avisos de fallo.')
+    return team_email
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('accion', choices=('encabezados', 'crear', 'actualizar-busquedas', 'estado'))
@@ -306,14 +322,12 @@ def main():
         call('DELETE', f"scenarios/{scenario['id']}", {'confirmed': 'true'})
         print('Encabezados escritos en «Búsquedas» y «Corridas»; el escenario de un solo uso se borró.')
     elif args.accion == 'crear':
-        team_email = env_value('MAKE_EQUIPO_EMAIL')
-        if not team_email:
-            raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el .env: el mail del equipo para avisos de fallo.')
+        team_email = required_team_email()
         existing = scenarios()
         target = hook()
         save_env('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
         if NAMES['busquedas'] not in existing:
-            existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id'], target['url']),
+            existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id'], target['url'], team_email),
                                                            {'type': 'immediately'})
         if NAMES['alertas'] not in existing:
             existing[NAMES['alertas']] = create_scenario(
@@ -332,10 +346,10 @@ def main():
         backup.parent.mkdir(parents=True, exist_ok=True)
         backup.write_text(json.dumps(current, ensure_ascii=False, indent=1), encoding='utf-8')
         target = hook()
-        bp = searches_blueprint(target['id'], target['url'])
+        bp = searches_blueprint(target['id'], target['url'], required_team_email())
         call('PATCH', f"scenarios/{scenario['id']}", {'confirmed': 'true'},
              {'blueprint': json.dumps(bp, ensure_ascii=False)})
-        print(scenario['id'], NAMES['busquedas'], 'actualizado: las altas nuevas piden confirmación.')
+        print(scenario['id'], NAMES['busquedas'], 'actualizado: altas con confirmación, bajas y avisos de salud al equipo.')
         print(f'Blueprint anterior guardado en {backup.relative_to(ROOT)}.')
     else:
         for name, s in scenarios().items():

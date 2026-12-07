@@ -666,7 +666,25 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
   - la vigencia que informa `/api/estado`;
   - en Edge, el mapa carga sin violaciones.
 
+## H1.7 aplicado (7/12/2026): monitor de salud
+
+- **Qué revisa:** `python -m precio_entorno.salud` lee el historial de corridas y el estado de los escenarios de Make. Detecta:
+  - una operación que no terminó bien en 3 días;
+  - una última corrida con error;
+  - un sitio detenido en 2 corridas seguidas;
+  - más del 50 % de avisos vigentes sin ver;
+  - un escenario de Make apagado o inválido.
+- **Aviso:** con `--avisar` manda el resultado al equipo por una ruta nueva («Salud») del escenario «Búsquedas», el único activo del plan Free.
+  - Escribe cuando cambian los problemas, los recuerda cada 7 días y avisa una vez cuando se resuelven.
+  - Termina con código 1 si hay problemas.
+- **Cuándo corre:** al final de `actualizar.cmd`, después de cada captura, y de `radar.cmd`, los lunes. Si la tarea de avisos deja de correr con la PC prendida, el aviso llega igual.
+  - Límite: con la PC apagada no corre nada. La alerta de que la propia PC no ejecuta tareas necesita una pieza en la nube (H3.1).
+- **Prueba de punta a punta (7/12):**
+  - Encontró 3 problemas reales: RE/MAX detenido en venta y en alquiler, y «Alertas con Apify» inválido.
+  - El correo salió por Make (ejecución con estado 1, 3 operaciones) y llegó a la casilla del equipo.
+  - El blueprint anterior de «Búsquedas» quedó en `data/local/make-busquedas-20261207-1548.json`.
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
-- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 y 337 OK después de H1.6.
+- La suite `python -m unittest discover -s tests` da 319 OK el 7/12/2026 antes de los cambios, 332 OK después de H1.5 337 OK después de H1.6 y 345 OK después de H1.7.
