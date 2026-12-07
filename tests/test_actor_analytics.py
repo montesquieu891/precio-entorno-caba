@@ -206,6 +206,15 @@ class ActorPackagingTests(unittest.TestCase):
         schema = json.loads((ACTOR / '.actor/input_schema.json').read_text(encoding='utf-8'))
         self.assertEqual(set(schema['properties']), {'operacion', 'contenidoBase64', 'nombreArchivo'})
 
+    def test_no_function_has_nested_loops(self):
+        # C3: ninguna función del Actor con dos niveles de bucle, contando los de las comprensiones.
+        for path in actor_files():
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    with self.subTest(function=f'{path.name}:{node.name}'):
+                        self.assertLessEqual(loop_depth(node), 1)
+
     def test_input_is_decoded_from_base64_only(self):
         data = b'id,barrio\n1,Caballito\n'
         encoded = base64.b64encode(data).decode()

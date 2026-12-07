@@ -92,7 +92,7 @@ def cell(v):
 
 def values(df):
     df = df.astype(object).where(df.notna(), None)
-    return [list(df.columns)] + [[cell(v) for v in row] for row in df.itertuples(index=False)]
+    return [list(df.columns)] + [list(map(cell, row)) for row in df.itertuples(index=False)]
 
 
 def sheets_body(tables):

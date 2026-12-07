@@ -9,6 +9,7 @@ crédito») y queda sin dato si no hay texto. Un 0 no prueba que la unidad no lo
 import html
 import re
 import unicodedata
+from itertools import chain
 
 # Columna de la base → (nombre en castellano, patrones sobre texto sin tildes ni mayúsculas).
 TRAITS = {
@@ -52,8 +53,13 @@ def normalize(text):
     return re.sub(r'\s+', ' ', text).strip()
 
 
+def matches(text, patterns):
+    """Todas las apariciones de los patrones en el texto, patrón por patrón."""
+    return chain.from_iterable(map(lambda pattern: pattern.finditer(text), patterns))
+
+
 def mentions(text, patterns):
-    for match in (m for pattern in patterns for m in pattern.finditer(text)):
+    for match in matches(text, patterns):
         before = text[max(0, match.start() - 30):match.start()]
         if not NEGATION.search(before) or CON_O_SIN.search(before):
             return True
