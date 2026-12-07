@@ -1,22 +1,22 @@
 # Arquitectura técnica
 
-Estado al 8 de noviembre de 2026. Describe cómo está construido el proyecto, cómo entran los datos, dónde se guardan, cómo se conectan los módulos y qué servicios externos participan. Todo corre en una sola computadora con Windows, sin servidor propio.
+Escrito el 8 de noviembre de 2026; los indicadores, el stack, la interfaz y el control de versiones se actualizaron el 7 de diciembre de 2026. Las secciones de detalle conservan algunos números de noviembre. La captura y el análisis corren en una computadora con Windows. La interfaz web se publica en Vercel. Las alertas corren en Make y Apify. Para la evaluación del estado actual, ver `docs/auditoria-integral.md`.
 
-| Indicador | Valor |
+| Indicador (7/12/2026) | Valor |
 | --- | --- |
-| Código | 16 archivos en `precio_entorno/` más `app.py`, 2.952 líneas |
-| Pruebas | 57, todas pasan |
-| Avisos de venta en SQLite | 3.807 |
-| Avisos de alquiler en SQLite | 3.271 |
+| Código | 80 archivos en `precio_entorno/` más `app.py`, unas 13.400 líneas |
+| Pruebas | 345 de Python (`unittest`) y 50 de JS (`node --test`); GitHub Actions las corre en cada PR |
+| Avisos de venta en SQLite | 7.834 vigentes; la web muestra los vistos en los últimos 21 días |
+| Avisos de alquiler en SQLite | 5.680, 5.661 vigentes |
 | Registros de delitos 2025 por base | 130.418 |
-| Gasto en Apify | USD 9,09 de USD 25 |
+| Gasto en Apify | USD 9,09 de USD 25 al 8/11 (sin actualizar) |
 
 ## 1. Stack
 
 | Capa | Tecnología | Para qué se usa |
 | --- | --- | --- |
 | Lenguaje | Python 3.13 (Microsoft Store, Windows 10) | Todo el código: captura, validación, base, análisis y app |
-| Interfaz | Streamlit 1.x | App web local (`app.py`, puerto 8501): preferencias, comparación de barrios, búsquedas y alertas |
+| Interfaz | FastAPI + HTML/JS sin framework (`web/`), MapLibre | Web pública en Vercel (`python -m precio_entorno.api` en local, puerto 8000). Streamlit (`app.py`) queda para importar datos y probar la actualización |
 | Base de datos | SQLite (`sqlite3` de la biblioteca estándar) | Un archivo por operación y modo: avisos, delitos, búsquedas y alertas |
 | Captura web | Scrapling 0.5 (`Fetcher`), `urllib.robotparser` | Lectura educada de RE/MAX, Century 21, Migliorisi y Mob |
 | Análisis | pandas 2, NumPy, matplotlib | Informes exploratorios de avisos y delitos, y sus figuras |
@@ -26,7 +26,7 @@ Estado al 8 de noviembre de 2026. Describe cómo está construido el proyecto, c
 | Extracción paga | Apify (4 cuentas, tope de USD 5 cada una) | Puntos de interés de OpenStreetMap y pilotos de Zonaprop |
 | Automatización | Programador de tareas de Windows y `scripts/actualizar.cmd` | Captura e importación cada 2 días |
 | Notificación | Make (región us2), Gmail y Google Sheets | Un correo y una fila de planilla por cada alerta nueva |
-| Pruebas | `unittest` | 57 pruebas con datos sintéticos y ficticios, sin red |
+| Pruebas | `unittest` y `node:test` | 345 + 50 pruebas con datos sintéticos y ficticios, sin red; CI en GitHub Actions |
 
 ## 2. Arquitectura
 
@@ -89,7 +89,7 @@ precio-entorno-caba/
 ├── .gitignore
 ├── .claude/launch.json         # Arranque de Streamlit para la vista previa
 ├── precio_entorno/             # Paquete Python: 16 archivos
-├── tests/                      # 15 archivos, 57 pruebas
+├── tests/                      # 58 archivos: 345 pruebas de Python y 50 de JS
 ├── scripts/actualizar.cmd      # Lo ejecuta la tarea de Windows
 ├── docs/
 │   ├── alcance.md · arquitectura.md · datos.md · modelo.md
@@ -300,7 +300,7 @@ Apify se usa solo con un tope explícito de gasto. El proyecto no usa la librer�
 | `ecomscrape/zonaprop-property-listings-scraper` | Alternativa para Zonaprop | Rechazado: la corrida no arrancó (HTTP 403) | USD 0 |
 
 - **Qué sale de Apify:** por cada punto, solo el ID de OpenStreetMap, el nombre, la categoría y las coordenadas. Teléfonos, sitios web y correos se descartan al guardar.
-- **Cuentas:** 4 tokens en el `.env` (`APIFY_TOKEN`, `APIFY_TOKEN_2`, …), cada uno con tope de USD 5. El gasto se repartió entre las cuatro.
+- **Cuentas:** tokens en el `.env` como `APIFY_TOKEN_1`, `APIFY_TOKEN_2`, …, cada uno con tope de USD 5. El gasto se repartió entre las cuatro primeras.
 - **Licencia:** ODbL, con la cita «© OpenStreetMap contributors». Las categorías incompletas se reemplazaron con datasets oficiales de BA Data (CC-BY 2.5 AR): 487 espacios verdes, 2.767 establecimientos educativos y 36 hospitales.
 
 ## 8. Make
@@ -503,7 +503,7 @@ El `id` es aleatorio (`secrets.token_urlsafe`): identifica la búsqueda ante el 
 
 | Variable del `.env` | Uso | Estado |
 | --- | --- | --- |
-| `APIFY_TOKEN` a `APIFY_TOKEN_4` | Corridas de Apify, una cuenta por línea | Rotar: se expusieron en una sesión de trabajo anterior |
+| `APIFY_TOKEN_1` a `APIFY_TOKEN_5` | Corridas de Apify, una cuenta por línea (`--account N`) | Rotar: se expusieron en una sesión de trabajo anterior (sin confirmar al 7/12) |
 | `MAKE_WEBHOOK_URL` | Envío de alertas | En uso |
 | `MAKE_BUSQUEDAS_WEBHOOK_URL` | Altas de búsquedas con aviso por correo, desde la web | En uso; lo escribe `make_escenarios crear` |
 | `MAKE_API_TOKEN` | Crear y revisar los escenarios por la API de Make | En uso: scopes `scenarios:read`, `scenarios:write`, `scenarios:run`, `hooks:read`, `hooks:write` y `connections:read` |
@@ -516,25 +516,14 @@ El `id` es aleatorio (`secrets.token_urlsafe`): identifica la búsqueda ante el 
 
 ## 12. GitHub y control de versiones
 
-Hoy el proyecto **no está bajo Git ni en GitHub**. Vive solo en `Escritorio\precio-entorno-caba`, sincronizado por OneDrive. El `.gitignore` ya está preparado para cuando se inicialice.
+El proyecto está en Git y en GitHub. Cada cambio va en una rama con su PR hacia `main`, y GitHub Actions (`.github/workflows/pruebas.yml`) corre las pruebas de Python y de JS en cada PR. El despliegue en Vercel es manual (`scripts/preparar_vercel.py --desplegar`) y toma el código de `HEAD`.
 
-**Entraría al repositorio:**
-- Código: `app.py`, `precio_entorno/`, `tests/` y `scripts/`.
-- Documentación: `README.md`, `AGENTS.md` y `docs/`, con sus figuras.
-- Configuración: `requirements.txt`, `.env.example` y `.gitignore`.
-- Datos ficticios: `data/fixtures/` y los README de `data/raw/` y `data/processed/`.
-
-**Queda afuera:**
-- `.env`, con las claves y el webhook.
+**Queda afuera de Git** (`.gitignore`):
+- `.env`, con las claves y los webhooks.
 - `data/raw/*`: capturas de terceros, que no se redistribuyen.
-- `data/local/`: bases SQLite y logs.
+- `data/local/`: bases SQLite, logs, historial de corridas y respaldos de blueprints.
 - `data/processed/*`: derivados de datos de terceros.
-- `.venv/` y `__pycache__/`.
-
-Para publicarlo:
-1. Crear un repositorio **privado**.
-2. Antes del primer commit, verificar con `git status` que el `.env` no aparezca.
-3. Dejar las autorizaciones de los sitios fuera de Git.
+- `.venv/`, `__pycache__/`, `.vercel-build/` y las carpetas de herramientas de diseño (`.taste-skill/`, `.codex-attachments/`, `.agents/skills/ui-ux-pro-max/`).
 
 ## 13. Riesgos y pendientes técnicos
 

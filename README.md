@@ -78,7 +78,7 @@ precio-entorno-caba/
 ├── docs/                          # Metodología, entregas, negocio y capturas (docs/img/)
 ├── reports/                       # Resultados del benchmark y de la validación temporal
 ├── scripts/                       # Tareas programadas, Colab y despliegue
-└── tests/                         # 308 pruebas: python -m unittest discover -s tests -v
+└── tests/                         # 345 pruebas de Python (unittest) y 50 de JS (node --test tests/*.cjs)
 ```
 
 ## Funciones del pipeline
@@ -253,7 +253,7 @@ El [archivo de preparación](docs/apify-piloto-input.json) contiene dos búsqued
 
 El presupuesto autorizado para el piloto es USD 5 en una sola cuenta. El dry-run permite reproducir esa configuración con `--budget-usd 5`. Para un actor en modalidad FREE, el cliente verifica que el tope mensual de Apify de la cuenta elegida sea igual o inferior al presupuesto. Los límites enviados por corrida y el costo informado se registran por separado.
 
-La ejecución real requiere autorización de Zonaprop para consultar su catálogo con este actor y un token de Apify en el entorno (`APIFY_TOKEN`) o en `.env`. El `.env` puede tener varias cuentas, cada una con un tope de USD 5, en líneas `APIFY_TOKEN`, `APIFY_TOKEN_2`, etc., o como tokens sueltos. Cada corrida usa una sola cuenta. Si hay más de una, elegila con `--account`, según el orden del archivo. La suma de todas las cuentas no debe superar los USD 25. Los términos generales del portal restringen el uso de herramientas de búsqueda externas. El comando verifica el esquema, la tarifa y el límite aplicable antes de crear una corrida.
+La ejecución real requiere autorización de Zonaprop para consultar su catálogo con este actor y un token de Apify en el entorno (`APIFY_TOKEN`) o en `.env`. El `.env` puede tener varias cuentas, cada una con un tope de USD 5, en líneas `APIFY_TOKEN_1`, `APIFY_TOKEN_2`, etc., o como tokens sueltos. Cada corrida usa una sola cuenta. Si hay más de una, elegila con `--account`, según el orden del archivo. La suma de todas las cuentas no debe superar los USD 25. Los términos generales del portal restringen el uso de herramientas de búsqueda externas. El comando verifica el esquema, la tarifa y el límite aplicable antes de crear una corrida.
 
 ```powershell
 python -m precio_entorno.run_pilot --execute --authorized-direct-access --budget-usd 5 --account 1 --output data/raw/piloto-zonaprop-cuenta1

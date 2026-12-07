@@ -684,6 +684,19 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
   - El correo salió por Make (ejecución con estado 1, 3 operaciones) y llegó a la casilla del equipo.
   - El blueprint anterior de «Búsquedas» quedó en `data/local/make-busquedas-20261207-1548.json`.
 
+## RE/MAX, H1.2 y H1.8 (7/12/2026)
+
+- **RE/MAX fuera de la captura programada:** responde 403 desde el 17/11. Su lector queda disponible con `--sitios remax`. El Actor de alertas se reconstruyó sin RE/MAX (versión 0.1.5, cuenta 4).
+- **H1.2, entorno fijado:**
+  - `.python-version` fija 3.13.
+  - `requirements.in` guarda las dependencias directas.
+  - `requirements.txt` es el lock universal para Windows y Linux, generado con `uv` y alineado con el entorno local. Tiene 79 paquetes, con scikit-learn 1.7.2 y joblib 1.5.2 iguales a los Actores. La CI lo instala sin cambios.
+- **H1.8, higiene:**
+  - `.gitignore` excluye `.taste-skill/`, `.codex-attachments/` y `.agents/skills/ui-ux-pro-max/`. El resto de `.agents/` es del proyecto y sigue en Git.
+  - `arquitectura.md` (indicadores, stack, Git) y el README están al día.
+  - El `.env` usa nombres únicos, `APIFY_TOKEN_1` a `APIFY_TOKEN_5`. Se renombraron las claves sin tocar los valores, y se verificó que el orden de las cuentas no cambió.
+  - Quedan dos decisiones de la persona dueña de las claves: borrar `ML_*` y confirmar la rotación de los tokens de Apify.
+
 ## Verificación de este informe
 
 - Cada hallazgo [C] cita un archivo y una línea, o una consulta en solo lectura. Los conteos de vigencia salen de consultar `listings` por `status` y `last_seen < '2026-11-23'` en las dos bases reales.
