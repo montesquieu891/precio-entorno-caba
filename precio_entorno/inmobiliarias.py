@@ -18,6 +18,7 @@ import re
 import time
 from collections import Counter
 from datetime import datetime, timezone
+from itertools import chain, product
 from pathlib import Path
 from urllib.parse import urlsplit
 from precio_entorno.descripcion import DESCRIPTION_FIELDS, traits
@@ -221,7 +222,7 @@ def parse_remax(payload, captured_at, operation='venta'):
         if (item.get('expensesCurrency') or {}).get('value') != 'ARS':
             expenses = None  # Las expensas se informan solo en pesos.
         label = str(item.get('geoLabel') or '')
-        parts = [p.strip() for p in label.split(',')]
+        parts = list(map(str.strip, label.split(',')))
         if 'Capital Federal' not in parts:
             skipped['fuera_de_caba'] += 1
             continue
@@ -420,28 +421,34 @@ def scrape_migliorisi(client, captured_at, max_listings, known=frozenset(), oper
     op_path = OPERATION_SETTINGS[operation]['mig_path']
     while page <= last and examined < max_listings:
         cards, last = parse_migliorisi_list(client.get(MIG_SEARCH.format(op=op_path, page=page)))
-        for path, code, title in cards:
-            if examined >= max_listings:
-                cut = True
-                break
-            examined += 1
-            if f'migliorisi:{code}' in known:
-                skipped['ya_conocido'] += 1
-                if sweep is not None:
-                    sweep['vistos'].add(f'migliorisi:{code}')
-                continue
-            listing, is_operation, is_flat = parse_migliorisi_detail(
-                client.get(MIG_BASE + path), path, code, title, captured_at, operation)
-            if not (is_operation and is_flat):
-                skipped['fuera_de_alcance'] += 1
-                continue
-            if not listing['neighborhood']:
-                skipped['barrio_ambiguo'] += 1
-            listings.append(listing)
+        remaining = max_listings - examined
+        cut = len(cards) > remaining
+        examined += min(len(cards), remaining)
+        listings += migliorisi_details(client, cards[:remaining], captured_at, operation, known, sweep, skipped)
         page += 1
     if sweep is not None:
         sweep['completo'] = page > last and not cut
     return listings, skipped
+
+
+def migliorisi_details(client, cards, captured_at, operation, known, sweep, skipped):
+    """Detalle de las fichas nuevas de una página del listado. Las conocidas se anotan como vistas en `sweep`."""
+    listings = []
+    for path, code, title in cards:
+        if f'migliorisi:{code}' in known:
+            skipped['ya_conocido'] += 1
+            if sweep is not None:
+                sweep['vistos'].add(f'migliorisi:{code}')
+            continue
+        listing, is_operation, is_flat = parse_migliorisi_detail(
+            client.get(MIG_BASE + path), path, code, title, captured_at, operation)
+        if not (is_operation and is_flat):
+            skipped['fuera_de_alcance'] += 1
+            continue
+        if not listing['neighborhood']:
+            skipped['barrio_ambiguo'] += 1
+        listings.append(listing)
+    return listings
 
 
 # ---------------------------------------------------------------- Mob
@@ -502,7 +509,7 @@ def mob_pages(client):
     listados por barrio, ambientes y filtros, y se deduplica por ID.
     """
     paths = []
-    urls = [url for sitemap in MOB_SITEMAPS for url in re.findall(r'<loc>([^<]+)</loc>', client.get(sitemap))]
+    urls = list(chain.from_iterable(re.findall(r'<loc>([^<]+)</loc>', client.get(sitemap)) for sitemap in MOB_SITEMAPS))
     for url in urls:
         path = urlsplit(url).path
         if '/capital-federal' in path and path.startswith('/alquileres') and path != MOB_ROOT:
@@ -520,11 +527,18 @@ def scrape_mob(client, captured_at, max_listings, known=frozenset(), operation='
             break
         batch, why = parse_mob(client.get(MOB_BASE + path), captured_at)
         skipped.update(why)
-        for item in batch:
-            if item['listing_id'] not in seen:
-                seen.add(item['listing_id'])
-                listings.append(item)
+        listings += unseen(batch, seen)
     return listings[:max_listings], Counter(skipped.values())
+
+
+def unseen(batch, seen):
+    """Avisos de `batch` con un ID todavía no visto, en orden y sin repetir. Anota los IDs en `seen`."""
+    new = []
+    for item in batch:
+        if item['listing_id'] not in seen:
+            seen.add(item['listing_id'])
+            new.append(item)
+    return new
 
 
 # ---------------------------------------------------------------- Clarín Inmuebles
@@ -624,28 +638,27 @@ def scrape_clarin(client, captured_at, max_listings, known=frozenset(), operatio
     listings, skipped, seen = [], {}, set()
     paths = clarin_listing_paths(client, operation)
     active = {path: True for path in paths}
-    for page_number in range(1, CLARIN_PAGES + 1):
-        for path in paths:
-            if len(listings) >= max_listings:
-                return listings[:max_listings], Counter(skipped.values())
-            if not active[path]:
-                continue
-            url = CLARIN_BASE + path + ('' if page_number == 1 else f'?pagina-{page_number}')
-            try:
-                page = client.get(url)
-            except RuntimeError as error:
-                if 'HTTP 404' not in str(error):
-                    raise
-                active[path] = False
-                continue
-            fallback = barrio(path.rsplit('/', 1)[-1].replace('-', ' '))
-            batch, why = parse_clarin(page, captured_at, operation, fallback)
-            skipped.update(why)
-            new = [item for item in batch if item['listing_id'] not in seen]
-            seen.update(item['listing_id'] for item in new)
-            listings += new
-            if len(batch) + len(why) < CLARIN_PAGE_SIZE or not new:
-                active[path] = False
+    # Página por página: la 1 de cada barrio, después la 2 y después la 3.
+    for page_number, path in product(range(1, CLARIN_PAGES + 1), paths):
+        if len(listings) >= max_listings:
+            return listings[:max_listings], Counter(skipped.values())
+        if not active[path]:
+            continue
+        url = CLARIN_BASE + path + ('' if page_number == 1 else f'?pagina-{page_number}')
+        try:
+            page = client.get(url)
+        except RuntimeError as error:
+            if 'HTTP 404' not in str(error):
+                raise
+            active[path] = False
+            continue
+        fallback = barrio(path.rsplit('/', 1)[-1].replace('-', ' '))
+        batch, why = parse_clarin(page, captured_at, operation, fallback)
+        skipped.update(why)
+        new = unseen(batch, seen)
+        listings += new
+        if len(batch) + len(why) < CLARIN_PAGE_SIZE or not new:
+            active[path] = False
     return listings[:max_listings], Counter(skipped.values())
 
 
@@ -667,7 +680,15 @@ def possible_duplicates(listings):
             continue
         k = (item['neighborhood'], item['rooms'], round(item['covered_area_m2']), round(item['price'], -3))
         groups.setdefault(k, []).append(item)
-    return [[i['listing_id'] for i in g] for g in groups.values() if len({i['agency'] for i in g}) > 1]
+    return [listing_ids(group) for group in groups.values() if len(agencies(group)) > 1]
+
+
+def listing_ids(items):
+    return [item['listing_id'] for item in items]
+
+
+def agencies(items):
+    return {item['agency'] for item in items}
 
 
 def run_capture(sites, max_listings, out, client=None, known=frozenset(), echo=print, operation='venta'):
@@ -698,7 +719,7 @@ def run_capture(sites, max_listings, out, client=None, known=frozenset(), echo=p
         listings += batch
         complete = status == 'completo' and sweep['completo']
         seen[site] = {'barrido_completo': complete,
-                      'ids': sorted(sweep['vistos'] | {item['listing_id'] for item in batch})}
+                      'ids': sorted(sweep['vistos'].union(listing_ids(batch)))}
         log['sitios'][site] = {'estado': status, 'avisos': len(batch), 'omitidos': dict(skipped),
                                'barrido_completo': complete,
                                'pedidos': client.log['pedidos'] - before.get('pedidos', 0),
