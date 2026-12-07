@@ -637,7 +637,7 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
   - Se comprobó en Edge que el mapa, las teselas, las etiquetas y la tipografía cargan sin violaciones.
 - **Cadena de suministro:** MapLibre 4.7.1 (JS y CSS) se carga con hash de integridad (SRI). Si unpkg sirviera otro archivo, el navegador no lo ejecuta.
 - **Superficie publicada:** la web publicada no sirve `/api/docs` ni el esquema OpenAPI (`create_app(documentacion=False)` en `vercel_app.py`). La maqueta pasó de `web/_maqueta.html` a `docs/maqueta.html`.
-- **Pendiente:** esto no está desplegado todavía. Make sigue con la conexión de Apify inválida.
+- **Pendiente:** Make sigue con la conexión de Apify inválida.
 
 ## H1.6 aplicado (7/12/2026): vigencia confiable
 
@@ -655,6 +655,16 @@ Todo se apoya en piezas que ya están: el Actor, `cache_http.py`, `listing_price
 - **Barrido semanal:** `actualizar.cmd` pasa `--barrido-cada-dias 7`. Century 21 y Migliorisi se recorren completos una vez por semana y recuperan los avisos que siguen publicados. RE/MAX sigue en 403, y Zonaprop, Mob y Clarín no tienen barrido: sus avisos viejos quedan afuera hasta que reaparezcan.
 - **Informe de cada corrida:** `actualizaciones.jsonl` suma `barrido_pedido` y `frescura`, con los vigentes, los que están sin ver y el porcentaje.
 - **Fuera de alcance:** el modelo y Streamlit siguen leyendo todos los vigentes (M2 queda para H2.4).
+- **Primer barrido completo (7/12, a mano antes de desplegar):**
+  - **Venta:** Century 21 sumó 2.110 avisos que la base no tenía, y 187 avisos pasaron a `no_visto` (96 de Century 21 y 91 de Migliorisi).
+  - **Alquiler:** el freno de seguridad no aplicó el barrido de Century 21, porque faltaban 153 de 468 avisos (más del 30 %). Migliorisi sí se aplicó.
+  - **Resultado en la web:** se muestran 4.509 avisos de venta (3.325 quedan afuera, 42 %) y 3.452 de alquiler (2.209 afuera, 39 %).
+- **Despliegue:** H1.5 y H1.6 están en producción desde el 7/12. Se verificó:
+  - la CSP y las cabeceras;
+  - `/api/docs` y `/_maqueta.html` dan 404;
+  - el SRI de MapLibre;
+  - la vigencia que informa `/api/estado`;
+  - en Edge, el mapa carga sin violaciones.
 
 ## Verificación de este informe
 
