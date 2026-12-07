@@ -882,7 +882,7 @@ La devolución pasa adelante de lo que queda del Horizonte 1. Lo ya hecho (H1.1 
 | E4 | Hecho en el Actor: `MODELO = Path(__file__).parent / 'modelo' / 'modelo.joblib'`, `exists()`, `FileNotFoundError` y `joblib.load(MODELO)` directo. Hay un solo modelo publicado y todo el producto lo carga por `inferencia.load()`. **Pendiente fuera del Actor:** el `pickle` de `concentracion.py` (índice de delitos de la web). | `unidades`, b7ed3c6 |
 | E5 | Hecho: se borraron `crime_step`, `crime_color`, `crime_legend`, `lineaEntorno` y `datosEntorno`. `ranking` pasó al cuaderno del benchmark. `tests/test_codigo_muerto.py` corre en la CI. | `unidades`, cdae235 |
 | E6 | Hecho: el webhook ficticio de las pruebas ya no tiene forma de webhook (`https://ficticio.make.com/marcador`). Las URL de `tests/test_api.py` ya no estaban. | `unidades` |
-| E7 | Pendiente: reflexiones, reconstruir el Actor en Apify y reenviar | — |
+| E7 | En curso. Repositorio de entrega creado: [montesquieu891/luga-actor-analytics](https://github.com/montesquieu891/luga-actor-analytics), que es la carpeta del Actor exportada con `apify_analytics exportar` y responde la pregunta 1 de 8.8 sin depender del alcance. Faltan las reflexiones, reconstruir el Actor en Apify y reenviar. | `unidades` |
 
 **Medición propia del contenedor del Actor**, con los 11 archivos que copia el Dockerfile:
 

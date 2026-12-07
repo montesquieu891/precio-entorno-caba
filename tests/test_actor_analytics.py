@@ -10,7 +10,10 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -277,6 +280,21 @@ class ActorPackagingTests(unittest.TestCase):
         self.assertIn('COPY main.py ./', docker)
         self.assertIn('COPY src ./src', docker)
         self.assertIn('CMD ["python", "main.py"]', docker)
+
+    def test_delivery_export_is_the_uploaded_actor_and_runs_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            apify_analytics.export(target)
+            names = {p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}
+            self.assertEqual(names, {f['name'] for f in apify_analytics.source_files()} | {'.gitignore'})
+            self.assertIn('README.md', names)
+            self.assertEqual((target / 'src/modelo/modelo.joblib').read_bytes(), inferencia.MODELO.read_bytes())
+            # La carpeta exportada se importa sola, sin el resto del repositorio en la ruta.
+            env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+            code = 'from src import etapas, inferencia; print(sorted(etapas.STAGES), inferencia.MODELO.exists())'
+            done = subprocess.run([sys.executable, '-c', code], cwd=target, env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.strip(), "['eda', 'etl', 'inferencia'] True")
 
     def test_alerts_dockerfile_copies_no_training(self):
         lines = (ROOT / '.actor/Dockerfile').read_text(encoding='utf-8').replace('\\\n', ' ').splitlines()

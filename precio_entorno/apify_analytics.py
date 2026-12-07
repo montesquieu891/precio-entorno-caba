@@ -1,6 +1,7 @@
 """Publica, sube, construye y prueba el Actor «precio-entorno-analytics» por la API de Apify, sin el CLI.
 
     python -m precio_entorno.apify_analytics empaquetar
+    python -m precio_entorno.apify_analytics exportar --destino ../luga-actor-analytics
     python -m precio_entorno.apify_analytics subir --account 2
     python -m precio_entorno.apify_analytics probar --account 2
     python -m precio_entorno.apify_analytics gasto --account 2
@@ -12,6 +13,9 @@ fuera de él, con la huella verificada, para que queden versionados en Git junto
   `python -m entrenamiento.entrenar entrenar`) y su `evaluacion.json`.
 - `referencias/delitos_barrio.json`: el resumen por barrio de `data/raw/delitos_2025.csv`, con el
   SHA-256 del archivo oficial verificado.
+
+`exportar` escribe en una carpeta exactamente lo que `subir` manda a Apify: es el repositorio de
+entrega del Actor, que se evalúa sin el resto de Lüga.
 
 `subir` crea el Actor (privado) si no existe, reemplaza su código por la carpeta `actores/analytics/`
 tal como está (más los dos módulos del contrato de avisos que comparte con Lüga) y lo construye. No
@@ -107,6 +111,23 @@ def package(model_dir=MODEL_DIR, crimes=CRIMES):
     return [inferencia.MODELO, inferencia.EVALUACION, limpieza.DELITOS]
 
 
+def export(target):
+    """Escribe en `target` lo mismo que `subir` manda a Apify: es el repositorio de entrega del Actor."""
+    target.mkdir(parents=True, exist_ok=True)
+    written = []
+    for item in source_files():
+        path = target / item['name']
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if item['format'] == 'BASE64':
+            path.write_bytes(base64.b64decode(item['content']))
+        else:
+            path.write_text(item['content'], encoding='utf-8', newline='\n')
+        written.append(path)
+    ignore = target / '.gitignore'
+    ignore.write_text('__pycache__/\nstorage/\n.env\n', encoding='utf-8', newline='\n')
+    return [*written, ignore]
+
+
 def check_budget(api):
     used, cycle = api.usage_usd()
     print(f'Gasto de la cuenta en el ciclo {cycle["startAt"][:10]} a {cycle["endAt"][:10]}: USD {used:.3f}')
@@ -185,13 +206,19 @@ def probe(api, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('accion', choices=('empaquetar', 'subir', 'probar', 'gasto'))
+    parser.add_argument('accion', choices=('empaquetar', 'exportar', 'subir', 'probar', 'gasto'))
     parser.add_argument('--account', type=int, help='Cuenta de Apify según el orden del .env')
     parser.add_argument('--salida', type=Path, default=ROOT / 'data/processed/pipeline-apify')
+    parser.add_argument('--destino', type=Path, help='Carpeta del repositorio de entrega (exportar)')
     args = parser.parse_args()
     if args.accion == 'empaquetar':
         for path in package():
             print(f'Publicado: {path.relative_to(ROOT).as_posix()}')
+        return
+    if args.accion == 'exportar':
+        if args.destino is None:
+            parser.error('--destino es obligatorio para exportar')
+        print(f'Exportados {len(export(args.destino))} archivos a {args.destino}')
         return
     if args.account is None:
         parser.error('--account es obligatorio para hablar con Apify')

@@ -570,6 +570,15 @@ python -m precio_entorno.apify_analytics subir --account 2
 python -m precio_entorno.apify_analytics probar --account 2
 ```
 
+El Actor también se entrega solo, sin el resto de Lüga, en
+[montesquieu891/luga-actor-analytics](https://github.com/montesquieu891/luga-actor-analytics).
+Es una copia exacta de lo que se sube a Apify. Para regenerarlo, se exporta sobre un clon de ese
+repositorio y se hace commit:
+
+```powershell
+python -m precio_entorno.apify_analytics exportar --destino ..\luga-actor-analytics
+```
+
 ## Radar de tendencias barriales
 
 Capa editorial de la comparación: cuenta las notas inmobiliarias de Clarín, LA NACION y TN centradas en cada barrio y las aperturas de locales que esas notas reportan con fecha. Mide la cobertura de los medios monitoreados, no la demanda inmobiliaria. Está separada de los avisos, los delitos y los datos de ejemplo.
