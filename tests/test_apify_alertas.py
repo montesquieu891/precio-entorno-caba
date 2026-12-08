@@ -1,6 +1,11 @@
 """Archivos que se suben al Actor de alertas, sin red."""
 
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from precio_entorno import apify_alertas
 
@@ -15,6 +20,24 @@ class SourceFilesTests(unittest.TestCase):
         # Nada de datos, secretos ni módulos de entrenamiento.
         for name in names:
             self.assertFalse(name.startswith('data/') or name.endswith('.env') or 'modelo' in name, name)
+
+    def test_the_uploaded_modules_import_alone(self):
+        """La imagen solo tiene lo que copia el Dockerfile. El 8/12/2026 el build 0.1.6 falló al arrancar porque
+        `importing` pasó a importar `contrato` y el Dockerfile no lo copiaba; las pruebas usaban el repositorio
+        entero y no lo vieron."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            for item in apify_alertas.source_files():
+                path = target / item['name']
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(item['content'], encoding='utf-8')
+            # `actor_main` importa el SDK de Apify, que no es dependencia del producto: se prueba su núcleo.
+            code = 'import precio_entorno.actor_alertas, precio_entorno.make_webhook; print("ok")'
+            env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+            done = subprocess.run([sys.executable, '-E', '-c', code], cwd=target, env=env,
+                                  capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        self.assertEqual(done.stdout.strip(), 'ok')
 
 
 if __name__ == '__main__':
