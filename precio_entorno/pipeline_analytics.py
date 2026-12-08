@@ -34,7 +34,7 @@ def main():
     try:
         if args.operacion == 'etl':
             clean, report = limpieza.etl(args.archivo.read_bytes(), args.archivo.name, barrio_summary(args.delitos))
-            (args.salida / 'dataset_limpio.csv').write_bytes(entrada.to_csv(clean).encode('utf-8'))
+            (args.salida / 'dataset_limpio.csv').write_bytes(entrada.csv_text(clean).encode('utf-8'))
             write_json(args.salida / 'reporte_etl.json', report)
             print(json.dumps(report, ensure_ascii=False, indent=2))
         elif args.operacion == 'inferencia':
@@ -53,7 +53,7 @@ def main():
             report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.exists() else None
             tables = eda.eda(entrada.read_clean(args.archivo.read_bytes()), report)
             for name, df in tables.items():
-                (args.salida / f'{name}.csv').write_bytes(entrada.to_csv(df).encode('utf-8'))
+                (args.salida / f'{name}.csv').write_bytes(entrada.csv_text(df).encode('utf-8'))
             (args.salida / 'sheets_body.json').write_text(
                 json.dumps(negocio.sheets_body(tables), ensure_ascii=False), encoding='utf-8')
             print(tables['resumen'].T.to_string(header=False))

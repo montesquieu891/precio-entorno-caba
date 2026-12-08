@@ -24,7 +24,7 @@ Uso: python -m precio_entorno.make_pipeline {crear|correr|estado} --account 2
 import argparse
 import json
 
-from actores.analytics.src.negocio import PREDICTIONS_SHEET, clear_body
+from actores.analytics.src.negocio import PREDICTIONS_SHEET, SHEETS
 from precio_entorno.apify_analytics import NAME as ACTOR_NAME
 from precio_entorno.make_escenarios import TEAM, blueprint, call, last_error, module, scenarios
 from precio_entorno.run_pilot import apify_token
@@ -72,7 +72,7 @@ def sheets_call(id_, path, body, x):
 
 def pipeline_blueprint(token, user):
     url = f'https://api.apify.com/v2/acts/{user}~{ACTOR_NAME}/run-sync?timeout=280'
-    clear = {'ranges': clear_body()['ranges'] + [PREDICTIONS_SHEET]}
+    clear = {'ranges': list(SHEETS) + [PREDICTIONS_SHEET]}
     return blueprint(SCENARIO, [
         download(1, DRIVE['avisos_crudos'], 0),
         apify(2, url, token, '{"operacion":"etl","nombreArchivo":"{{1.name}}",'

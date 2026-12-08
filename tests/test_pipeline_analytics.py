@@ -7,11 +7,11 @@ from pathlib import Path
 
 from unittest import mock
 
-from actores.analytics.src import limpieza
+from actores.analytics.src import inferencia, limpieza
 from actores.analytics.src.eda import eda
-from actores.analytics.src.entrada import read_clean, to_csv
+from actores.analytics.src.entrada import csv_text, read_clean
 from actores.analytics.src.limpieza import CLEAN_COLUMNS, etl
-from actores.analytics.src.negocio import SHEETS, clear_body, sheets_body
+from actores.analytics.src.negocio import SHEETS, sheets_body
 from precio_entorno.eda_delitos import barrio_summary
 
 CRIME_HEADER = '"id-mapa","anio","mes","dia","fecha","franja","tipo","subtipo","uso_arma","uso_moto","barrio","comuna","latitud","longitud","cantidad"'
@@ -71,27 +71,27 @@ class PipelineAnalyticsTests(unittest.TestCase):
         # El Actor no descarga el Mapa del Delito: usa el resumen por barrio publicado en su carpeta.
         packaged = Path(self.crimes).with_name('delitos_barrio.json')
         packaged.write_text(json.dumps(self.summary, ensure_ascii=False), encoding='utf-8')
-        with mock.patch.object(limpieza, 'DELITOS', packaged):
-            from_packaged, report_packaged = etl(self.raw, 'avisos.json', limpieza.load_crimes_summary())
+        with mock.patch.object(inferencia, 'DELITOS', packaged):
+            from_packaged, report_packaged = etl(self.raw, 'avisos.json', inferencia.load()['delitos_barrio'])
         from_summary, report_summary = etl(self.raw, 'avisos.json', self.summary)
-        self.assertEqual(to_csv(from_packaged), to_csv(from_summary))
+        self.assertEqual(csv_text(from_packaged), csv_text(from_summary))
         self.assertEqual(report_packaged['delitos'], report_summary['delitos'])
         self.assertEqual({b['barrio'] for b in self.summary['barrios']}, {'Caballito', 'Almagro'})
         self.assertNotIn('Robo', json.dumps(self.summary))  # Solo totales por barrio, sin hechos individuales.
 
     def test_missing_packaged_crime_summary_fails_clearly(self):
-        with mock.patch.object(limpieza, 'DELITOS', Path(self.crimes).with_name('no-existe.json')):
-            with self.assertRaisesRegex(FileNotFoundError, 'apify_analytics empaquetar'):
-                limpieza.load_crimes_summary()
+        with mock.patch.object(inferencia, 'DELITOS', Path(self.crimes).with_name('no-existe.json')):
+            with self.assertRaisesRegex(FileNotFoundError, 'se publica junto con el modelo'):
+                inferencia.load()
 
     def test_published_crime_summary_is_anchored_in_the_actor_folder(self):
-        self.assertEqual(limpieza.DELITOS, Path(limpieza.__file__).parent / 'referencias' / 'delitos_barrio.json')
-        self.assertTrue(limpieza.DELITOS.exists())
-        self.assertEqual(limpieza.load_crimes_summary()['calidad']['sha256'], limpieza.CRIMES_SHA256)
+        self.assertEqual(inferencia.DELITOS, Path(inferencia.__file__).resolve().parent / 'referencias' / 'delitos_barrio.json')
+        self.assertTrue(inferencia.DELITOS.exists())
+        self.assertEqual(inferencia.load()['delitos_barrio']['calidad']['sha256'], limpieza.CRIMES_SHA256)
 
     def test_eda_tables_from_clean_csv_and_sheets_body(self):
         clean, report = etl(self.raw, 'avisos.json', self.summary)
-        tables = eda(read_clean(to_csv(clean).encode()), report)
+        tables = eda(read_clean(csv_text(clean).encode()), report)
         self.assertEqual(set(tables), set(SHEETS))
         resumen = tables['resumen'].iloc[0]
         self.assertEqual(resumen['avisos'], 4)
@@ -108,7 +108,6 @@ class PipelineAnalyticsTests(unittest.TestCase):
         self.assertEqual([d['range'] for d in body['data']], [f'{s}!A1' for s in SHEETS])
         json.dumps(body)  # Serializable: sin NaN ni tipos de numpy.
         self.assertNotIn('NaN', json.dumps(body))
-        self.assertEqual(clear_body()['ranges'], list(SHEETS))
 
     def test_clean_csv_has_no_nulls_and_flags_every_imputation(self):
         crimes = self.crimes.read_text(encoding='utf-8') + '\n' + crime(6, 'Robo', 'BOEDO', 5)
@@ -123,7 +122,7 @@ class PipelineAnalyticsTests(unittest.TestCase):
         ]).encode()
         clean, report = etl(raw, 'avisos.json', barrio_summary(self.crimes))
         self.assertEqual(int(clean.isna().sum().sum()), 0)
-        self.assertEqual(int(read_clean(to_csv(clean)).isna().sum().sum()), 0)
+        self.assertEqual(int(read_clean(csv_text(clean)).isna().sum().sum()), 0)
         rows = clean.set_index('id')
 
         # Superficie total: la publicada se respeta; la faltante toma la cubierta y queda marcada.
@@ -155,7 +154,7 @@ class PipelineAnalyticsTests(unittest.TestCase):
         self.assertEqual(nulls['nulls_finales'], 0)
 
         # El EDA mide la cobertura de lo publicado, no de lo imputado, y correlaciona solo pines publicados.
-        tables = eda(read_clean(to_csv(clean)), report)
+        tables = eda(read_clean(csv_text(clean)), report)
         fuentes = tables['fuentes'].set_index('fuente')
         self.assertEqual(fuentes.at['remax', 'pct_con_expensas'], 50.0)
         self.assertEqual(fuentes.at['remax', 'pct_con_superficie_total'], 50.0)

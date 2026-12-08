@@ -21,9 +21,11 @@ import sklearn
 
 from .entrada import inputs, model_frame, validate
 
-# Modelo dentro de la carpeta del Actor, anclado a este archivo.
-MODELO = Path(__file__).parent / 'modelo' / 'modelo.joblib'
-EVALUACION = Path(__file__).parent / 'modelo' / 'evaluacion.json'
+# Artefactos dentro de la carpeta del Actor, anclados a este archivo: el modelo, su evaluación y el resumen
+# de delitos por barrio con el que el ETL calcula las variables de delitos del modelo.
+MODELO = Path(__file__).resolve().parent / 'modelo/modelo.joblib'
+EVALUACION = Path(__file__).resolve().parent / 'modelo/evaluacion.json'
+DELITOS = Path(__file__).resolve().parent / 'referencias/delitos_barrio.json'
 
 
 def check(model_bytes, report):
@@ -36,14 +38,22 @@ def check(model_bytes, report):
 
 
 def load():
-    """Modelo publicado en la carpeta del Actor → bundle listo para predecir."""
+    """Modelo publicado en la carpeta del Actor → bundle listo para predecir.
+
+    El bundle trae también su catálogo, `delitos_barrio`: el resumen por barrio del Mapa del Delito con el que
+    el ETL calcula las variables de delitos que el modelo espera.
+    """
     if not MODELO.exists():
         raise FileNotFoundError(f'Falta el modelo en {MODELO}: publicalo con '
                                 '`python -m precio_entorno.apify_analytics empaquetar`.')
     if not EVALUACION.exists():
         raise FileNotFoundError(f'Falta {EVALUACION}: se publica junto con el modelo.')
+    if not DELITOS.exists():
+        raise FileNotFoundError(f'Falta {DELITOS}: se publica junto con el modelo.')
     check(MODELO.read_bytes(), json.loads(EVALUACION.read_text(encoding='utf-8')))
-    return joblib.load(MODELO)
+    bundle = joblib.load(MODELO)
+    bundle['delitos_barrio'] = json.loads(DELITOS.read_text(encoding='utf-8'))
+    return bundle
 
 
 def predict(bundle, df):

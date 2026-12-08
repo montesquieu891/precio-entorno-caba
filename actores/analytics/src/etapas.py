@@ -16,10 +16,10 @@ CSV = 'text/csv; charset=utf-8'
 
 def etl(content, filename, _etl_report):
     """Avisos crudos → CSV limpio en OUTPUT y reporte de calidad para el EDA."""
-    clean, report = limpieza.etl(content, filename, limpieza.load_crimes_summary())
+    clean, report = limpieza.etl(content, filename, inferencia.load()['delitos_barrio'])
     return {
         'pipeline': {'reporte_etl': report},
-        'registros': {'REPORTE_ETL': (report, None), 'OUTPUT': (entrada.to_csv(clean), CSV)},
+        'registros': {'REPORTE_ETL': (report, None), 'OUTPUT': (entrada.csv_text(clean), CSV)},
         'dataset': [limpieza.dataset_row(report)],
         'estado': f"ETL: {report['avisos']} avisos limpios de {report['filas_leidas']} filas",
     }
@@ -28,7 +28,7 @@ def etl(content, filename, _etl_report):
 def dashboard(content, _filename, etl_report):
     """CSV limpio → tablas del dashboard en CSV y el cuerpo de Google Sheets en OUTPUT."""
     tables = eda.eda(entrada.read_clean(content), etl_report)
-    registros = {f'{name}.csv': (entrada.to_csv(table), CSV) for name, table in tables.items()}
+    registros = {f'{name}.csv': (entrada.csv_text(table), CSV) for name, table in tables.items()}
     registros['OUTPUT'] = (negocio.sheets_body(tables), None)
     return {'pipeline': {}, 'registros': registros, 'dataset': entrada.to_records(tables['barrios']),
             'estado': f"EDA: {len(tables['barrios'])} barrios"}
@@ -47,7 +47,7 @@ def references(content, _filename, _etl_report):
     summary = negocio.summary(table, bundle, skipped)
     return {
         'pipeline': {},
-        'registros': {'predicciones.csv': (entrada.to_csv(table), CSV), 'RESUMEN_INFERENCIA': (summary, None),
+        'registros': {'predicciones.csv': (entrada.csv_text(table), CSV), 'RESUMEN_INFERENCIA': (summary, None),
                       'OUTPUT': (negocio.predictions_body(table), None)},
         'dataset': entrada.to_records(negocio.to_review(table)),
         'estado': f"{summary['avisos_estimados']} referencias · {summary['debajo']} para revisar primero",

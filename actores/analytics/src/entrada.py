@@ -51,7 +51,7 @@ def read_clean(content):
     return pd.read_csv(io.BytesIO(content) if isinstance(content, bytes) else io.StringIO(content))
 
 
-def to_csv(df):
+def csv_text(df):
     return df.to_csv(index=False, lineterminator='\n')
 
 

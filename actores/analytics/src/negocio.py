@@ -106,6 +106,3 @@ def predictions_body(table):
     return {'valueInputOption': 'RAW',
             'data': [{'range': f'{PREDICTIONS_SHEET}!A1', 'majorDimension': 'ROWS', 'values': values(table)}]}
 
-
-def clear_body():
-    return {'ranges': list(SHEETS)}

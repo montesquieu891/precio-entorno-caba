@@ -14,18 +14,14 @@ Los precios son de publicación, no tasaciones. Los delitos son hechos registrad
 unidad geográfica (barrio).
 """
 
-import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from precio_entorno.importing import parse_listings
+from precio_entorno.contrato import parse_listings
 
 SOURCE = 'inmobiliarias-autorizadas'
-# Resumen por barrio del Mapa del Delito, dentro de la carpeta del Actor, anclado a este archivo.
-DELITOS = Path(__file__).parent / 'referencias' / 'delitos_barrio.json'
 CRIMES_SHA256 = '1ed67c3346eb4f42635cc44bc78e00ec2b023370f1ff6df0e7f309c72a6b45df'
 CLEAN_COLUMNS = [
     'id', 'fuente', 'barrio', 'comuna', 'ambientes', 'superficie_cubierta_m2', 'superficie_total_m2',
@@ -37,13 +33,6 @@ CLEAN_COLUMNS = [
 REQUIRED = ('listing_id', 'url', 'captured_at', 'price', 'currency', 'covered_area_m2', 'rooms', 'neighborhood')
 # Origen de las coordenadas del CSV limpio (ver docs/tratamiento-nulls.md).
 PIN_PUBLICADO, PIN_BARRIO, PIN_COMUNA = 'publicada', 'mediana_barrio', 'mediana_comuna'
-
-
-def load_crimes_summary():
-    """Resumen de delitos publicado en la carpeta del Actor."""
-    if not DELITOS.exists():
-        raise FileNotFoundError(f'Falta {DELITOS}: se publica con `python -m precio_entorno.apify_analytics empaquetar`.')
-    return json.loads(DELITOS.read_text(encoding='utf-8'))
 
 
 def crimes_by_barrio(summary):
@@ -85,7 +74,7 @@ def fill_coordinates(lat, lon, barrio, comuna):
 def etl(content, filename, crimes):
     """Avisos crudos (JSON o CSV) + delitos por barrio → (DataFrame limpio, reporte).
 
-    `crimes` es el resumen por barrio (`load_crimes_summary`, o `eda_delitos.barrio_summary` fuera del Actor).
+    `crimes` es el resumen por barrio (`inferencia.load()['delitos_barrio']`, o `eda_delitos.barrio_summary` fuera del Actor).
     """
     listings, report = parse_listings(content, filename, SOURCE)
     if not listings:

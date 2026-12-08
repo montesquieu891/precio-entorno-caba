@@ -1,6 +1,9 @@
-# Corre PatternTree, el analizador de la docente (criterios C1–C8), sobre este repositorio y sobre el
-# repositorio de entrega del Actor. Es informativo: muestra la nota en el resumen y guarda los reportes,
-# pero no bloquea el PR. La versión del analizador queda fija para comparar corridas.
+# Corre PatternTree, el analizador de la docente (criterios C1–C8), sobre:
+#   producto: este repositorio entero (el .actor/ de la raíz lo hace una sola unidad);
+#   actor:    el Actor de analytics exportado desde este PR, que es lo que se publicaría como entrega;
+#   entrega:  el repositorio de entrega tal como está publicado hoy.
+# Es informativo: muestra la nota en el resumen y guarda los reportes, pero no bloquea el PR. La versión del
+# analizador queda fija para comparar corridas.
 name: PatternTree
 
 on:
@@ -41,9 +44,13 @@ jobs:
         working-directory: patterntree
         run: BIN_DIR="$RUNNER_TEMP/bin" bash build.sh
 
+      - name: Exportar el Actor de este PR
+        working-directory: producto
+        run: python3 -m precio_entorno.apify_analytics exportar --destino ../actor
+
       - name: Analizar
         run: |
-          for unidad in producto entrega; do
+          for unidad in producto actor entrega; do
             "$RUNNER_TEMP/bin/patterntree" -rubric="salida/$unidad" "$unidad" || true
             {
               echo "## $unidad"
