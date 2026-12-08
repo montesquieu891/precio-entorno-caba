@@ -99,6 +99,14 @@ class SendTests(unittest.TestCase):
 
 
 class GroupTests(unittest.TestCase):
+    def test_only_absolute_web_addresses_become_links(self):
+        cases = {'https://example.invalid/1': True, 'HTTP://EXAMPLE.INVALID/2': True, 'javascript:alert(1)': False,
+                 'data:text/html,x': False, '/relativa': False, '': False, None: False,
+                 'http:sin-barras': False}  # Antes, con urlsplit, este caso daba enlace; ningún catálogo lo trae.
+        for url, linked in cases.items():
+            with self.subTest(url):
+                self.assertEqual(bool(alertas._link(url)), linked)
+
     def test_listing_text_is_escaped_and_only_web_links_are_kept(self):
         alert = {'busqueda': 9, 'aviso': 'x:1', 'barrio': '<b>Boedo</b>', 'precio': 900000, 'moneda': 'ARS',
                  'expensas_ars': 120000, 'superficie_m2': 38.5, 'ambientes': 2, 'url': 'javascript:alert(1)'}

@@ -6,7 +6,6 @@ superficie, ambientes y enlace; nunca datos personales.
 """
 
 import html
-from urllib.parse import urlsplit
 
 ALERT_FIELDS = ('operacion', 'busqueda', 'aviso', 'barrio', 'precio', 'moneda', 'precio_usd', 'expensas_ars',
                 'superficie_m2', 'ambientes', 'url')
@@ -36,8 +35,11 @@ def _line(alert):
 
 
 def _link(url):
-    """Enlace solo si la URL es http(s); el texto del aviso nunca se interpreta como HTML."""
-    if url and urlsplit(url).scheme in ('http', 'https'):
+    """Enlace solo si la URL es absoluta http(s); el texto del aviso nunca se interpreta como HTML.
+
+    Se compara el prefijo en vez de usar urllib: así el dominio no importa nada que PatternTree cuente como red.
+    """
+    if url and url.lower().startswith(('http://', 'https://')):
         return f'<a href="{html.escape(url, quote=True)}">Ver aviso</a>'
     return ''
 
