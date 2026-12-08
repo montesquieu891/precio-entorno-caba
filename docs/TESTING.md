@@ -4,8 +4,8 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 
 ## Test Strategy
 
-- **Python:** `python -m unittest discover -s tests -v`. Al 8/12/2026, después de la fase 2: 377 pruebas, todas en verde.
-- **JS:** `node --test tests/*.cjs`. Al 8/12/2026: 57 pruebas, todas en verde.
+- **Python:** `python -m unittest discover -s tests -v`. Al 8/12/2026, después de la fase 4: 379 pruebas, todas en verde.
+- **JS:** `node --test tests/*.cjs`. Al 8/12/2026, después de la fase 4: 59 pruebas, todas en verde.
 - **Sin red ni plataforma:**
   - los sitios de las inmobiliarias se reemplazan por funciones ficticias (`fake_site`, `site`);
   - el SDK de Apify, por un `Actor` ficticio (`tests/test_actor_main.py`);
@@ -29,11 +29,12 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 | `actualizar.py` (captura local) | Alertas solo por ID nuevo. Fallo de inferencia sin deshacer la importación. Barrido semanal. **Nuevo:** un fallo de captura vuelve con `estado: error`, se registra en el historial y se envía a Make. La inferencia en alquiler se informa como no admitida. Corridas ficticias para Make. La CLI se niega sin `--autorizacion-confirmada` y `--probar-make` sin webhook. | `test_actualizar.py` | `main()` con captura real (82 %) |
 | `store.py` | Base SQLite, búsquedas, alertas, vigencia | `test_vigencia.py`, `test_api.py` y otras | — (100 %) |
 | `salud.py` (monitor de salud) | Chequeos de frescura y de estado | `test_salud.py` | 24 sentencias (81 %), salida de la CLI |
-| `web/app.js` | Comparación, delitos, mapa, necesidades, precios, zona | `test_web_*.cjs` | Las 23 funciones con bucles anidados que marca PatternTree (C3) no tienen todas una prueba directa |
+| `web/app.js` | Comparación, delitos, mapa, necesidades, precios, zona. **Desde el 8/12:** leyenda con golden master de 84 estados. | `test_web_*.cjs`, `test_web_leyenda.cjs` + `leyenda_golden.json` | Las 23 funciones con bucles anidados que marca PatternTree (C3) no tienen todas una prueba directa |
 
 ## Characterization Backlog
 
-- [ ] `web/app.js`: fijar `renderLeyenda` (O(n³)) y las demás funciones que marca C3 antes de aplanarlas. Riesgo medio. Prioridad 2, antes de la fase 4.
+- [x] `web/app.js`: `renderLeyenda` quedó fijada con un golden master de 84 estados antes de partirla (8/12/2026, fase 4).
+- [ ] `web/app.js`: las otras funciones que marca C3, y `conectarEventos`, `prepararMapa` y `renderFicha`, antes de partirlas. Mismo método: golden master. Riesgo medio. Prioridad 3.
 - [ ] `salud.py`: la salida de la CLI (líneas 166-185). Riesgo bajo. Prioridad 3.
 - [ ] `actualizar.main()` con una captura real simulada de punta a punta. Riesgo bajo, porque `update()` ya está fijado. Prioridad 3.
 - [x] Escenarios de Make: se fijaron las tres fallas de D1 (imagen, entrada y corrida sin avisos) el 8/12/2026. La ejecución real en Make sigue sin pruebas: la vigila `salud.py` (TECH-DEBT, D2).
@@ -43,3 +44,4 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 - `.github/workflows/pruebas.yml`: las dos suites en cada PR. Las pruebas de caracterización nuevas entran solas por `discover`.
 - `tests/test_puntos_de_entrada.py` (C1), `tests/test_bucles_anidados.py` (C3) y `tests/test_codigo_muerto.py` (C8): controles estructurales.
 - `.github/workflows/patterntree.yml`: el analizador de la docente. Es informativo, no bloquea.
+- Piso de cobertura del 90 % en `actor_alertas`, `actor_main`, `alertas`, `contrato`, `matching`, `make_webhook` y `servidor/recursos` (`pruebas.yml`, desde la fase 4). `contrato` está justo en 90 %: una rama nueva sin prueba la hace fallar.
