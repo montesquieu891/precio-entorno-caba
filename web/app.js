@@ -242,7 +242,49 @@ function bordeDeAnillo(lon, lat, anillo) {
   return { cruza, minimo };
 }
 
-const lugarActivo = () => (EXPLORADOR && estado.necesidades.has('lugar_fijo') && estado.lugarFijo) || null;
+/* Zona propia: un polígono que la persona dibuja en el mapa, en [lon, lat]. Como el lugar fijo, queda solo en este
+   navegador: al servidor se le piden los avisos de los barrios que la zona toca, nunca la zona. */
+const ZONA_MAX_PUNTOS = 40;
+// Un punto «aproximado» cae hasta 500 m fuera de su barrio (precio_entorno/ubicacion.py): los barrios a esa
+// distancia de la zona también se consultan, para no perder avisos que caen adentro.
+const ZONA_MARGEN_M = 500;
+
+function zonaValida(puntos) {
+  if (!Array.isArray(puntos) || puntos.length < 3 || puntos.length > ZONA_MAX_PUNTOS) return null;
+  const limpios = puntos.map((p) => (Array.isArray(p) && lugarValido({ nombre: '', lon: p[0], lat: p[1] }) ? [p[0], p[1]] : null));
+  return limpios.every(Boolean) ? limpios : null;
+}
+
+const anilloZona = (zona) => [...zona, zona[0]];
+
+function enZona(lon, lat, zona) {
+  return lon != null && lat != null && bordeDeAnillo(lon, lat, anilloZona(zona)).cruza;
+}
+
+// true si los segmentos ab y cd se cruzan (orientaciones opuestas en los dos sentidos).
+function segmentosSeCruzan([ax, ay], [bx, by], [cx, cy], [dx, dy]) {
+  const lado = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  return lado(ax, ay, bx, by, cx, cy) !== lado(ax, ay, bx, by, dx, dy)
+    && lado(cx, cy, dx, dy, ax, ay) !== lado(cx, cy, dx, dy, bx, by);
+}
+
+// Barrios cuya forma toca la zona o queda a menos de ZONA_MARGEN_M de ella.
+function barriosDeZona(zona, formas) {
+  const anillo = anilloZona(zona);
+  const lados = zona.map((p, i) => [p, anillo[i + 1]]);
+  return (formas?.features || []).filter((f) => {
+    const g = f.geometry;
+    if (zona.some(([lon, lat]) => (metrosABarrio(lon, lat, g) ?? Infinity) <= ZONA_MARGEN_M)) return true;
+    const anillos = (g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'MultiPolygon' ? g.coordinates : []).flat(1);
+    return anillos.some((a) => a.some(([lon, lat], i) => {
+      const borde = bordeDeAnillo(lon, lat, anillo);
+      return borde.cruza || borde.minimo <= ZONA_MARGEN_M
+        || (i > 0 && lados.some(([p, q]) => segmentosSeCruzan(a[i - 1], [lon, lat], p, q)));
+    }));
+  }).map((f) => f.properties.barrio);
+}
+
+const lugarActivo =() => (EXPLORADOR && estado.necesidades.has('lugar_fijo') && estado.lugarFijo) || null;
 
 function metrosLugarBarrio(barrio) {
   const lugar = lugarActivo();
@@ -533,6 +575,15 @@ const estado = {
   // { nombre, lon, lat } elegido por la persona. Solo en localStorage: no se manda en ningún pedido.
   lugarFijo: EXPLORADOR ? lugarValido(guardado.lugarFijo) : null,
   eligiendoLugar: false,
+  // Zona dibujada en el mapa: [[lon, lat], …]. Solo en localStorage, como el lugar fijo.
+  zona: zonaValida(guardado.zona),
+  dibujandoZona: null,   // puntos marcados mientras se dibuja; null fuera del dibujo
+  cursorZona: null,      // dónde está el mouse mientras se dibuja, para la línea de prueba
+  zonaAvisos: [],        // avisos que encajan con la búsqueda y tienen su punto dentro de la zona
+  zonaInfo: null,        // { barrios, sinUbicacion } de la última carga
+  cargandoZona: false,
+  errorZona: '',
+  verTodosZona: false,
   hospitales: null, // lista para elegir el lugar fijo; se pide una vez, completa
   nivel: guardado.nivel || 'primario',
   ruido: 'diurno',
@@ -569,6 +620,7 @@ function guardar() {
   try {
     localStorage.setItem('precio-entorno-filtros', JSON.stringify(
       { modo, operacion, moneda, presupuesto, superficie, ambientes, ambientesOMas: estado.ambientesOMas, nivel, prefs: [...estado.prefs],
+        zona: estado.zona,
         ...(EXPLORADOR ? { necesidades: [...estado.necesidades], apagadas: [...estado.apagadas], lugarFijo: estado.lugarFijo } : {}) }));
   } catch { /* Sin almacenamiento local: los filtros vuelven a los valores iniciales. */ }
 }
@@ -826,6 +878,7 @@ function renderLista() {
   const compactos = sin.map((b) => `<li><button type="button" data-barrio="${esc(b.barrio)}">${esc(b.barrio)} · ${b.avisos}</button></li>`).join('');
   $('#contenido').innerHTML = `
     ${portada}
+    ${seccionZona()}
     ${con.length || estado.comparando.size ? `<section class="comparador" aria-label="Elegir barrios para comparar">
       <p class="comparador-preferencias">${preferenciasComparacion().length ? `Tus prioridades: ${esc(preferenciasComparacion().map((p) => p.nombre).join(' · '))}.` : 'Elegí qué te importa del entorno.'}
         <button class="boton-texto" type="button" data-abrir-importa>Cambiar</button></p>
@@ -1672,7 +1725,7 @@ async function prepararMapa() {
   }
   const simbolo = mapa.getStyle().layers.find((capa) => capa.type === 'symbol')?.id;
   mapa.addSource('barrios', { type: 'geojson', data: formas, promoteId: 'barrio' });
-  for (const id of ['delitos', 'radios', 'inmueble', 'colectivo', 'lugar-fijo', ...CAPAS_MAPA.map((c) => c.clave), 'avisos']) {
+  for (const id of ['delitos', 'radios', 'inmueble', 'colectivo', 'lugar-fijo', 'zona', ...CAPAS_MAPA.map((c) => c.clave), 'avisos']) {
     // Teselas hasta zoom 16 (por defecto, 18): más cerca se agranda la última, con precisión de centímetros. Cortar
     // las capas grandes (rampas, verdes, garajes) en dos niveles menos es lo que más se nota al acercarse.
     mapa.addSource(id, { type: 'geojson', data: VACIO, maxzoom: 16 });
@@ -1755,6 +1808,13 @@ async function prepararMapa() {
   // Avisos que encajan: un pin con punta, la única forma del mapa que no es un círculo, para que no se pierda
   // entre las capas de puntos. Relleno si la ubicación publicada es coherente con el barrio, hueco si es
   // aproximada. Un punto con varios avisos (un mismo edificio) se dibuja más grande. Va encima de todo.
+  // Zona propia: relleno suave y borde oscuro, debajo de los pines. Mientras se dibuja, una línea punteada.
+  mapa.addLayer({ id: 'zona-relleno', type: 'fill', source: 'zona', filter: ['==', ['geometry-type'], 'Polygon'],
+    paint: { 'fill-color': '#6A4FB3', 'fill-opacity': 0.12 } });
+  mapa.addLayer({ id: 'zona-borde', type: 'line', source: 'zona', filter: ['==', ['geometry-type'], 'Polygon'],
+    layout: { 'line-join': 'round' }, paint: { 'line-color': '#2E1F5C', 'line-width': 2.5 } });
+  mapa.addLayer({ id: 'zona-borrador', type: 'line', source: 'zona', filter: ['==', ['geometry-type'], 'LineString'],
+    layout: { 'line-join': 'round' }, paint: { 'line-color': '#2E1F5C', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
   mapa.addImage('pin-aviso', imagenPin(COLOR.aviso, '#FFFFFF'), { pixelRatio: 2 });
   mapa.addImage('pin-aviso-hueco', imagenPin('#FFFFFF', COLOR.aviso), { pixelRatio: 2 });
   const porCantidad = ['interpolate', ['linear'], ['get', 'cantidad'], 1, 1, 5, 1.15, 20, 1.3];
@@ -1773,6 +1833,10 @@ async function prepararMapa() {
   // El lugar fijo: un anillo oscuro con centro blanco, distinto de los pines de avisos y de los puntos de capas.
   mapa.addLayer({ id: 'lugar-fijo', type: 'circle', source: 'lugar-fijo',
     paint: { 'circle-radius': 9, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#1E2A32', 'circle-stroke-width': 4 } });
+  // Puntos de la zona mientras se dibuja; el primero, más grande, es donde se toca para cerrarla.
+  mapa.addLayer({ id: 'zona-puntos', type: 'circle', source: 'zona', filter: ['==', ['geometry-type'], 'Point'],
+    paint: { 'circle-radius': ['case', ['get', 'cierra'], 8, 5], 'circle-color': '#FFFFFF',
+      'circle-stroke-color': '#2E1F5C', 'circle-stroke-width': ['case', ['get', 'cierra'], 3, 2] } });
 
   const puntos = ['subte', 'salud', 'escuelas', 'estacionamiento', 'clubes', 'gimnasios', 'ecobici', 'bibliotecas', 'rampas', 'recreacion',
     'universidades', 'trenes'];
@@ -1803,6 +1867,12 @@ async function prepararMapa() {
     // Mientras se arrastra o se hace zoom, consultar el mapa en cada cuadro compite con el dibujo.
     if (!evento || mapa.isMoving()) return;
     if (estado.eligiendoLugar) { ocultarPopup(); ponerCursor('crosshair'); return; }
+    if (estado.dibujandoZona) {
+      ocultarPopup();
+      ponerCursor('crosshair');
+      if (estado.dibujandoZona.length) { estado.cursorZona = [evento.lngLat.lng, evento.lngLat.lat]; pintarZona(); }
+      return;
+    }
     const debajo = mapa.queryRenderedFeatures(evento.point, { layers: capasHover });
     const barrio = debajo.find((f) => f.layer.id === 'barrios-relleno');
     marcarHover(barrio ? barrio.id : null, 'mapa');
@@ -1819,8 +1889,17 @@ async function prepararMapa() {
     if (texto) mostrarPopup(evento.lngLat, texto, 10);
     else ocultarPopup();
   };
-  mapa.on('mouseout', () => { popup?.remove(); marcarHover(null, 'mapa'); });
+  mapa.on('mouseout', () => {
+    popup?.remove();
+    marcarHover(null, 'mapa');
+    if (estado.cursorZona) { estado.cursorZona = null; pintarZona(); }
+  });
+  mapa.on('dblclick', () => { if (estado.dibujandoZona?.length >= 3) terminarZona(); });
   mapa.on('click', (evento) => {
+    if (estado.dibujandoZona) {
+      puntoDeZona(evento);
+      return;
+    }
     if (estado.eligiendoLugar) {
       fijarLugar({ nombre: 'Punto marcado en el mapa', lon: evento.lngLat.lng, lat: evento.lngLat.lat });
       return;
@@ -1848,6 +1927,7 @@ async function prepararMapa() {
     const barrio = mapa.queryRenderedFeatures(evento.point, { layers: ['barrios-relleno'] })[0];
     if (barrio && barrio.id !== estado.seleccionado) seleccionar(barrio.id);
   });
+  pintarZona();
   pintarAvisos();
 }
 
@@ -1857,18 +1937,23 @@ function claveUbicacion(a) {
   return `${a.lat.toFixed(6)},${a.lon.toFixed(6)}`;
 }
 
-// estado.avisos siempre se reemplaza entero (nunca se modifica en el lugar): los grupos se calculan una vez por lista.
+// En la ficha, los avisos del barrio; en la lista, los de la zona propia si hay una. Ninguno, si no.
+const SIN_AVISOS = Object.freeze([]);
+const avisosEnMapa = () => (estado.seleccionado ? estado.avisos : estado.zona ? estado.zonaAvisos : SIN_AVISOS);
+
+// Las listas de avisos siempre se reemplazan enteras (nunca se modifican en el lugar): los grupos se calculan una vez.
 let gruposCalculados = { avisos: null, grupos: new Map() };
 function gruposAvisos() {
-  if (gruposCalculados.avisos === estado.avisos) return gruposCalculados.grupos;
+  const avisos = avisosEnMapa();
+  if (gruposCalculados.avisos === avisos) return gruposCalculados.grupos;
   const grupos = new Map();
-  for (const a of estado.avisos) {
+  for (const a of avisos) {
     if (!a.ubicacion) continue;
     const clave = claveUbicacion(a);
     if (!grupos.has(clave)) grupos.set(clave, []);
     grupos.get(clave).push(a);
   }
-  gruposCalculados = { avisos: estado.avisos, grupos };
+  gruposCalculados = { avisos, grupos };
   return grupos;
 }
 
@@ -1877,10 +1962,10 @@ let pinesPintados;
 function pintarAvisos() {
   const fuente = mapa?.getSource('avisos');
   if (!fuente) return;
-  const grupos = estado.seleccionado ? gruposAvisos() : new Map();
+  const grupos = gruposAvisos();
   // Se vuelve a dibujar si cambian los avisos o lo que hay que resaltar (necesidades o lugar fijo).
   const resalte = JSON.stringify([criteriosPines(), lugarActivo()]);
-  const firma = estado.seleccionado ? estado.avisos : null;
+  const firma = avisosEnMapa();
   if (pinesPintados?.avisos !== firma || pinesPintados?.resalte !== resalte) {
     pinesPintados = { avisos: firma, resalte };
     fuente.setData({ type: 'FeatureCollection', features: [...grupos].map(([clave, lista]) => ({
@@ -2207,7 +2292,10 @@ function renderChips() {
 function pistaMapa() {
   const pista = $('#mapa-pista');
   if (!pista) return;
-  const texto = !estado.barriosCargados ? 'Cargando barrios y avisos…'
+  const d = estado.dibujandoZona;
+  const texto = d ? (d.length < 3 ? `Tocá el mapa para marcar las esquinas de tu zona (${d.length} de al menos 3).`
+    : 'Seguí marcando o tocá el primer punto para cerrar la zona.')
+    : !estado.barriosCargados ? 'Cargando barrios y avisos…'
     : estado.seleccionado && estado.cargandoAvisos === estado.seleccionado ? `Cargando los avisos de ${estado.seleccionado}…`
       : estado.seleccionado ? '' : 'Elegí un barrio para ver subte, plazas, ruido y más en el mapa.';
   pista.hidden = !texto;
@@ -2419,16 +2507,22 @@ async function cargarBarrios() {
   pintarCoropletas();
 }
 
-async function cargarAvisos() {
-  if (!estado.seleccionado) return;
-  estado.errorAvisos = null;
-  const barrio = estado.seleccionado;
+// Filtros de la búsqueda y, con necesidades elegidas, las capas de cercanía que suman columnas a los avisos.
+function pedidoAvisos() {
   const pedido = consulta();
   if (EXPLORADOR && estado.necesidades.size) {
     const { cercania } = explorador();
     cercania.forEach((c) => pedido.append('capas', c));
     if (cercania.includes('escuelas')) pedido.set('nivel', estado.nivel);
   }
+  return pedido;
+}
+
+async function cargarAvisos() {
+  if (!estado.seleccionado) return;
+  estado.errorAvisos = null;
+  const barrio = estado.seleccionado;
+  const pedido = pedidoAvisos();
   estado.cargandoAvisos = barrio;
   pistaMapa();
   renderLeyenda();
@@ -2538,6 +2632,7 @@ function recargar() {
     try {
       await cargarBarrios();
       await cargarAvisos();
+      await cargarZona();
       cargarParecidos();
       if (!estado.avisos.some((a) => a.id === estado.delitos.inmueble)) estado.delitos.inmueble = '';
       if (estado.capas.has('delitos')) await actualizarCapas();
@@ -2685,12 +2780,215 @@ function fijarLugar(lugar) {
   renderLeyenda();
 }
 
+/* Zona propia: dibujo en el mapa, avisos que caen adentro y su sección en la lista */
+
+let pedidoZona = 0;
+// Pide los avisos que encajan de cada barrio que toca la zona y se queda con los que tienen su punto adentro.
+async function cargarZona() {
+  const turno = ++pedidoZona;
+  estado.verTodosZona = false;
+  // Alcanzan las formas de los barrios: no hace falta esperar a que el mapa termine de dibujarse.
+  const formas = estado.formas || (estado.zona ? await precargarMapa().formas.catch(() => null) : null);
+  if (turno !== pedidoZona) return;
+  if (!estado.zona || !formas) {
+    estado.zonaAvisos = [];
+    estado.zonaInfo = null;
+    estado.cargandoZona = false;
+    return;
+  }
+  const conAvisos = new Set(estado.barrios.filter((b) => b.coincidencias > 0).map((b) => b.barrio));
+  const barrios = barriosDeZona(estado.zona, formas).filter((b) => conAvisos.has(b));
+  estado.cargandoZona = true;
+  estado.errorZona = '';
+  try {
+    const pedido = pedidoAvisos();
+    const listas = await Promise.all(barrios.map((barrio) => api(`/api/barrios/${encodeURIComponent(barrio)}/avisos?${pedido}`)
+      .then((datos) => datos.avisos.map((a) => ({ ...a, barrio })))));
+    if (turno !== pedidoZona) return;
+    const todos = listas.flat();
+    estado.zonaAvisos = todos.filter((a) => a.ubicacion && enZona(a.lon, a.lat, estado.zona))
+      .sort((a, b) => a.precio - b.precio || b.superficie - a.superficie);
+    estado.zonaInfo = {
+      barrios: [...new Set(estado.zonaAvisos.map((a) => a.barrio))].sort((a, b) => a.localeCompare(b, 'es')),
+      // De estos no se sabe si caen en la zona: no tienen un punto usable.
+      sinUbicacion: todos.filter((a) => !a.ubicacion).length,
+    };
+  } catch (error) {
+    if (turno !== pedidoZona) return;
+    estado.zonaAvisos = [];
+    estado.zonaInfo = null;
+    estado.errorZona = `No se pudieron cargar los avisos de tu zona. ${error.message}`;
+  } finally {
+    if (turno === pedidoZona) estado.cargandoZona = false;
+  }
+}
+
+async function actualizarZona() {
+  const carga = cargarZona();
+  renderPanel();
+  await carga;
+  renderPanel();
+  pintarZona();
+}
+
+function pintarZona() {
+  const d = estado.dibujandoZona;
+  const features = [];
+  if (d) {
+    const linea = estado.cursorZona && d.length ? [...d, estado.cursorZona] : d;
+    if (linea.length >= 2) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linea }, properties: {} });
+    d.forEach((p, i) => features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p },
+      properties: { cierra: i === 0 && d.length >= 3 } }));
+  } else if (estado.zona) {
+    features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [anilloZona(estado.zona)] }, properties: {} });
+  }
+  ponerDatos('zona', features.length ? { type: 'FeatureCollection', features } : VACIO);
+}
+
+function encuadrarZona() {
+  if (!mapa || !estado.zona) return;
+  const lons = estado.zona.map((p) => p[0]);
+  const lats = estado.zona.map((p) => p[1]);
+  mapa.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+    { padding: margenesLibres(), duration: reducido ? 0 : 600, maxZoom: 16 });
+}
+
+function renderHerramientasZona() {
+  const caja = $('#zona-herramientas');
+  if (!caja) return;
+  const d = estado.dibujandoZona;
+  caja.innerHTML = d
+    ? `<button class="chip chip-zona" type="button" data-zona="terminar"${d.length < 3 ? ' disabled' : ''}>Terminar zona</button>
+      <button class="chip" type="button" data-zona="deshacer"${d.length ? '' : ' disabled'}>Deshacer punto</button>
+      <button class="chip" type="button" data-zona="cancelar">Cancelar</button>`
+    : estado.zona
+      ? `<button class="chip" type="button" data-zona="dibujar">Redibujar mi zona</button>
+        <button class="chip" type="button" data-zona="quitar">Quitar zona</button>`
+      : '<button class="chip" type="button" data-zona="dibujar">Dibujar mi zona</button>';
+}
+
+function empezarZona() {
+  if (!mapa) { avisar('El mapa todavía no está listo. Probá de nuevo en un momento.'); return; }
+  estado.eligiendoLugar = false;
+  estado.dibujandoZona = [];
+  estado.cursorZona = null;
+  popup?.remove();
+  popupAviso?.remove();
+  // El doble clic cierra la zona: mientras se dibuja no acerca el mapa.
+  mapa.doubleClickZoom.disable();
+  mapa.getCanvas().style.cursor = 'crosshair';
+  if (celular()) plegarPanel(false);
+  renderHerramientasZona();
+  pintarZona();
+  pistaMapa();
+  avisar('Tocá el mapa para marcar las esquinas de tu zona. Para cerrarla, tocá el primer punto o «Terminar zona».');
+}
+
+function salirDelDibujo() {
+  estado.dibujandoZona = null;
+  estado.cursorZona = null;
+  if (mapa) {
+    mapa.getCanvas().style.cursor = '';
+    // Después del doble clic que cierra la zona, para que ese mismo gesto no acerque el mapa.
+    setTimeout(() => mapa.doubleClickZoom.enable(), 350);
+  }
+  renderHerramientasZona();
+  pintarZona();
+  pistaMapa();
+}
+
+function terminarZona() {
+  const zona = zonaValida(estado.dibujandoZona);
+  if (!zona) { avisar('Marcá al menos tres puntos dentro de la Ciudad para cerrar la zona.'); return; }
+  estado.zona = zona;
+  salirDelDibujo();
+  guardar();
+  avisar('Zona guardada en este navegador. En la lista, arriba, ves los avisos que caen adentro.');
+  if (estado.seleccionado) seleccionar(null);
+  actualizarZona();
+}
+
+function quitarZona() {
+  const anterior = estado.zona;
+  pedidoZona += 1;
+  estado.zona = null;
+  estado.zonaAvisos = [];
+  estado.zonaInfo = null;
+  estado.cargandoZona = false;
+  estado.errorZona = '';
+  guardar();
+  renderHerramientasZona();
+  pintarZona();
+  renderPanel();
+  avisar('Quitaste tu zona.', () => { estado.zona = anterior; guardar(); renderHerramientasZona(); actualizarZona(); });
+}
+
+// Un toque en el mapa mientras se dibuja: cierra si es el primer punto; si no, suma un punto dentro de CABA.
+function puntoDeZona(evento) {
+  const d = estado.dibujandoZona;
+  const cerca = (p, px) => {
+    const q = mapa.project(p);
+    return Math.hypot(q.x - evento.point.x, q.y - evento.point.y) <= px;
+  };
+  if (d.length >= 3 && cerca(d[0], 14)) { terminarZona(); return; }
+  // El segundo toque de un doble clic cae en el mismo lugar: no suma un punto repetido.
+  if (d.length && cerca(d.at(-1), 6)) return;
+  const punto = [evento.lngLat.lng, evento.lngLat.lat];
+  if (!lugarValido({ nombre: '', lon: punto[0], lat: punto[1] })) {
+    avisar('Ese punto queda fuera de la Ciudad. Marcá tu zona dentro de CABA.');
+    return;
+  }
+  d.push(punto);
+  if (d.length === ZONA_MAX_PUNTOS) { terminarZona(); return; }
+  renderHerramientasZona();
+  pintarZona();
+  pistaMapa();
+}
+
+function seccionZona() {
+  if (!estado.zona) return '';
+  const info = estado.zonaInfo;
+  const lista = estado.zonaAvisos;
+  const visibles = estado.verTodosZona ? lista : lista.slice(0, 25);
+  const alquiler = estado.operacion === 'alquiler';
+  const resumen = estado.errorZona ? bloqueError(estado.errorZona, 'zona')
+    : estado.cargandoZona || !info ? '<p class="nota cargando" role="status">Buscando los avisos que caen en tu zona…</p>'
+      : lista.length
+        ? `<p class="zona-resumen" role="status"><strong>${numero.format(lista.length)} ${plural(lista.length, 'aviso encaja', 'avisos encajan')}</strong>
+          con tu búsqueda y ${plural(lista.length, 'tiene', 'tienen')} su punto dentro de tu zona, en ${esc(enumerar(info.barrios))}.</p>`
+        : '<p class="zona-resumen" role="status">Ningún aviso que encaja tiene su punto dentro de tu zona. Probá agrandarla o cambiar los filtros.</p>';
+  const filas = visibles.map((a) => `<tr${cumpleNecesidades(a) ? ' class="cumple"' : ''}>
+      <td>${esc(a.barrio)}</td>
+      <td>${dinero(a.precio, a.moneda)}${a.ubicacion === 'aproximada' ? '<span class="fuente">Ubicación aprox.</span>' : ''}</td>
+      <td>${celdaComparacion(a.comparacion, a.moneda)}</td>
+      <td>${m2(a.superficie)}</td>
+      <td>${a.ambientes}</td>
+      ${alquiler ? `<td>${a.expensas == null ? '—' : dinero(a.expensas, 'ARS')}</td>` : ''}
+      <td>${a.enlace ? `<a href="${esc(a.enlace)}" target="_blank" rel="noopener">Ver aviso</a>` : 'Ejemplo'}</td>
+      <td><button class="boton-texto" type="button" data-ubicar="${esc(a.id)}" title="Ver en el mapa">Ubicar</button></td>
+    </tr>`).join('');
+  return `<section class="zona-propia" aria-labelledby="titulo-zona">
+      <div class="zona-cabeza"><h2 id="titulo-zona">Tu zona</h2>
+        <span class="zona-acciones"><button class="boton-texto" type="button" data-zona="ver">Verla en el mapa</button>
+        <button class="boton-texto" type="button" data-zona="dibujar">Redibujar</button>
+        <button class="boton-texto" type="button" data-zona="quitar">Quitar</button></span></div>
+      ${resumen}
+      ${!estado.cargandoZona && lista.length ? `<div class="tabla-desplazable" role="region" aria-label="Avisos de tu zona; desplazá para ver todas las columnas" tabindex="0"><table class="avisos">
+        <thead><tr><th>Barrio</th><th>Precio publicado</th><th>Frente a parecidos</th><th>Cubierta</th><th>Amb.</th>${alquiler ? '<th>Expensas</th>' : ''}<th><span hidden>Enlace</span></th><th>Mapa</th></tr></thead>
+        <tbody>${filas}</tbody></table></div>
+        ${lista.length > visibles.length ? `<p class="fuente">Se muestran los ${visibles.length} más baratos de ${lista.length}. <button class="boton-texto" type="button" id="ver-todos-zona">Ver todos</button></p>` : ''}` : ''}
+      ${info?.sinUbicacion ? `<p class="fuente">${numero.format(info.sinUbicacion)} ${plural(info.sinUbicacion, 'aviso', 'avisos')} de esos barrios no ${plural(info.sinUbicacion, 'tiene', 'tienen')} un punto en el mapa, así que no se puede saber si ${plural(info.sinUbicacion, 'cae', 'caen')} en tu zona.</p>` : ''}
+      <p class="fuente">La zona queda guardada solo en este navegador: Lüga no la recibe. Para buscar los avisos se piden los barrios que toca. Las alertas, por ahora, siguen siendo por barrio.</p>
+    </section>`;
+}
+
 async function aplicarNecesidades() {
   guardar();
   sincronizarControles();
   renderLugarFijo();
   pintarLugarFijo();
   pintarCoropletas();
+  if (estado.zona) actualizarZona();
   if (!estado.seleccionado) { renderPanel(); renderLeyenda(); return; }
   const delitos = estado.capas.has('delitos');
   estado.capas = capasIniciales();
@@ -2720,6 +3018,7 @@ async function cambiarContexto() {
   try {
     await cargarEstado();
     await cargarBarrios();
+    await cargarZona();
     if (estado.seleccionado) {
       await cargarAvisos();
       await actualizarCapas();
@@ -3027,7 +3326,23 @@ function conectarEventos() {
     recorrido: (linea) => elegirColectivo(linea),
     alertas: () => abrirAlertas(),
     fuentes: () => abrirFuentes(),
+    zona: () => actualizarZona(),
   };
+  const ACCIONES_ZONA = {
+    dibujar: () => empezarZona(), terminar: () => terminarZona(), cancelar: () => salirDelDibujo(), quitar: () => quitarZona(),
+    deshacer: () => { estado.dibujandoZona?.pop(); renderHerramientasZona(); pintarZona(); pistaMapa(); },
+    ver: () => { if (celular()) plegarPanel(false); encuadrarZona(); },
+  };
+  document.addEventListener('click', (e) => {
+    const boton = e.target.closest('[data-zona]');
+    if (boton) { ACCIONES_ZONA[boton.dataset.zona]?.(); return; }
+    if (e.target.id === 'ver-todos-zona') { estado.verTodosZona = true; renderPanel(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!estado.dibujandoZona || e.target.closest('input, select, textarea, dialog')) return;
+    if (e.key === 'Escape') { e.preventDefault(); salirDelDibujo(); }
+    else if (e.key === 'Enter' && estado.dibujandoZona.length >= 3) { e.preventDefault(); terminarZona(); }
+  });
   document.addEventListener('click', (e) => {
     const boton = e.target.closest('[data-reintentar]');
     if (boton) REINTENTOS[boton.dataset.reintentar]?.(boton.dataset.dato);
@@ -3292,7 +3607,7 @@ function conectarEventos() {
     }
     const ubicar = e.target.closest('[data-ubicar]');
     if (ubicar) {
-      const aviso = estado.avisos.find((a) => a.id === ubicar.dataset.ubicar);
+      const aviso = avisosEnMapa().find((a) => a.id === ubicar.dataset.ubicar);
       if (aviso?.ubicacion) {
         if (celular()) plegarPanel(false);
         encuadrarPin(aviso);
@@ -3664,6 +3979,7 @@ async function cargarInicio() {
     renderPanel();
     renderLeyenda();
     pistaMapa();
+    if (estado.zona) actualizarZona();
   } catch (error) {
     $('#contenido').innerHTML = bloqueError(`No se pudieron cargar los barrios. ${error.message}`, 'inicio');
     return;
@@ -3676,6 +3992,7 @@ async function iniciar() {
   seguirAltoBarra();
   renderNecesidades();
   renderLugarFijo();
+  renderHerramientasZona();
   sincronizarControles();
   conectarEventos();
   if (celular()) plegarPanel(true);
