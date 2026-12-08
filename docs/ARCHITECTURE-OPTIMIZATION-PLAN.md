@@ -40,7 +40,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 |---|---|---|---|---|
 | 1 | working-with-legacy-code | done | TESTING.md, TECH-DEBT.md, PERFORMANCE.md | 2026-12-08 |
 | 2 | clean-architecture | done | ARCHITECTURE.md | 2026-12-08 |
-| 3 | software-design-philosophy | pending | TECH-DEBT.md | |
+| 3 | software-design-philosophy | done | TECH-DEBT.md | 2026-12-08 |
 | 4 | refactoring-patterns | pending | TECH-DEBT.md, TESTING.md | |
 | 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, PERFORMANCE.md | |
@@ -63,6 +63,8 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-08 | 2 | Grafo medido: sin ciclos, 7/10 en clean-architecture. Se arreglan ahora los contratos entre archivos (cinco pruebas nuevas, entre ellas la cadena de Make de punta a punta) y el dominio de las alertas sale de `make_webhook` a `alertas.py`. V1, V3, V4, V5 y V6 quedan anotadas en ARCHITECTURE.md. | El dolor declarado son las fallas de Apify y Make; D1 vino de archivos desfasados. |
 | 2026-12-08 | 2 | Ningún proveedor se envuelve detrás de una interfaz propia en esta pasada. | Make, Apify y scrapling ya están en un módulo cada uno. |
 | 2026-12-08 | 2 | Regla: un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados. | Es la causa raíz de D1. |
+| 2026-12-08 | 3 | Se consolidan las monedas por operación (fuente única en el contrato y prueba contra la web), `money` y `Contexto`, que se parte en `Capas`, `Bases` y `Delitos`. Puntaje de 7,5 a 9/10. | Eran las dos preguntas que fallaban: un módulo sin descripción en una oración y una decisión filtrada. |
+| 2026-12-08 | 3 | V1 queda aceptada: la inferencia sigue en `actores/analytics/src`. | Es la única fuente del modelo y C5 exige que el artefacto viva ahí. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
@@ -72,5 +74,6 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [x] Fase 2 (clean-architecture): dependencias mapeadas, violaciones en ARCHITECTURE.md y contratos entre archivos con prueba (8/12/2026).
 - [ ] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (Claude, al integrar; baja).
 - [ ] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (Claude, fase 7; media).
-- [ ] Fase 3 (software-design-philosophy): empezar por V4 (`servidor/contexto.py`) y V1 (inferencia dentro de `actores/`) (Claude, próxima sesión).
+- [x] Fase 3 (software-design-philosophy): monedas, `money` y `Contexto` consolidados; V1 aceptada (8/12/2026).
+- [ ] Fase 4 (refactoring-patterns): elegir los smells de los caminos críticos y aplicar una refactorización con nombre por vez (Claude, próxima sesión).
 - [ ] Al cerrar la fase 4, decidir si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).

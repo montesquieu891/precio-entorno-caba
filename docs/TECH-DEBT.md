@@ -35,8 +35,17 @@ Los errores de `validateInputJSON` (11 al 15/11) ya estaban resueltos desde `919
 
 ## Smell Inventory
 
+Fase 3 (software-design-philosophy, 8/12/2026): puntaje 7,5/10 al entrar y 9/10 al salir. Fallaban dos preguntas. Contexto no se podía describir en una oración. Y no se podía cambiar una implementación sin tocar a quien la llama: las monedas estaban repetidas y `mapa.py` leía la versión interna de las capas. Para llegar a 10 faltan la validación HTTP en dos capas (V3) y las monedas que repite `preferencias.py`.
+
 | Smell | Location | Refactoring | Status |
 |---|---|---|---|
+| Fuga de información: qué monedas acepta cada operación, escrito a mano en varios lugares | `contrato.py`, `servidor/contexto.py`, `web/app.js` (`PRESUPUESTO`), `salud.py` (`OPERATIONS`) | El servidor y la salud lo derivan del contrato; `test_reglas_compartidas` compara la web | hecho (`fb37f30`) |
+| Función duplicada con otra firma | `money` en `panel/sesion.py` y `alertas.py` | El panel usa `alertas.money` | hecho (`ededbc9`) |
+| Módulo que no se describe en una oración; una caché compartida cuyas claves se usaban desde afuera (`mapa.py` leía `'stamp'`; `delitos.py` y `seguridad.py` escribían las suyas) | `servidor/contexto.py` | `servidor/recursos.py` con `Capas`, `Bases` y `Delitos`, cada una con su regla de renovación; `Contexto` queda como raíz de composición (172 → 81 líneas) | hecho (`9761f80`) |
+| Método que solo reenvía | `Contexto.listings` | Eliminado; se usa `ctx.bases.freshness(...)['avisos']` | hecho (`9761f80`) |
+| Validación HTTP en dos capas | `rutas/` declara `Query`, pero también lo hacen `servidor/barrios.filtro` y `servidor/movilidad.cerca`, y la lógica lanza `HTTPException` | Es V3 (ARCHITECTURE.md): errores propios y un solo traductor | anotado, baja |
+| Monedas repetidas en el intérprete de preferencias | `preferencias.py:102` (`'moneda': ('USD', 'ARS')`) | Derivar de `contexto.CURRENCIES` | anotado, baja |
+| Constante repetida | `CATALOG` en `validacion_temporal.py` e `inmobiliarias.py` | Importarla sumaría scrapling a un script de entrenamiento | aceptado |
 
 ## Sprout / Wrap Register
 
@@ -49,3 +58,7 @@ Se define en la fase 8.
 ## Adopted Conventions
 
 - Las pruebas de caracterización fijan lo que el código hace hoy. Si se encuentra un error, se fija tal como está, se anota acá y se corrige en un cambio aparte (decisión del 8/12/2026).
+- Cada caché vive en la clase que sabe cuándo deja de valer. Ningún módulo lee ni escribe claves de caché de otro (fase 3).
+- Una regla de negocio tiene su fuente en `contrato.py`. El resto la deriva o, si no puede importarla (la web), una prueba la compara (fase 3).
+- Una función que solo reenvía sus argumentos se elimina, salvo en `servidor/rutas/`, donde declara el contrato HTTP (fase 3).
+- El comentario de interfaz de un módulo dice qué esconde y cuándo se renueva lo que guarda (fase 3).

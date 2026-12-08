@@ -22,21 +22,24 @@ Medido el 8/12/2026 con un grafo de importaciones (`ast`) de `precio_entorno/` y
 | Dominio (sin red, sin framework) | `contrato`, `matching`, `importing`, `descripcion`, `alertas` | nada fuera del dominio |
 | Persistencia | `store` (SQLite, biblioteca estándar) | `descripcion` |
 | Proveedores | `inmobiliarias` + `robots` (scrapling), `make_webhook` (urllib), `apify_*`, `radar`, `badata_poi` (httpx) | dominio |
-| Casos de uso | `actor_alertas`, `actualizar`, `servidor/{barrios,busquedas,delitos,mapa,movilidad}` | dominio, persistencia, proveedores |
+| Casos de uso | `actor_alertas`, `actualizar`, `servidor/{barrios,busquedas,delitos,mapa,movilidad}`, `servidor/recursos` (lo que el servidor guarda del disco) | dominio, persistencia, proveedores |
+| Raíz de composición | `servidor/contexto` (Ce 10, I 0,59 desde la fase 3: depender de mucho es su trabajo) | todo lo anterior |
 | Entrega | `actor_main` (SDK de Apify), `servidor/aplicacion` y `rutas/` (FastAPI), `vercel_app`, `panel/` (Streamlit) | casos de uso |
 
 Los más estables (Ca alto, Ce bajo): `importing` (Ca 23, I 0,04), `store` (Ca 9, I 0,10), `contrato`, `matching` y `alertas` (Ce 0). Es la dirección correcta: lo que más se usa es lo que menos depende.
 
 **Puntaje (clean-architecture): 7/10.** Se cumplen 4 de las 7 preguntas del diagnóstico: el dominio se prueba sin red ni framework, el grafo no tiene ciclos, SQLite está en un solo módulo y las dependencias se arman en el borde (`contexto`, `vercel_app`, `actor_main`). Fallan: dependencias hacia afuera (V1), casos de uso que nombran HTTP (V3) y el framework fuera del borde (V3). Con V1 y V3 resueltas sube a 9.
 
+**Después de la fase 3 (8/12/2026): 8/10.** V1 se aceptó como dependencia hacia un paquete estable, así que la regla de dependencias se cumple. Sigue fallando V3, que afecta dos preguntas: casos de uso que nombran HTTP y framework fuera del borde.
+
 | # | Violación | Ubicación | Arreglo | Estado |
 |---|---|---|---|---|
-| V1 | El producto depende de la carpeta de un Actor | `actualizar.py` importa `actores.analytics.src.inferencia` (diferido) | Pasar la inferencia a un módulo compartido del paquete, o que `actualizar` reciba el predictor como parámetro | Anotado: fase 3. Cuidado con C5 de PatternTree (ruta literal del modelo) |
+| V1 | El producto depende de la carpeta de un Actor | `actualizar.py` importa `actores.analytics.src.inferencia` (diferido) | Ninguno: `actores/analytics/src` es el paquete del modelo y la única fuente del artefacto (C5 exige que viva ahí). Es estable (I 0,14) y la dependencia va hacia lo estable | **Aceptada** (fase 3) |
 | V2 | Dominio de las alertas dentro del cliente HTTP de Make; el Actor llevaba ese cliente en su imagen | `make_webhook.py` | `alertas.py` sin red ni proveedor; el Actor ya no copia `make_webhook` | **Hecho** (`db29f20`, `a9a1ae1`) |
 | V3 | Casos de uso que lanzan `HTTPException` y declaran `Query` de FastAPI (22 líneas) | `servidor/{barrios,busquedas,contexto,delitos,mapa,movilidad}.py` | Errores propios del dominio y un solo traductor a HTTP en `aplicacion` | Anotado: baja. FastAPI no se va a cambiar; mejora el diseño, no un riesgo |
-| V4 | Un módulo que conoce todo: Ce 12, I 0,63 | `servidor/contexto.py` | Partir por responsabilidad o esconder detrás de una interfaz más chica | Anotado: fase 3 (módulos profundos) |
+| V4 | Un módulo que conoce todo: Ce 12, I 0,63 | `servidor/contexto.py` | `servidor/recursos.py` con `Capas`, `Bases` y `Delitos`; `Contexto` queda como raíz de composición | **Hecho** (`9761f80`) |
 | V5 | La web arrastra al arrancar `radar`, `radar_clasificar`, `entorno` (matplotlib) y `badata_poi` | clausura de `vercel_app` | Medir primero cuánto pesa en el arranque en frío | Anotado: fase 5 (sin medición no se toca) |
-| V6 | `money` repetida con otra firma (sin moneda por defecto) | `panel/sesion.py` y `alertas.py` | Que el panel use `alertas.money` | Anotado: baja |
+| V6 | `money` repetida con otra firma (sin moneda por defecto) | `panel/sesion.py` y `alertas.py` | Que el panel use `alertas.money` | **Hecho** (`ededbc9`) |
 
 ### Contratos entre archivos
 
@@ -74,3 +77,5 @@ No se cubrió en esta pasada; queda para la fase 6. Ver arquitectura.md §5.
 | 2026-12-08 | El dominio de las alertas pasa a `alertas.py`, sin urllib | El Actor no necesita hablar con Make: devuelve un dataset | Dejarlo en `make_webhook` y copiarlo igual en la imagen |
 | 2026-12-08 | Ningún proveedor se envuelve detrás de una interfaz propia en esta pasada | Make, Apify y scrapling ya están en un módulo cada uno; una interfaz no agrega nada con un solo uso | Un puerto `Notificador` para Make |
 | 2026-12-08 | Un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados | Es la causa raíz de D1 | Revisarlo a mano en cada PR |
+| 2026-12-08 | `Contexto` se parte en tres recursos (`Capas`, `Bases`, `Delitos`) en `servidor/recursos.py` | Una caché compartida cuyas claves leían otros módulos; cada recurso tiene su propia regla de renovación | Dejarlo entero y solo documentarlo |
+| 2026-12-08 | V1 se acepta: el producto importa la inferencia desde `actores/analytics/src` | Es la única fuente del modelo, el artefacto tiene que vivir ahí (C5) y el módulo es estable | Mover la inferencia al paquete: arriesga C5 y la nota 8/8 del Actor de analytics |
