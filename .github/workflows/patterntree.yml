@@ -39,7 +39,7 @@ jobs:
 
       - name: Compilar PatternTree
         working-directory: patterntree
-        run: BIN_DIR="$RUNNER_TEMP/bin" ./build.sh
+        run: BIN_DIR="$RUNNER_TEMP/bin" bash build.sh
 
       - name: Analizar
         run: |
