@@ -8,8 +8,9 @@ import pandas as pd
 import streamlit as st
 
 from .. import concentracion, entorno, mapa
+from ..alertas import money
 from ..importing import usable_pin
-from .sesion import ROOT, money
+from .sesion import ROOT
 
 RAW = ROOT / 'data/raw'
 KINDS = {'todos': 'Robos y hurtos', 'robo': 'Robo · fuerza o violencia', 'hurto': 'Hurto · sin violencia'}
