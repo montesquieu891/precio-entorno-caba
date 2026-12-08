@@ -21,11 +21,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from precio_entorno import make_webhook
+from precio_entorno.contrato import OPERATIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY = ROOT / 'data/local/actualizaciones.jsonl'
 STATE = ROOT / 'data/local/salud.json'
-OPERATIONS = ('venta', 'alquiler')
 MAX_DAYS = 3  # sin una corrida que termine (ok o parcial) en este plazo, se avisa
 STOPPED_RUNS = 2  # un sitio detenido en esta cantidad de corridas seguidas se avisa
 MAX_STALE_PCT = 50  # más de esta proporción de avisos vigentes sin ver hace 21 días

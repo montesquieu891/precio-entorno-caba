@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from .. import cercania, concentracion, entorno, lugares as lugares_google, make_webhook, preferencias, radar
 from ..bases import REAL_BASE, ROOT, demo_base, open_store
+from ..contrato import CURRENCIES as CURRENCY_ALIASES
 from ..importing import BARRIOS
 from ..store import freshness
 from .busquedas import ALTAS_POR_INSTANCIA, ALTAS_POR_IP, Limite
@@ -16,7 +17,8 @@ from .busquedas import ALTAS_POR_INSTANCIA, ALTAS_POR_IP, Limite
 Mode = Literal['demo', 'real']
 Operation = Literal['venta', 'alquiler']
 Nivel = Literal['inicial', 'primario', 'secundario']  # nivel escolar de la capa de escuelas
-CURRENCIES = {'venta': ('USD',), 'alquiler': ('ARS', 'USD')}
+# Monedas que acepta cada operación. La regla vive en el contrato de importación: acá solo se leen sus nombres.
+CURRENCIES = {op: tuple(sorted(set(aliases.values()))) for op, aliases in CURRENCY_ALIASES.items()}
 OFFICIAL = sorted(set(BARRIOS.values()))
 
 
