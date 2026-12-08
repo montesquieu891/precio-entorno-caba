@@ -123,35 +123,50 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None):
         base = Path(workdir or temp)
         operations = sorted({s['operation'] for s in searches})
         for operation in operations:
-            previous = seen.get(operation)
-            known = frozenset(previous or ())
-            op = summary['operaciones'][operation] = {'linea_base': previous is None and not config['alert_first']}
-            try:
-                raw, log = run_capture(config['sites'], config['max_listings'], base / operation, client=client,
-                                       known=known, echo=echo, operation=operation)
-                listings, report = parse_listings(json.dumps(raw).encode(), 'avisos.json', CATALOGS[operation],
-                                                  operation)
-            except Exception as error:  # noqa: BLE001 - se informa en el resumen y en el estado de la corrida
-                op['error'] = f'{type(error).__name__}: {error}'[:300]
+            op, seen_ids, fresh = _capture_operation(operation, seen.get(operation), config, base / operation,
+                                                     client, echo)
+            summary['operaciones'][operation] = op
+            if 'error' in op:
                 summary['estado'], summary['error'] = 'error', op['error']
-                echo(f'{operation}: error · {op["error"]}')
                 continue
-            sites_status = site_states(log)
-            if incomplete(sites_status) and summary['estado'] == 'ok':
+            if incomplete(op['sitios']) and summary['estado'] == 'ok':
                 summary['estado'] = 'parcial'
-            fresh = _fresh(listings, known)
-            # Se guardan también los IDs descartados, para no volver a pedir su ficha en cada corrida.
-            new_seen[operation] = sorted(known.union(listing_ids(raw)))
-            op.update(sitios=sites_status, leidos=report.read, validos=len(listings), descartados=report.discarded,
-                      nuevos=len(fresh))
+            new_seen[operation] = seen_ids
             if op['linea_base']:
-                echo(f'{operation}: primera corrida, {len(new_seen[operation])} IDs quedan como línea de base')
                 continue
             found_items = _search_items(operation, searches, fresh)
             items += found_items
             summary['busquedas_con_avisos'] += len(found_items)
             summary['alertas'] += alert_count(found_items)
     return items, new_seen, summary
+
+
+def _capture_operation(operation, previous, config, folder, client, echo):
+    """Captura y valida los avisos de una operación. `previous` son sus IDs ya vistos, o None si nunca corrió.
+
+    Devuelve (op, vistos, nuevos): `op` es el resumen de la operación; `vistos`, los IDs que quedan vistos;
+    `nuevos`, los avisos válidos que no se habían visto. Si la captura falla, `op` trae el error y los otros
+    dos son None: el estado de IDs vistos no se toca.
+    """
+    known = frozenset(previous or ())
+    op = {'linea_base': previous is None and not config['alert_first']}
+    try:
+        raw, log = run_capture(config['sites'], config['max_listings'], folder, client=client,
+                               known=known, echo=echo, operation=operation)
+        listings, report = parse_listings(json.dumps(raw).encode(), 'avisos.json', CATALOGS[operation],
+                                          operation)
+    except Exception as error:  # noqa: BLE001 - se informa en el resumen y en el estado de la corrida
+        op['error'] = f'{type(error).__name__}: {error}'[:300]
+        echo(f'{operation}: error · {op["error"]}')
+        return op, None, None
+    fresh = _fresh(listings, known)
+    # Se guardan también los IDs descartados, para no volver a pedir su ficha en cada corrida.
+    seen_ids = sorted(known.union(listing_ids(raw)))
+    op.update(sitios=site_states(log), leidos=report.read, validos=len(listings), descartados=report.discarded,
+              nuevos=len(fresh))
+    if op['linea_base']:
+        echo(f'{operation}: primera corrida, {len(seen_ids)} IDs quedan como línea de base')
+    return op, seen_ids, fresh
 
 
 def site_states(log):
