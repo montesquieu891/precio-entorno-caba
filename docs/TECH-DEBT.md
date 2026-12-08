@@ -6,11 +6,32 @@ Cola única de deuda técnica de Lüga para los recorridos sobre el código. Lo 
 
 | Item | Location | Type | Risk | Effort | Priority | Status |
 |---|---|---|---|---|---|---|
-| **D1.** El flujo de alertas no funciona: el escenario «Alertas con Apify» (6964616) está inactivo, falló en 11 de 15 ejecuciones (9 por `validateInputJSON`, 2 por token inválido) y el Actor de alertas no corre desde el 9/11 | Make, escenario 6964616; cuenta 4 de Apify; `make_escenarios.alerts_blueprint` | Operación / integración | Alto: es la promesa del producto | M | 1 | Abierto: se arregla en un cambio aparte, antes de la fase 2 (decisión del 8/12/2026) |
-| **D2.** La ejecución real de los escenarios de Make no tiene pruebas: solo se prueba el blueprint generado | `make_escenarios.py`, `tests/test_make_escenarios.py` | Red de seguridad | Alto | M | 1 | Abierto: junto con D1 |
+| **D1.** El flujo de alertas no funciona: el escenario «Alertas con Apify» (6964616) está inactivo, falló en 11 de 15 ejecuciones (9 por `validateInputJSON`, 2 por token inválido) y el Actor de alertas no corre desde el 9/11 | Make, escenario 6964616; cuenta 4 de Apify; `make_escenarios.alerts_blueprint` | Operación / integración | Alto: es la promesa del producto | M | 1 | **Resuelto el 8/12/2026.** Ver «D1: causas y arreglo» abajo. |
+| **D2.** La ejecución real de los escenarios de Make no tiene pruebas: solo se prueba el blueprint generado | `make_escenarios.py`, `tests/test_make_escenarios.py` | Red de seguridad | Alto | M | 1 | **En parte.** Desde el 8/12 hay pruebas para las tres fallas que aparecieron: la imagen del Actor se importa sola, la entrada que llega de Make es válida y una corrida sin avisos no manda correo. Sigue sin probarse la ejecución real en Make (conexiones, filtros de Sheets): la cubre el chequeo de salud, que avisa si el escenario queda inválido o apagado. |
 | **D3.** RE/MAX responde 403 en todas las capturas desde el 23/11: las corridas quedan `parcial` | `inmobiliarias.py`, adaptador `remax` | Integración | Medio: falta una fuente de las cuatro | S–M | 2 | Abierto (ver auditoría, «RE/MAX, H1.2 y H1.8») |
 | **D4.** El producto da 5/8 en PatternTree: C2 (202 datos fijos o archivos intermedios), C3 (23 funciones de `web/app.js`; `renderLeyenda` es O(n³)) y C4 (`.fit` fuera del Actor). La entrega da 8/8. | `web/app.js`, herramientas y análisis en `precio_entorno/` | Estructura | Bajo para la nota; medio para el mantenimiento | L | 3 | Abierto: fases 2 a 4 |
 | **D5.** Una búsqueda guardada en Vercel vive solo mientras dure la instancia: se copia a `/tmp` y se pierde al reciclarse. El correo no depende de eso porque va por Make. | `vercel_app.writable_bases` | Diseño / datos | Medio con usuarios reales: la lista «mis búsquedas» se vacía | M | 2 | Fijado como está (`test_vercel_app.py`); se trata en la fase 6 |
+
+### D1: causas y arreglo (8/12/2026)
+
+El escenario no tenía una sola falla. Tenía una cadena: cada arreglo destapaba la siguiente.
+
+1. **Token vencido en la conexión de Make** «Apify cuenta 4» (12235451): de ahí salieron los errores del 19/11 y del 7/12. El token del `.env` funcionaba, pero Make guarda su propia copia del token. El usuario la reemplazó a mano. Después de guardarla, Make muestra `masked-api-token`, y eso es normal.
+2. **La imagen del Actor no tenía `contrato.py`.** Desde el PR #57, `importing` lo importa y el Dockerfile no lo copiaba. El build 0.1.6 falló al arrancar. Arreglado en `3b07b75`, con una prueba que importa solo los archivos que se suben.
+3. **El esquema de entrada ponía RE/MAX por defecto.** `cefabf3` lo sacó de `DEFAULT_SITES`, pero no de `input_schema.json`, y el Actor rechazaba toda corrida de Make. Arreglado en `ed4118c`, con una prueba que arma la entrada como llega en producción.
+4. **Correo sin destinatario en una corrida sin avisos.** Con el dataset vacío, el módulo de Apify igual entrega un paquete. Arreglado en `e81996c` con los filtros «Hay avisos» y «Con mail», aplicado con `make_escenarios actualizar-alertas`.
+
+Los errores de `validateInputJSON` (11 al 15/11) ya estaban resueltos desde `919c8dc` (15/11).
+
+**Lección:**
+- Las fallas 2 y 3 son la misma: dos archivos que deberían decir lo mismo (Dockerfile e imports, esquema y `DEFAULT_SITES`) se separaron sin que ninguna prueba lo notara. Es el tipo de hallazgo de la fase 2.
+- La falla 4 es un camino que nunca se había ejecutado: una corrida con búsquedas activas y sin avisos nuevos.
+
+**Estado después del arreglo:**
+- escenario activo, cada 48 h; próxima corrida el 10/12/2026;
+- Actor en el build 0.1.8;
+- la línea de base de vistos se reinició; hay respaldo en `data/local/apify-vistos-respaldo-20261208.json`;
+- corrida de verificación con Make en SUCCESS y Apify en SUCCEEDED, USD 0,0013, sin correos.
 
 ## Smell Inventory
 

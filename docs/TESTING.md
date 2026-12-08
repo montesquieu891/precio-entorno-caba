@@ -4,7 +4,7 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 
 ## Test Strategy
 
-- **Python:** `python -m unittest discover -s tests -v`. Al 8/12/2026: 366 pruebas, todas en verde.
+- **Python:** `python -m unittest discover -s tests -v`. Al 8/12/2026: 369 pruebas, todas en verde.
 - **JS:** `node --test tests/*.cjs`. Al 8/12/2026: 57 pruebas, todas en verde.
 - **Sin red ni plataforma:**
   - los sitios de las inmobiliarias se reemplazan por funciones ficticias (`fake_site`, `site`);
@@ -18,7 +18,9 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 | Module | Pinned behaviors | Test files | Gaps |
 |---|---|---|---|
 | `actor_main.py` (entrada del Actor de alertas) | Entrada inválida: deja `OUTPUT` con el error y falla. Lee los vistos por operación (`None` en la primera corrida). Publica **antes** de guardar los vistos. Resumen en `OUTPUT` y mensaje de estado. Si `estado` es `error`, termina en FAILED sin publicar. | `test_actor_main.py` (nuevo) | Línea final `asyncio.run` (96 %) |
-| `actor_alertas.py` (núcleo del Actor) | Validación de la entrada. Primera corrida como línea de base. Sitio bloqueado da `parcial`. Falla inesperada sin tocar los vistos. Entrega «al menos una vez». | `test_actor_alertas.py` | 5 sentencias de validación (96 %) |
+| `actor_alertas.py` (núcleo del Actor) | Validación de la entrada. Primera corrida como línea de base. Sitio bloqueado da `parcial`. Falla inesperada sin tocar los vistos. Entrega «al menos una vez». **Desde el 8/12:** la entrada como llega de Make (blueprint más valores por defecto del esquema) es válida. | `test_actor_alertas.py` | 5 sentencias de validación (96 %) |
+| Imagen del Actor de alertas (`.actor/`) | **Desde el 8/12:** los archivos que se suben a Apify se importan solos, sin el resto del repositorio | `test_apify_alertas.py` | `actor_main` no se importa ahí, porque necesita el SDK de Apify |
+| Escenario de alertas en Make (blueprint) | Criterios sin mail, registro de cada corrida, aviso de falla. **Desde el 8/12:** sin correo cuando no hay avisos («Hay avisos», «Con mail»). | `test_make_escenarios.py` | La ejecución real en Make (TECH-DEBT, D2) |
 | `inmobiliarias.py` (captura) | Adaptadores por sitio, `robots.txt`, bloqueo ante 403, ventana de recientes | `test_inmobiliarias.py`, `test_mob.py`, `test_clarin.py`, `test_robots.py` | 57 sentencias (89 %), sobre todo ramas de HTML raro |
 | `make_webhook.py` | Cuerpo de la corrida, correo por búsqueda, reintento y resumen sin lanzar | `test_make_webhook.py`, `test_actualizar.py` | 5 sentencias (94 %) |
 | `vercel_app.py` (arranque en Vercel) | Copia a `/tmp` solo las bases que faltan, sin pisar la copia de la instancia. Sin bases de origen, no copia nada. App publicada sin `/api/docs` ni OpenAPI. `MPLCONFIGDIR` en `/tmp`. Crea la demo. | `test_vercel_app.py` (nuevo) | — (100 %) |
@@ -33,7 +35,7 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 - [ ] `web/app.js`: fijar `renderLeyenda` (O(n³)) y las demás funciones que marca C3 antes de aplanarlas. Riesgo medio. Prioridad 2, antes de la fase 4.
 - [ ] `salud.py`: la salida de la CLI (líneas 166-185). Riesgo bajo. Prioridad 3.
 - [ ] `actualizar.main()` con una captura real simulada de punta a punta. Riesgo bajo, porque `update()` ya está fijado. Prioridad 3.
-- [ ] Escenarios de Make: hoy solo se prueba el blueprint generado (`test_make_escenarios.py`). La ejecución real en Make no tiene red de seguridad (ver TECH-DEBT, D1). Riesgo alto. Prioridad 1, junto con el arreglo de alertas.
+- [x] Escenarios de Make: se fijaron las tres fallas de D1 (imagen, entrada y corrida sin avisos) el 8/12/2026. La ejecución real en Make sigue sin pruebas: la vigila `salud.py` (TECH-DEBT, D2).
 
 ## CI Gates
 
