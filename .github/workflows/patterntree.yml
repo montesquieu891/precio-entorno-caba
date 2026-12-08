@@ -1,0 +1,66 @@
+# Corre PatternTree, el analizador de la docente (criterios C1–C8), sobre:
+#   producto: este repositorio entero (el .actor/ de la raíz lo hace una sola unidad);
+#   actor:    el Actor de analytics exportado desde este PR, que es lo que se publicaría como entrega;
+#   entrega:  el repositorio de entrega tal como está publicado hoy.
+# Es informativo: muestra la nota en el resumen y guarda los reportes, pero no bloquea el PR. La versión del
+# analizador queda fija para comparar corridas.
+name: PatternTree
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PATTERNTREE_COMMIT: f141291d0823586eff8fa0b7fe10339b0b16feef
+
+jobs:
+  analizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: producto
+
+      - uses: actions/checkout@v4
+        with:
+          repository: montesquieu891/luga-actor-analytics
+          path: entrega
+
+      - uses: actions/checkout@v4
+        with:
+          repository: carcruz97/PatternTree
+          ref: ${{ env.PATTERNTREE_COMMIT }}
+          path: patterntree
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+
+      - name: Compilar PatternTree
+        working-directory: patterntree
+        run: BIN_DIR="$RUNNER_TEMP/bin" bash build.sh
+
+      - name: Exportar el Actor de este PR
+        working-directory: producto
+        run: python3 -m precio_entorno.apify_analytics exportar --destino ../actor
+
+      - name: Analizar
+        run: |
+          for unidad in producto actor entrega; do
+            "$RUNNER_TEMP/bin/patterntree" -rubric="salida/$unidad" "$unidad" || true
+            {
+              echo "## $unidad"
+              echo '```'
+              cat "salida/$unidad/rubrica/00_resumen.csv"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patterntree
+          path: salida/

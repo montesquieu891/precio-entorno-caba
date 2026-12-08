@@ -11,28 +11,9 @@ import re
 import unicodedata
 from itertools import chain
 
-# Columna de la base → (nombre en castellano, patrones sobre texto sin tildes ni mayúsculas).
-TRAITS = {
-    'new_build': ('a_estrenar', (r'\b(a|para) estrenar\b', r'\bnunca habitad[oa]\b')),
-    'needs_renovation': ('a_reciclar', (r'\b(a|para) (reciclar|refaccionar|remodelar|renovar)\b',
-                                         r'\b(necesita|requiere) (refacciones|reciclaje|arreglos)\b')),
-    'mortgage_eligible': ('apto_credito', (r'\bapt[oa]s?\s+(a\s+|para\s+)?(credito|hipotec\w*)\b',
-                                           r'\bacepta\s+credito\b')),
-    'balcony': ('balcon', (r'\bbalcon(es)?\b',)),
-    'terrace': ('terraza', (r'\bterrazas?\b',)),
-    'patio': ('patio', (r'\bpatio(s)?\b(?!\s+de\s+(luz|aire))',)),
-    'amenities': ('amenities', (r'\bamenities\b', r'\b(pileta|piscina|gimnasio|gym|solarium)\b',
-                                r'\bs\.?u\.?m\.?(?=[\s,.;)]|$)', r'\bsalon de usos multiples\b')),
-    'bright': ('luminoso', (r'\bluminos[oa]s?\b', r'\b(muy buena|mucha|excelente) (luz|luminosidad)\b')),
-    'rear_facing': ('contrafrente', (r'\bcontra\s*-?\s*frente\b', r'\bc/\s?frente\b')),
-    # Accesibilidad: sirven para la necesidad «Evitar escaleras» de la web, no para los análisis de precio
-    # (ver PRICE_FIELDS). «Sin ascensor» se guarda aparte porque decirlo es un dato, no la falta de uno.
-    'elevator': ('ascensor', (r'\bascensor(es)?\b', r'\belevador(es)?\b')),
-    'stairs_only': ('sin_ascensor', (r'\bsin ascensor(es)?\b', r'\bno (tiene|posee|cuenta con|hay) ascensor(es)?\b',
-                                     r'\bpor escaleras?\b(?! (y|o) (por )?(ascensor|elevador))')),
-    'step_free': ('acceso_sin_escalones', (r'\bsin escalones\b', r'\bacceso a nivel\b', r'\brampa de (acceso|ingreso)\b',
-                                           r'\b(apto|accesible|preparado) (para )?(silla de ruedas|personas con movilidad reducida)\b')),
-}
+from precio_entorno.contrato import TRAITS
+
+# Columnas y patrones: están en el contrato de datos, que comparte el Actor de analytics.
 DESCRIPTION_FIELDS = tuple(TRAITS)
 ACCESS_FIELDS = ('elevator', 'stairs_only', 'step_free')
 # Los rasgos que entran en los modelos y en la comparación de precios: los de accesibilidad se sumaron

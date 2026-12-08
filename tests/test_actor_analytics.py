@@ -28,7 +28,7 @@ from precio_entorno import apify_analytics
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTOR = ROOT / 'actores/analytics'
-SHARED = ('precio_entorno/__init__.py', 'precio_entorno/importing.py', 'precio_entorno/descripcion.py')
+SHARED = ('precio_entorno/__init__.py', 'precio_entorno/contrato.py')
 THIRD_PARTY = {'apify', 'joblib', 'numpy', 'pandas', 'sklearn'}
 LOOPS = (ast.For, ast.AsyncFor, ast.While)
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -185,7 +185,7 @@ class ActorPackagingTests(unittest.TestCase):
                 self.assertFalse(re.search(r'GridSearchCV|GroupKFold|\.fit\(|partial_fit|import pickle', text))
         shared = {n.module for f in actor_files() for n in ast.walk(ast.parse(f.read_text(encoding='utf-8')))
                   if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith('precio_entorno')}
-        self.assertEqual(shared, {'precio_entorno.importing', 'precio_entorno.descripcion'})
+        self.assertEqual(shared, {'precio_entorno.contrato'})   # Y el contrato no importa nada del paquete.
 
     def test_main_only_orchestrates(self):
         # C1: ≤30 sentencias de lógica, ≤3 funciones, un nivel de bucle; solo get_input → etapas → push_data.
@@ -233,7 +233,7 @@ class ActorPackagingTests(unittest.TestCase):
 
     def test_model_path_is_anchored_published_and_checked(self):
         # C5: ruta anclada a la carpeta del Actor, el archivo existe, se verifica y falla explícito si falta.
-        self.assertEqual(inferencia.MODELO, Path(inferencia.__file__).parent / 'modelo' / 'modelo.joblib')
+        self.assertEqual(inferencia.MODELO, Path(inferencia.__file__).resolve().parent / 'modelo' / 'modelo.joblib')
         self.assertEqual(inferencia.MODELO.suffix, '.joblib')
         self.assertTrue(inferencia.MODELO.exists() and inferencia.EVALUACION.exists())
         bundle = inferencia.load()
@@ -254,11 +254,11 @@ class ActorPackagingTests(unittest.TestCase):
             (folder / 'evaluacion.json').write_text(json.dumps(report), encoding='utf-8')
             summary = {'barrios': [], 'calidad': {'sha256': limpieza.CRIMES_SHA256, 'periodo': ['a', 'b']}}
             targets = published(actor / 'modelo')
-            crimes = mock.patch.object(limpieza, 'DELITOS', actor / 'referencias' / 'delitos_barrio.json')
+            crimes = mock.patch.object(inferencia, 'DELITOS', actor / 'referencias' / 'delitos_barrio.json')
             with targets, crimes, mock.patch('precio_entorno.eda_delitos.barrio_summary', return_value=summary):
                 written = apify_analytics.package(folder, folder / 'delitos.csv')
                 self.assertEqual(inferencia.load()['version'], 'x')   # Lo publicado se carga igual que en el Actor.
-                self.assertEqual(limpieza.load_crimes_summary(), summary)
+                self.assertEqual(inferencia.load()['delitos_barrio'], summary)
             self.assertEqual([p.name for p in written], ['modelo.joblib', 'evaluacion.json', 'delitos_barrio.json'])
             with targets, crimes, mock.patch('precio_entorno.eda_delitos.barrio_summary',
                                              return_value={**summary, 'calidad': {'sha256': 'otro'}}):
@@ -305,7 +305,7 @@ class ActorPackagingTests(unittest.TestCase):
 
 class StageTests(unittest.TestCase):
     def test_inference_stage_publishes_review_list_and_full_table(self):
-        content = entrada.to_csv(clean()).encode()
+        content = entrada.csv_text(clean()).encode()
         with mock.patch.object(inferencia, 'load', return_value=bundle()):
             from actores.analytics.src import etapas
             result = etapas.run('inferencia', content, 'limpio.csv')

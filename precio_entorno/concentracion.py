@@ -14,7 +14,7 @@ from hashlib import sha256
 from itertools import product
 from pathlib import Path
 
-from . import importing
+from . import contrato, importing
 from .importing import BARRIOS, crime_date, csv_rows, key, number, usable_pin, value
 
 RADIOS = (250, 500, 1000)
@@ -117,7 +117,7 @@ def index_signature(paths):
     nunca. El código se compara sin los finales de línea de Windows, que Git normaliza al armar el paquete.
     """
     code = sha256(b''.join(Path(m.__file__).read_bytes().replace(b'\r\n', b'\n')
-                           for m in (sys.modules[__name__], importing))).hexdigest()
+                           for m in (sys.modules[__name__], contrato, importing))).hexdigest()
     return (code, tuple((Path(p).name, Path(p).stat().st_size, sha256(Path(p).read_bytes()).hexdigest()) for p in paths))
 
 

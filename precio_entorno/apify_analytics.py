@@ -42,7 +42,7 @@ NAME = 'precio-entorno-analytics'
 VERSION = '0.1'
 ACTOR_DIR = ROOT / 'actores/analytics'
 # Módulos del contrato de avisos que el Actor comparte con el resto de Lüga.
-SHARED_MODULES = ['__init__.py', 'importing.py', 'descripcion.py']
+SHARED_MODULES = ['__init__.py', 'contrato.py']
 MODEL_DIR = ROOT / 'data/processed/inferencia'
 CRIMES = ROOT / 'data/raw/delitos_2025.csv'
 ACCOUNT_CAP_USD = 5.0
@@ -106,9 +106,9 @@ def package(model_dir=MODEL_DIR, crimes=CRIMES):
     inferencia.MODELO.parent.mkdir(parents=True, exist_ok=True)
     inferencia.MODELO.write_bytes(model)
     inferencia.EVALUACION.write_text(report_text, encoding='utf-8')
-    limpieza.DELITOS.parent.mkdir(parents=True, exist_ok=True)
-    limpieza.DELITOS.write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    return [inferencia.MODELO, inferencia.EVALUACION, limpieza.DELITOS]
+    inferencia.DELITOS.parent.mkdir(parents=True, exist_ok=True)
+    inferencia.DELITOS.write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    return [inferencia.MODELO, inferencia.EVALUACION, inferencia.DELITOS]
 
 
 def export(target):
