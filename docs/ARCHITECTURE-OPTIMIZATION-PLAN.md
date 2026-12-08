@@ -39,7 +39,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 | Phase | Skill | Status | Artifact | Date |
 |---|---|---|---|---|
 | 1 | working-with-legacy-code | done | TESTING.md, TECH-DEBT.md, PERFORMANCE.md | 2026-12-08 |
-| 2 | clean-architecture | pending | ARCHITECTURE.md | |
+| 2 | clean-architecture | done | ARCHITECTURE.md | 2026-12-08 |
 | 3 | software-design-philosophy | pending | TECH-DEBT.md | |
 | 4 | refactoring-patterns | pending | TECH-DEBT.md, TESTING.md | |
 | 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
@@ -57,15 +57,20 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-08 | 1 | Flujos fijados: entrada del Actor de alertas, arranque en Vercel y fallos de `actualizar.py`. Hay 12 pruebas nuevas de caracterización, y la cobertura de los tres flujos pasa del 89 % al 92 %. | Eran los huecos medidos con coverage.py: `actor_main` y `vercel_app` estaban al 0 % y `actualizar` al 59 %. |
 | 2026-12-08 | 1 | Se aprueban los límites de PERFORMANCE.md: arranque en frío ≤ 5 s, en caliente ≤ 0,5 s, servidor ≤ 150 ms, alertas OK ≥ 95 % y al menos una cada 48 h, Actor de alertas ≤ 10 min y ≤ USD 0,01. Ninguno bloquea la CI por ahora. | La velocidad no es un dolor; la confiabilidad de las alertas sí. |
 | 2026-12-08 | 1 | El flujo de alertas caído (D1) se arregla en un cambio aparte, antes de la fase 2. No se mezcla con la reestructuración. | Es la promesa del producto y el dolor declarado. La regla de la fase 1 es anotar, no arreglar de paso. |
-
 | 2026-12-08 | D1 | Se reinició la línea de base de vistos antes de reactivar el escenario: la primera corrida no mandó el atraso del 9/11 al 8/12. | Avisos de un mes, algunos ya dados de baja, no son «avisos nuevos» para quien los recibe. |
 | 2026-12-08 | D1 | `sitios` queda sin valor por defecto en `input_schema.json`: el código (`DEFAULT_SITES`) es la única fuente. | El valor duplicado se desfasó y frenó todas las corridas. |
 | 2026-12-08 | D1 → fase 2 | Las fallas 2 y 3 de D1 (dos archivos que deberían decir lo mismo y se separaron) entran a la fase 2 como patrón para buscar en todo el producto. | Es la causa raíz y no un caso aislado. |
+| 2026-12-08 | 2 | Grafo medido: sin ciclos, 7/10 en clean-architecture. Se arreglan ahora los contratos entre archivos (cinco pruebas nuevas, entre ellas la cadena de Make de punta a punta) y el dominio de las alertas sale de `make_webhook` a `alertas.py`. V1, V3, V4, V5 y V6 quedan anotadas en ARCHITECTURE.md. | El dolor declarado son las fallas de Apify y Make; D1 vino de archivos desfasados. |
+| 2026-12-08 | 2 | Ningún proveedor se envuelve detrás de una interfaz propia en esta pasada. | Make, Apify y scrapling ya están en un módulo cada uno. |
+| 2026-12-08 | 2 | Regla: un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados. | Es la causa raíz de D1. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
 - [x] Fase 1: flujos fijados y línea de base medida (8/12/2026).
 - [x] D1: escenario «Alertas con Apify» arreglado y activo (8/12/2026). Tenía cuatro fallas encadenadas; ver TECH-DEBT, «D1: causas y arreglo».
 - [ ] Verificar que la corrida programada del 10/12/2026 termine bien en Make y en Apify (usuario o Claude, 10/12/2026).
-- [ ] Fase 2 (clean-architecture): mapear las dependencias y las violaciones de la regla de dependencias en los tres flujos (Claude, después de D1).
+- [x] Fase 2 (clean-architecture): dependencias mapeadas, violaciones en ARCHITECTURE.md y contratos entre archivos con prueba (8/12/2026).
+- [ ] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (Claude, al integrar; baja).
+- [ ] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (Claude, fase 7; media).
+- [ ] Fase 3 (software-design-philosophy): empezar por V4 (`servidor/contexto.py`) y V1 (inferencia dentro de `actores/`) (Claude, próxima sesión).
 - [ ] Al cerrar la fase 4, decidir si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).

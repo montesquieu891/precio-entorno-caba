@@ -4,7 +4,7 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 
 ## Test Strategy
 
-- **Python:** `python -m unittest discover -s tests -v`. Al 8/12/2026: 369 pruebas, todas en verde.
+- **Python:** `python -m unittest discover -s tests -v`. Al 8/12/2026, después de la fase 2: 377 pruebas, todas en verde.
 - **JS:** `node --test tests/*.cjs`. Al 8/12/2026: 57 pruebas, todas en verde.
 - **Sin red ni plataforma:**
   - los sitios de las inmobiliarias se reemplazan por funciones ficticias (`fake_site`, `site`);
@@ -22,7 +22,8 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 | Imagen del Actor de alertas (`.actor/`) | **Desde el 8/12:** los archivos que se suben a Apify se importan solos, sin el resto del repositorio | `test_apify_alertas.py` | `actor_main` no se importa ahí, porque necesita el SDK de Apify |
 | Escenario de alertas en Make (blueprint) | Criterios sin mail, registro de cada corrida, aviso de falla. **Desde el 8/12:** sin correo cuando no hay avisos («Hay avisos», «Con mail»). | `test_make_escenarios.py` | La ejecución real en Make (TECH-DEBT, D2) |
 | `inmobiliarias.py` (captura) | Adaptadores por sitio, `robots.txt`, bloqueo ante 403, ventana de recientes | `test_inmobiliarias.py`, `test_mob.py`, `test_clarin.py`, `test_robots.py` | 57 sentencias (89 %), sobre todo ramas de HTML raro |
-| `make_webhook.py` | Cuerpo de la corrida, correo por búsqueda, reintento y resumen sin lanzar | `test_make_webhook.py`, `test_actualizar.py` | 5 sentencias (94 %) |
+| `make_webhook.py` y `alertas.py` | Cuerpo de la corrida, correo por búsqueda, reintento y resumen sin lanzar. **Desde el 8/12:** el dominio de las alertas vive en `alertas.py`; solo los enlaces http(s) absolutos se vuelven enlace. | `test_make_webhook.py`, `test_actualizar.py` | 5 sentencias (94 %) |
+| Contratos entre archivos (fase 2) | Cadena web → Make → planilla → Actor → correo; esquema del Actor ↔ `parse_input`; imports de la web ↔ dependencias de Vercel; versiones del Actor ↔ producto; la imagen no lleva `make_webhook`. Ver ARCHITECTURE.md, «Contratos entre archivos». | `test_cadena_make.py`, `test_actor_alertas.py`, `test_vercel_app.py`, `test_apify_alertas.py` | Blueprints publicados en Make ↔ código |
 | `vercel_app.py` (arranque en Vercel) | Copia a `/tmp` solo las bases que faltan, sin pisar la copia de la instancia. Sin bases de origen, no copia nada. App publicada sin `/api/docs` ni OpenAPI. `MPLCONFIGDIR` en `/tmp`. Crea la demo. | `test_vercel_app.py` (nuevo) | — (100 %) |
 | `servidor/` y `rutas/` (API) | Comparación, avisos, parecidos, delitos, mapa, movilidad, búsquedas, seguridad, caché HTTP | `test_api.py`, `test_movilidad.py`, `test_concentracion.py` y otras | `contexto.py` 8 sentencias, `delitos.py` 7 |
 | `actualizar.py` (captura local) | Alertas solo por ID nuevo. Fallo de inferencia sin deshacer la importación. Barrido semanal. **Nuevo:** un fallo de captura vuelve con `estado: error`, se registra en el historial y se envía a Make. La inferencia en alquiler se informa como no admitida. Corridas ficticias para Make. La CLI se niega sin `--autorizacion-confirmada` y `--probar-make` sin webhook. | `test_actualizar.py` | `main()` con captura real (82 %) |
