@@ -12,3 +12,5 @@ pyproj>=3.6,<4
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
 httpx>=0.27,<1
+# Solo para la CI: mide la cobertura mínima de los módulos críticos (docs/TESTING.md, CI Gates).
+coverage>=7.6,<8

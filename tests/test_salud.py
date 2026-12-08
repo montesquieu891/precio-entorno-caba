@@ -61,6 +61,20 @@ class MakeTests(unittest.TestCase):
         self.assertIn('está apagado', salud.check_make({**scenarios, NAMES['alertas']: {'isActive': False}})[0])
         self.assertEqual(len(salud.check_make({})), 2)
 
+    def test_alert_runs_need_a_success_within_72_hours(self):
+        # Registro como lo devuelve Make: ejecuciones (status 1 bien, 3 error) mezcladas con cambios sin estado.
+        now = datetime(2026, 12, 10, 18, 0, tzinfo=timezone.utc)
+        logs = [{'eventType': 'EXECUTION_END', 'status': 3, 'timestamp': '2026-12-10T17:58:30.000Z'},
+                {'eventType': 'MODIFY', 'timestamp': '2026-12-09T12:00:00.000Z'},
+                {'eventType': 'EXECUTION_END', 'status': 1, 'timestamp': '2026-12-08T18:15:08.730Z'}]
+        self.assertEqual(salud.check_alert_runs(logs, now), [])
+        late = salud.check_alert_runs(logs, now + timedelta(hours=25))
+        self.assertEqual(len(late), 1)
+        self.assertIn('no termina bien desde el 08/12 18:15 UTC', late[0])
+        # El caso D1: solo errores de token, ninguna corrida buena en el registro.
+        only_errors = [{'eventType': 'EXECUTION_END', 'status': 3, 'timestamp': '2026-12-07T16:11:23.739Z'}]
+        self.assertIn('en las últimas 1 entradas', salud.check_alert_runs(only_errors, now)[0])
+
 
 class NotifyTests(unittest.TestCase):
     def setUp(self):

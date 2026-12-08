@@ -29,7 +29,13 @@ jobs:
       - name: Dependencias
         run: python -m pip install -r requirements.txt
       - name: Pruebas de Python
-        run: python -m unittest discover -s tests -v
+        run: python -m coverage run --source=precio_entorno -m unittest discover -s tests -v
+      # Piso de cobertura de los caminos críticos (docs/TESTING.md, CI Gates): falla si uno baja del 90 %.
+      - name: Cobertura mínima de los módulos críticos
+        run: |
+          for modulo in actor_alertas actor_main alertas contrato matching make_webhook servidor/recursos; do
+            python -m coverage report --include="precio_entorno/$modulo.py" --fail-under=90 || exit 1
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

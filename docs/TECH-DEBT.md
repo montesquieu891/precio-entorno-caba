@@ -47,6 +47,19 @@ Fase 3 (software-design-philosophy, 8/12/2026): puntaje 7,5/10 al entrar y 9/10 
 | Monedas repetidas en el intérprete de preferencias | `preferencias.py:102` (`'moneda': ('USD', 'ARS')`) | Derivar de `contexto.CURRENCIES` | anotado, baja |
 | Constante repetida | `CATALOG` en `validacion_temporal.py` e `inmobiliarias.py` | Importarla sumaría scrapling a un script de entrenamiento | aceptado |
 
+Fase 4 (refactoring-patterns, 8/12/2026): puntaje 7/10 al entrar y 8/10 al salir. Antes de empezar la suite estaba en verde, cada cambio tenía un smell con nombre, había un commit por transformación y no quedaban duplicados ni bucles anidados en Python. Faltan funciones cortas en la web (`conectarEventos`, `prepararMapa`, `renderFicha`) y las listas largas de parámetros.
+
+| Smell | Location | Refactoring | Status |
+|---|---|---|---|
+| Long Method | `actor_alertas.run` (46 líneas) | Extract Method: `_capture_operation` (46 → 28) | hecho (`22109f6`) |
+| Long Method con un try dentro de otro | `actualizar.update` (41 líneas) | Extract Method: `_infer`, `_send_to_make`, `_append_history` (41 → 19) | hecho (`40ee15a`) |
+| Long Function y cadena if/else por tipo (el O(n³) de PatternTree) | `web/app.js` `renderLeyenda` (~146 líneas) | Decompose Conditional (`leyendaBarrios`, `leyendaAvisos`, `leyendaCapa`) y Replace Conditional with lookup (`ITEMS_LEYENDA`) | hecho (`249dffb`) |
+| Long Parameter List | `actualizar.update` (12 parámetros) | Introduce Parameter Object | anotado, baja: lo llaman la CLI y las pruebas |
+| Data Clump `(modo, operacion)` | todas las funciones de `servidor/` | Introduce Parameter Object | anotado, baja |
+| Long Function | `web/app.js`: `conectarEventos`, `prepararMapa`, `renderFicha` | Extract Function, con un golden master antes, como en `renderLeyenda` | anotado, media |
+| Bucles anidados (C3 del producto) | 22 funciones de `web/app.js` | Aplanar con funciones o mapas | anotado: deuda decidida en la entrevista |
+| Ramas que parecen inalcanzables | `ITEMS_LEYENDA`: el texto «sin cargar» o «ninguna» de cada capa (una capa vacía ya sale antes en `leyendaCapa`) | Remove Dead Code, como cambio de comportamiento aparte | anotado, baja |
+
 ## Sprout / Wrap Register
 
 Sin entradas. La fase 1 solo agregó pruebas y no tocó código de producción.

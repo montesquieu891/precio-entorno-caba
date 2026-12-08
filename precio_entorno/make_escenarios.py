@@ -85,6 +85,12 @@ def module(id_, name, version, mapper, x, y=0, parameters=None, filter_=None):
     return item
 
 
+def ignore(id_, x, y):
+    """Directiva «Ignorar» al final de un manejador de error: la ejecución sigue con el próximo paquete y Make no la
+    cuenta entre los errores seguidos que apagan el escenario (`maxErrors`)."""
+    return {'id': id_, 'module': 'builtin:Ignore', 'version': 1, 'metadata': {'designer': {'x': x, 'y': y}}}
+
+
 def condition(label, left, right, op='text:equal'):
     return {'name': label, 'conditions': [[{'a': left, 'b': right, 'o': op}]]}
 
@@ -231,13 +237,23 @@ def alerts_blueprint(unsubscribe_url, team_email, max_listings=100):
         # destinatario y Make marca la corrida con error (y la apaga a los tres errores seguidos).
         find_rows(6, [('id', '{{5.busqueda}}'), ('activa', 'si')], 1500, 150, limit=1) | {
             'filter': condition('Hay avisos', '{{5.busqueda}}', '', 'exist')},
+        # Un correo que falla (dirección rechazada, cupo de Gmail) no frena los de las otras búsquedas ni cuenta
+        # para apagar el escenario: se avisa al equipo y la corrida sigue (bulkhead por búsqueda).
         module(7, 'google-email:sendAnEmail', 4, {
             'to': [col(6, 'email')], 'subject': '{{5.asunto}}', 'content': email_body, 'bodyType': 'rawHtml'},
-            1800, 150, {'__IMTCONN__': CONN['gmail']}, condition('Con mail', col(6, 'email'), '', 'exist')),
+            1800, 150, {'__IMTCONN__': CONN['gmail']}, condition('Con mail', col(6, 'email'), '', 'exist')) | {
+            'onerror': [
+                module(12, 'google-email:sendAnEmail', 4, {
+                    'to': [team_email], 'subject': 'Lüga: no salió el correo de alertas de la búsqueda {{5.busqueda}}',
+                    'content': '<p>Make no pudo mandar el correo de la búsqueda {{5.busqueda}} ({{5.asunto}}). '
+                               'Las otras búsquedas siguieron. El detalle está en el historial del escenario.</p>',
+                    'bodyType': 'rawHtml'}, 1800, 450, {'__IMTCONN__': CONN['gmail']}),
+                ignore(13, 2100, 450)]},
         module(8, 'builtin:BasicFeeder', 1, {'array': '{{5.alertas}}'}, 2100, 150),
+        # El registro de alertas en Sheets es auxiliar: si falla, la corrida sigue.
         add_row(10, SHEET_ALERTS, [NOW, '{{8.operacion}}', '{{8.busqueda}}', '{{8.aviso}}', '{{8.barrio}}',
                                    '{{8.precio}}', '{{8.moneda}}', '{{8.expensas_ars}}', '{{8.superficie_m2}}',
-                                   '{{8.ambientes}}', '{{8.url}}'], 2400, 150),
+                                   '{{8.ambientes}}', '{{8.url}}'], 2400, 150) | {'onerror': [ignore(14, 2400, 450)]},
     ]
     flow = [
         find_rows(1, [('activa', 'si')], 0),
@@ -280,10 +296,14 @@ def hook():
                                        'method': False, 'headers': False, 'stringify': False})['hook']
 
 
+def execution_logs(scenario_id, limit=50):
+    """Últimas entradas del registro de un escenario (ejecuciones y cambios), de la más nueva a la más vieja."""
+    return call('GET', f'scenarios/{scenario_id}/logs', {'pg[limit]': limit}).get('scenarioLogs', [])
+
+
 def last_error(scenario_id):
     """Mensaje de error de la última ejecución, para diagnosticar sin abrir Make."""
-    logs = call('GET', f'scenarios/{scenario_id}/logs', {'pg[limit]': 10}).get('scenarioLogs', [])
-    for log in logs:
+    for log in execution_logs(scenario_id, limit=10):
         if log.get('eventType') == 'EXECUTION_END' and log.get('error'):
             error = log['error']
             return f"{error.get('causeModule', {}).get('appName')}:{error.get('causeModule', {}).get('name')} · " \

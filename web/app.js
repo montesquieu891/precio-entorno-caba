@@ -2360,126 +2360,14 @@ function renderLeyenda() {
     return;
   }
   if (!estado.seleccionado) {
-    const maximo = Math.max(0, ...estado.barrios.map((b) => b.coincidencias));
-    const escala = escalaBarrios();
-    const gradiente = `<div class="gradiente" style="background:linear-gradient(90deg,${ESCALA_BARRIOS[1]},${ESCALA_BARRIOS[2]})"></div>`;
-    const sinAvisos = `<ul class="leyenda-items">${muestra(ESCALA_BARRIOS[0], 'Sin avisos que encajen')}</ul>`;
-    if (maximo && escala.orden === 'lugar') {
-      leyenda.innerHTML = `<h3>Cerca de tu lugar fijo</h3>${gradiente}
-        <div class="gradiente-extremos"><span>A ${metrosTexto(LUGAR_LEJOS_M)} o más</span><span>En el barrio</span></div>
-        <ul class="leyenda-items"><li><span class="chip-muestra chip-lugar-fijo"></span>${esc(lugarActivo().nombre)}</li>
-          ${muestra(ESCALA_BARRIOS[0], 'Sin avisos que encajen')}</ul>
-        <p class="fuente">Distancia en línea recta desde tu lugar fijo hasta el borde de cada barrio con avisos que encajan. Sigue al orden «Más cerca de tu lugar fijo» de la lista.</p>`;
-      return;
-    }
-    if (maximo && escala.orden === 'ruido' && Number.isFinite(escala.min)) {
-      leyenda.innerHTML = `<h3>Menos ruido de noche</h3>${gradiente}
-        <div class="gradiente-extremos"><span>${porcentaje(escala.max)} % ruidoso</span><span>${porcentaje(escala.min)} % ruidoso</span></div>
-        ${sinAvisos}
-        <p class="fuente">Parte del barrio con ${RUIDO_NOCHE_DBA} dBA o más de noche en la calle (celdas de 100 m). Más oscuro: más tranquilo. Mide la calle, no el interior. Sigue al orden «Menos ruido de noche» de la lista.</p>`;
-      return;
-    }
-    leyenda.innerHTML = maximo ? `<h3>Avisos que encajan por barrio</h3>
-      <div class="gradiente" style="background:linear-gradient(90deg,${ESCALA_BARRIOS[1]},${ESCALA_BARRIOS[2]})"></div>
-      <div class="gradiente-extremos"><span>1 aviso</span><span>${maximo} ${plural(maximo, 'aviso', 'avisos')}</span></div>
-      <ul class="leyenda-items">${muestra(ESCALA_BARRIOS[0], 'Sin avisos que encajen')}</ul>
-      <p class="fuente">Cantidad por barrio oficial con tus filtros actuales. Un tono más oscuro indica más avisos, no un mejor barrio.</p>`
-      : '<p class="nota">Ningún barrio tiene avisos que encajen con estos filtros.</p>';
+    leyenda.innerHTML = leyendaBarrios();
     return;
   }
-  const bloques = [];
-  const notas = [];
-  const conPunto = estado.avisos.filter((a) => a.ubicacion);
-  if (conPunto.length) {
-    const dibujoPin = (hueco) => `<svg class="muestra-pin" viewBox="0 0 22 30" aria-hidden="true">
-      <path d="M11 29 2.85 15.4A9.5 9.5 0 1 1 19.15 15.4Z" fill="${hueco ? '#FFFFFF' : COLOR.aviso}" stroke="${hueco ? COLOR.aviso : '#FFFFFF'}" stroke-width="2"/>
-      <circle cx="11" cy="10.5" r="3.5" fill="${hueco ? COLOR.aviso : '#FFFFFF'}"/></svg>`;
-    const pin = (hueco, etiqueta) => `<li>${dibujoPin(hueco)}${esc(etiqueta)}</li>`;
-    bloques.push(`<h3>Avisos que encajan</h3><ul class="leyenda-items">${pin(false, 'Punto publicado')}${
-      conPunto.some((a) => a.ubicacion === 'aproximada') ? pin(true, 'Aproximado') : ''}</ul>`);
-    const criterios = criteriosPines();
-    if (criterios.length) {
-      const cumplen = conPunto.filter((a) => cumpleNecesidades(a)).length;
-      const r = resumenCumplen();
-      const fuera = r.sinPunto ? `<p class="leyenda-nota"><strong>${r.sinPunto} ${plural(r.sinPunto, 'aviso más cumple', 'avisos más cumplen')}</strong> pero no ${plural(r.sinPunto, 'tiene', 'tienen')} ubicación publicada: ${plural(r.sinPunto, 'está', 'están')} primeros en la pestaña Avisos.</p>`
-        : !r.cumplen ? `<p class="leyenda-nota">${esc(textoNingunoCumple())}</p>` : '';
-      bloques.push(`<h3>Según lo que necesitás</h3><ul class="leyenda-items">
-        <li>${dibujoPin(false)}Fuerte: cumple (${cumplen} de ${conPunto.length} en el mapa)</li>
-        <li><span class="pin-atenuado">${dibujoPin(false)}</span>Tenue: no cumple o el aviso no lo dice</li></ul>
-        ${fuera}<p class="leyenda-nota">Fuerte si: ${esc(criterios.join('; '))}. No se oculta ningún aviso.</p>`);
-    }
-    notas.push(`<li><strong>Avisos.</strong> ${esc(NOTA_AVISOS)}</li>`);
-  }
-  for (const c of CAPAS) {
-    if (!estado.capas.has(c.clave)) continue;
-    if (c.clave !== 'delitos') {
-      const capa = estado.capasDatos[claveCapa(c.clave)];
-      if (!capa || capa.disponible === false || capa.features?.length === 0) {
-        bloques.push(`<h3>${esc(c.nombre)}</h3><p>${!capa ? 'Datos pendientes de carga.' : capa.disponible === false
-          ? 'Capa sin datos disponibles.' : 'Sin elementos registrados en esta capa para la zona consultada.'}</p>`);
-        notas.push(`<li><strong>${esc(c.nombre)}.</strong> ${esc(NOTAS[c.clave])}</li>`);
-        continue;
-      }
-    }
-    let items = [];
-    if (c.clave === 'subte') {
-      const lineas = [...new Set((estado.capasDatos[claveCapa('subte')]?.features || []).map((f) => f.properties.line))].sort();
-      items = lineas.map(muestraLinea);
-      items.push(`<li><span class="chip-muestra chip-ascensor"></span>Con ascensor informado</li>`);
-    } else if (c.clave === 'verdes') items = [muestra(COLOR.verdes, 'Plaza o parque')];
-    else if (c.clave === 'escuelas') items = [muestra(COLOR.escuela, `Escuela de nivel ${estado.nivel}`)];
-    else if (c.clave === 'salud') items = [muestra(COLOR.cesac, 'CeSAC'), muestra(COLOR.hospital, 'Hospital')];
-    else if (c.clave === 'estacionamiento') {
-      const capa = estado.capasDatos[claveCapa(c.clave)];
-      if (capa?.features.length) items = [muestra(COLOR.estacionamiento, `Garaje comercial · ${numero.format(capa.features.length)} en toda la ciudad`)];
-      else if (capa) items = [esc(capa.disponible ? 'Sin garajes registrados.' : 'Inventario de garajes sin cargar.')];
-    }
-    else if (c.clave === 'clubes' || c.clave === 'gimnasios') {
-      const capa = estado.capasDatos[claveCapa(c.clave)];
-      const nombre = c.clave === 'clubes' ? 'Club o polideportivo' : 'Gimnasio';
-      if (capa?.features.length) items = [muestra(COLOR[c.clave], `${nombre} · ${numero.format(capa.features.length)} en toda la ciudad`)];
-      else if (capa) items = [esc(capa.disponible ? 'Sin lugares registrados.' : 'Capa sin cargar.')];
-    }
-    else if (['ciclovias', 'ecobici', 'bibliotecas', 'rampas', 'universidades', 'trenes'].includes(c.clave)) {
-      const capa = estado.capasDatos[claveCapa(c.clave)];
-      const nombre = { ciclovias: 'Tramo de ciclovía', ecobici: 'Estación de Ecobici', bibliotecas: 'Biblioteca',
-        universidades: 'Sede de universidad o facultad', trenes: 'Estación de tren (listado de 2019)',
-        rampas: 'Rampa registrada en obras 2011–2016 (no es un inventario)' }[c.clave];
-      if (capa?.features.length) items = [muestra(COLOR[c.clave], nombre)];
-      else if (capa) items = [esc(capa.disponible === false ? 'Capa sin cargar.' : 'Ninguna en esta zona.')];
-    }
-    else if (c.clave === 'recreacion') {
-      const capa = estado.capasDatos[claveCapa(c.clave)];
-      const tipos = new Set((capa?.features || []).map((f) => f.properties.kind));
-      if (tipos.size) items = Object.entries(RECREACION).filter(([k]) => tipos.has(k)).map(([, [, uno, color]]) => muestra(color, uno[0].toUpperCase() + uno.slice(1)));
-      else if (capa) items = [esc(capa.disponible === false ? 'Capa sin cargar.' : 'Ninguno en esta zona.')];
-    }
-    else if (c.clave === 'colectivos') {
-      const capa = estado.capasDatos[claveCapa(c.clave)];
-      if (capa?.features.length) items = [muestra(COLOR.colectivo, `${capa.features.length} ${plural(capa.features.length, 'línea', 'líneas')} · cada color es una línea; tocá una para ver su recorrido completo`)];
-      else if (capa) items = [esc(capa.disponible ? 'Ninguna línea en el recorrido cargado.' : 'Recorridos sin cargar.')];
-    }
-    else if (c.clave === 'riesgo') items = [muestra(COLOR.riesgo, 'Área de prevención')];
-    else if (c.clave === 'ruido') {
-      const umbral = estado.ruido === 'diurno' ? 70 : 65;
-      items = RUIDO.filter(([v]) => v >= umbral).map(muestraRuido);
-      items.push(`<li class="leyenda-nota">Solo se marcan las calles del barrio con ${umbral} dBA o más.</li>`);
-    } else if (c.clave === 'delitos') {
-      const d = estado.delitosDatos;
-      if (!d?.disponible) {
-        bloques.push(`<h3>Delitos registrados</h3><p>${esc(d?.motivo || 'Datos pendientes de carga.')}</p>`);
-        continue;
-      }
-      items = estado.delitos.anio === 'persistencia'
-        ? [muestra(DELITOS[4], 'Zonas del barrio con concentración alta en más de un año')]
-        : [muestra(DELITOS[4], `Zonas del barrio con más hechos registrados en ${estado.delitos.anio}`
-          + (d.celdas.corte ? ` (${d.celdas.corte} o más por celda)` : ''))];
-      if (d.inmueble) items.push(muestra('#6A4FB3', `Pin del aviso · círculos 250, 500 y 1.000 m`));
-      items.push(`<li class="leyenda-nota">${estado.delitos.anio === 'persistencia' ? `Años ${esc((d.anios || []).join(', '))}` : `Año ${esc(estado.delitos.anio)}`} · registros por celda de 200 m, dentro del barrio.</li>`);
-    }
-    const titulo = c.clave === 'ruido' ? `Ruido ${estado.ruido === 'diurno' ? 'de día' : 'de noche'}` : c.nombre;
-    bloques.push(`<h3>${esc(titulo)}</h3>${items.length ? `<ul class="leyenda-items">${items.join('')}</ul>` : ''}`);
-    notas.push(`<li><strong>${esc(titulo)}.</strong> ${esc(NOTAS[c.clave])}</li>`);
+  const { bloques, notas } = leyendaAvisos();
+  for (const c of CAPAS.filter((capa) => estado.capas.has(capa.clave))) {
+    const { bloque, nota } = leyendaCapa(c);
+    bloques.push(bloque);
+    if (nota) notas.push(nota);
   }
   leyenda.innerHTML = bloques.length
     ? `<details class="leyenda-caja"${estado.leyendaCerrada ? '' : ' open'}><summary>Leyenda · ${esc(estado.seleccionado)}</summary>
@@ -2492,6 +2380,138 @@ function renderLeyenda() {
     if (e.target.classList.contains('leyenda-caja')) estado.leyendaCerrada = !e.target.open;
   });
 }
+
+// Leyenda de la vista de todos los barrios: la escala sigue al orden de la lista (avisos, lugar fijo o ruido).
+function leyendaBarrios() {
+  const maximo = Math.max(0, ...estado.barrios.map((b) => b.coincidencias));
+  const escala = escalaBarrios();
+  const gradiente = `<div class="gradiente" style="background:linear-gradient(90deg,${ESCALA_BARRIOS[1]},${ESCALA_BARRIOS[2]})"></div>`;
+  const sinAvisos = `<ul class="leyenda-items">${muestra(ESCALA_BARRIOS[0], 'Sin avisos que encajen')}</ul>`;
+  if (maximo && escala.orden === 'lugar') {
+    return `<h3>Cerca de tu lugar fijo</h3>${gradiente}
+        <div class="gradiente-extremos"><span>A ${metrosTexto(LUGAR_LEJOS_M)} o más</span><span>En el barrio</span></div>
+        <ul class="leyenda-items"><li><span class="chip-muestra chip-lugar-fijo"></span>${esc(lugarActivo().nombre)}</li>
+          ${muestra(ESCALA_BARRIOS[0], 'Sin avisos que encajen')}</ul>
+        <p class="fuente">Distancia en línea recta desde tu lugar fijo hasta el borde de cada barrio con avisos que encajan. Sigue al orden «Más cerca de tu lugar fijo» de la lista.</p>`;
+  }
+  if (maximo && escala.orden === 'ruido' && Number.isFinite(escala.min)) {
+    return `<h3>Menos ruido de noche</h3>${gradiente}
+        <div class="gradiente-extremos"><span>${porcentaje(escala.max)} % ruidoso</span><span>${porcentaje(escala.min)} % ruidoso</span></div>
+        ${sinAvisos}
+        <p class="fuente">Parte del barrio con ${RUIDO_NOCHE_DBA} dBA o más de noche en la calle (celdas de 100 m). Más oscuro: más tranquilo. Mide la calle, no el interior. Sigue al orden «Menos ruido de noche» de la lista.</p>`;
+  }
+  return maximo ? `<h3>Avisos que encajan por barrio</h3>
+      <div class="gradiente" style="background:linear-gradient(90deg,${ESCALA_BARRIOS[1]},${ESCALA_BARRIOS[2]})"></div>
+      <div class="gradiente-extremos"><span>1 aviso</span><span>${maximo} ${plural(maximo, 'aviso', 'avisos')}</span></div>
+      <ul class="leyenda-items">${muestra(ESCALA_BARRIOS[0], 'Sin avisos que encajen')}</ul>
+      <p class="fuente">Cantidad por barrio oficial con tus filtros actuales. Un tono más oscuro indica más avisos, no un mejor barrio.</p>`
+    : '<p class="nota">Ningún barrio tiene avisos que encajen con estos filtros.</p>';
+}
+
+// Bloques de la leyenda para los pines de avisos del barrio: punto publicado o aproximado y, si hay necesidades
+// elegidas, cuáles cumplen. Sin avisos con punto, no hay bloques.
+function leyendaAvisos() {
+  const bloques = [];
+  const notas = [];
+  const conPunto = estado.avisos.filter((a) => a.ubicacion);
+  if (!conPunto.length) return { bloques, notas };
+  const dibujoPin = (hueco) => `<svg class="muestra-pin" viewBox="0 0 22 30" aria-hidden="true">
+      <path d="M11 29 2.85 15.4A9.5 9.5 0 1 1 19.15 15.4Z" fill="${hueco ? '#FFFFFF' : COLOR.aviso}" stroke="${hueco ? COLOR.aviso : '#FFFFFF'}" stroke-width="2"/>
+      <circle cx="11" cy="10.5" r="3.5" fill="${hueco ? COLOR.aviso : '#FFFFFF'}"/></svg>`;
+  const pin = (hueco, etiqueta) => `<li>${dibujoPin(hueco)}${esc(etiqueta)}</li>`;
+  bloques.push(`<h3>Avisos que encajan</h3><ul class="leyenda-items">${pin(false, 'Punto publicado')}${
+    conPunto.some((a) => a.ubicacion === 'aproximada') ? pin(true, 'Aproximado') : ''}</ul>`);
+  const criterios = criteriosPines();
+  if (criterios.length) {
+    const cumplen = conPunto.filter((a) => cumpleNecesidades(a)).length;
+    const r = resumenCumplen();
+    const fuera = r.sinPunto ? `<p class="leyenda-nota"><strong>${r.sinPunto} ${plural(r.sinPunto, 'aviso más cumple', 'avisos más cumplen')}</strong> pero no ${plural(r.sinPunto, 'tiene', 'tienen')} ubicación publicada: ${plural(r.sinPunto, 'está', 'están')} primeros en la pestaña Avisos.</p>`
+      : !r.cumplen ? `<p class="leyenda-nota">${esc(textoNingunoCumple())}</p>` : '';
+    bloques.push(`<h3>Según lo que necesitás</h3><ul class="leyenda-items">
+        <li>${dibujoPin(false)}Fuerte: cumple (${cumplen} de ${conPunto.length} en el mapa)</li>
+        <li><span class="pin-atenuado">${dibujoPin(false)}</span>Tenue: no cumple o el aviso no lo dice</li></ul>
+        ${fuera}<p class="leyenda-nota">Fuerte si: ${esc(criterios.join('; '))}. No se oculta ningún aviso.</p>`);
+  }
+  notas.push(`<li><strong>Avisos.</strong> ${esc(NOTA_AVISOS)}</li>`);
+  return { bloques, notas };
+}
+
+// Bloque y nota de una capa encendida. Una capa sin datos explica por qué; los delitos sin datos no llevan nota.
+function leyendaCapa(c) {
+  if (c.clave !== 'delitos') {
+    const capa = estado.capasDatos[claveCapa(c.clave)];
+    if (!capa || capa.disponible === false || capa.features?.length === 0) {
+      return { bloque: `<h3>${esc(c.nombre)}</h3><p>${!capa ? 'Datos pendientes de carga.' : capa.disponible === false
+        ? 'Capa sin datos disponibles.' : 'Sin elementos registrados en esta capa para la zona consultada.'}</p>`,
+      nota: `<li><strong>${esc(c.nombre)}.</strong> ${esc(NOTAS[c.clave])}</li>` };
+    }
+  } else if (!estado.delitosDatos?.disponible) {
+    return { bloque: `<h3>Delitos registrados</h3><p>${esc(estado.delitosDatos?.motivo || 'Datos pendientes de carga.')}</p>`, nota: null };
+  }
+  const items = (ITEMS_LEYENDA[c.clave] || (() => []))(estado.capasDatos[claveCapa(c.clave)]);
+  const titulo = c.clave === 'ruido' ? `Ruido ${estado.ruido === 'diurno' ? 'de día' : 'de noche'}` : c.nombre;
+  return { bloque: `<h3>${esc(titulo)}</h3>${items.length ? `<ul class="leyenda-items">${items.join('')}</ul>` : ''}`,
+    nota: `<li><strong>${esc(titulo)}.</strong> ${esc(NOTAS[c.clave])}</li>` };
+}
+
+// Muestras de la leyenda por capa: reciben los datos cargados de la capa y devuelven los ítems de la lista.
+const NOMBRES_PUNTOS = { ciclovias: 'Tramo de ciclovía', ecobici: 'Estación de Ecobici', bibliotecas: 'Biblioteca',
+  universidades: 'Sede de universidad o facultad', trenes: 'Estación de tren (listado de 2019)',
+  rampas: 'Rampa registrada en obras 2011–2016 (no es un inventario)' };
+const itemsPuntos = (clave) => (capa) => {
+  if (capa?.features.length) return [muestra(COLOR[clave], NOMBRES_PUNTOS[clave])];
+  return capa ? [esc(capa.disponible === false ? 'Capa sin cargar.' : 'Ninguna en esta zona.')] : [];
+};
+const itemsLugares = (clave, nombre) => (capa) => {
+  if (capa?.features.length) return [muestra(COLOR[clave], `${nombre} · ${numero.format(capa.features.length)} en toda la ciudad`)];
+  return capa ? [esc(capa.disponible ? 'Sin lugares registrados.' : 'Capa sin cargar.')] : [];
+};
+const ITEMS_LEYENDA = {
+  subte: (capa) => [
+    ...[...new Set((capa?.features || []).map((f) => f.properties.line))].sort().map(muestraLinea),
+    `<li><span class="chip-muestra chip-ascensor"></span>Con ascensor informado</li>`,
+  ],
+  verdes: () => [muestra(COLOR.verdes, 'Plaza o parque')],
+  escuelas: () => [muestra(COLOR.escuela, `Escuela de nivel ${estado.nivel}`)],
+  salud: () => [muestra(COLOR.cesac, 'CeSAC'), muestra(COLOR.hospital, 'Hospital')],
+  estacionamiento: (capa) => {
+    if (capa?.features.length) return [muestra(COLOR.estacionamiento, `Garaje comercial · ${numero.format(capa.features.length)} en toda la ciudad`)];
+    return capa ? [esc(capa.disponible ? 'Sin garajes registrados.' : 'Inventario de garajes sin cargar.')] : [];
+  },
+  clubes: itemsLugares('clubes', 'Club o polideportivo'),
+  gimnasios: itemsLugares('gimnasios', 'Gimnasio'),
+  ciclovias: itemsPuntos('ciclovias'),
+  ecobici: itemsPuntos('ecobici'),
+  bibliotecas: itemsPuntos('bibliotecas'),
+  rampas: itemsPuntos('rampas'),
+  universidades: itemsPuntos('universidades'),
+  trenes: itemsPuntos('trenes'),
+  recreacion: (capa) => {
+    const tipos = new Set((capa?.features || []).map((f) => f.properties.kind));
+    if (tipos.size) return Object.entries(RECREACION).filter(([k]) => tipos.has(k)).map(([, [, uno, color]]) => muestra(color, uno[0].toUpperCase() + uno.slice(1)));
+    return capa ? [esc(capa.disponible === false ? 'Capa sin cargar.' : 'Ninguno en esta zona.')] : [];
+  },
+  colectivos: (capa) => {
+    if (capa?.features.length) return [muestra(COLOR.colectivo, `${capa.features.length} ${plural(capa.features.length, 'línea', 'líneas')} · cada color es una línea; tocá una para ver su recorrido completo`)];
+    return capa ? [esc(capa.disponible ? 'Ninguna línea en el recorrido cargado.' : 'Recorridos sin cargar.')] : [];
+  },
+  riesgo: () => [muestra(COLOR.riesgo, 'Área de prevención')],
+  ruido: () => {
+    const umbral = estado.ruido === 'diurno' ? 70 : 65;
+    return [...RUIDO.filter(([v]) => v >= umbral).map(muestraRuido),
+      `<li class="leyenda-nota">Solo se marcan las calles del barrio con ${umbral} dBA o más.</li>`];
+  },
+  delitos: () => {
+    const d = estado.delitosDatos;
+    const items = estado.delitos.anio === 'persistencia'
+      ? [muestra(DELITOS[4], 'Zonas del barrio con concentración alta en más de un año')]
+      : [muestra(DELITOS[4], `Zonas del barrio con más hechos registrados en ${estado.delitos.anio}`
+        + (d.celdas.corte ? ` (${d.celdas.corte} o más por celda)` : ''))];
+    if (d.inmueble) items.push(muestra('#6A4FB3', `Pin del aviso · círculos 250, 500 y 1.000 m`));
+    items.push(`<li class="leyenda-nota">${estado.delitos.anio === 'persistencia' ? `Años ${esc((d.anios || []).join(', '))}` : `Año ${esc(estado.delitos.anio)}`} · registros por celda de 200 m, dentro del barrio.</li>`);
+    return items;
+  },
+};
 
 /* Carga de datos */
 

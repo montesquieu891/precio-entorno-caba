@@ -12,6 +12,7 @@ def modules(flow):
     for item in flow:
         yield item
         yield from (module for route in item.get('routes', []) for module in modules(route['flow']))
+        yield from modules(item.get('onerror', []))
 
 
 class BlueprintTests(unittest.TestCase):
@@ -44,6 +45,19 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(by_id[6]['filter']['conditions'], [[{'a': '{{5.busqueda}}', 'b': '', 'o': 'exist'}]])
         self.assertEqual(by_id[7]['filter']['conditions'],
                          [[{'a': f"{{{{6.`{m.COL['email']}`}}}}", 'b': '', 'o': 'exist'}]])
+
+    def test_a_failed_email_does_not_stop_the_run(self):
+        """Un Gmail con error hacía fallar la ejecución entera, y a los tres errores seguidos Make apaga el escenario
+        (D1). Ahora el correo y el registro en Sheets tienen un manejador que termina en «Ignorar»."""
+        bp = m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@example.com')
+        by_id = {item['id']: item for item in modules(bp['flow'])}
+        team, last = by_id[7]['onerror']
+        self.assertEqual((team['module'], team['mapper']['to']), ('google-email:sendAnEmail', ['equipo@example.com']))
+        self.assertIn('{{5.busqueda}}', team['mapper']['subject'])
+        self.assertEqual(last['module'], 'builtin:Ignore')
+        self.assertEqual([h['module'] for h in by_id[10]['onerror']], ['builtin:Ignore'])
+        ids = [item['id'] for item in modules(bp['flow'])]
+        self.assertEqual(len(ids), len(set(ids)))  # Make rechaza un blueprint con IDs repetidos.
 
     def test_searches_router_separates_signup_confirmation_unsubscribe_and_health(self):
         bp = m.searches_blueprint(123, WEBHOOK_MAKE, 'equipo@example.com')

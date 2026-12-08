@@ -109,37 +109,52 @@ def update(store, out, sites, max_listings, client=None, history=None, echo=prin
         entry = {'operacion': operation, 'carpeta': folder, 'barrido_pedido': full_sweep,
                  **_capture_and_import(store, out, sites, max_listings, client, echo, operation)}
         if infer:
-            # Un fallo de inferencia no invalida una importación o sus alertas ya persistidas.
-            try:
-                if operation != 'venta':
-                    raise ValueError('La inferencia solo admite venta en USD.')
-                import pandas as pd
-                from actores.analytics.src.inferencia import load, predict
-                frame = pd.DataFrame(store.listings())
-                frame = frame[frame['currency'].eq('USD')].copy()
-                frame['agency'] = frame['id'].str.split(':').str[0]
-                predictions = predict(load(), frame)
-                predictions.to_csv(out / 'predicciones.csv', index=False)
-                entry['inferencia'] = {'estado': 'ok', 'avisos': len(predictions),
-                                       'version': predictions['modelo_version'].iloc[0]}
-            except (OSError, ValueError, KeyError) as error:
-                entry['inferencia'] = {'estado': 'error', 'error': str(error)[:300]}
-                echo(f'Error en inferencia: {error}')
+            entry['inferencia'] = _infer(store, out, operation, echo)
     except Exception as error:  # noqa: BLE001 - el fallo se informa, no se oculta
         entry = {'fecha': started, 'operacion': operation, 'carpeta': folder, 'estado': 'error',
                  'error': f'{type(error).__name__}: {error}'[:300], 'alertas': []}
         echo(f"Error en la corrida: {entry['error']}")
     if webhook:
-        kwargs = {'post': post} if post else {}
-        searches = store.searches() if entry['alertas'] else []
-        entry['make'] = make_webhook.send(webhook, make_webhook.payload(entry, CATALOGS[operation], searches),
-                                          **kwargs)
-        echo(f"Make: {'enviado' if entry['make']['enviado'] else 'error ' + str(entry['make'].get('error'))}")
+        entry['make'] = _send_to_make(entry, store, webhook, post, operation, echo)
     if history is not None:
-        history.parent.mkdir(parents=True, exist_ok=True)
-        with history.open('a', encoding='utf-8') as stream:
-            stream.write(json.dumps(entry, ensure_ascii=False) + '\n')
+        _append_history(history, entry)
     return entry
+
+
+def _infer(store, out, operation, echo):
+    """Estima la referencia de publicación de los avisos en USD con el modelo publicado y deja
+    `predicciones.csv` en `out`. Un fallo no invalida la importación ni sus alertas ya persistidas:
+    se devuelve como estado `error`."""
+    try:
+        if operation != 'venta':
+            raise ValueError('La inferencia solo admite venta en USD.')
+        import pandas as pd
+        from actores.analytics.src.inferencia import load, predict
+        frame = pd.DataFrame(store.listings())
+        frame = frame[frame['currency'].eq('USD')].copy()
+        frame['agency'] = frame['id'].str.split(':').str[0]
+        predictions = predict(load(), frame)
+        predictions.to_csv(out / 'predicciones.csv', index=False)
+        return {'estado': 'ok', 'avisos': len(predictions), 'version': predictions['modelo_version'].iloc[0]}
+    except (OSError, ValueError, KeyError) as error:
+        echo(f'Error en inferencia: {error}')
+        return {'estado': 'error', 'error': str(error)[:300]}
+
+
+def _send_to_make(entry, store, webhook, post, operation, echo):
+    """Envía el resumen de la corrida a Make, con las búsquedas si hubo alertas. Devuelve el resultado del envío."""
+    kwargs = {'post': post} if post else {}
+    searches = store.searches() if entry['alertas'] else []
+    sent = make_webhook.send(webhook, make_webhook.payload(entry, CATALOGS[operation], searches), **kwargs)
+    echo(f"Make: {'enviado' if sent['enviado'] else 'error ' + str(sent.get('error'))}")
+    return sent
+
+
+def _append_history(history, entry):
+    """Agrega la corrida al historial: una línea JSON por corrida."""
+    history.parent.mkdir(parents=True, exist_ok=True)
+    with history.open('a', encoding='utf-8') as stream:
+        stream.write(json.dumps(entry, ensure_ascii=False) + '\n')
 
 
 PRUEBAS = ('alertas', 'sin-novedades', 'error')
