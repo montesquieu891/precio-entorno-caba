@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
-from precio_entorno import inmobiliarias, make_escenarios
+from precio_entorno import actor_alertas, inmobiliarias, make_escenarios
 from precio_entorno.actor_alertas import parse_input, publish, run
 from precio_entorno.inmobiliarias import Blocked, PoliteClient, record
 
@@ -56,6 +56,17 @@ class ParseInputTests(unittest.TestCase):
         config = parse_input(defaults | json.loads(body.replace('{{2.text}}', row)))
         self.assertEqual(config['sites'], list(inmobiliarias.DEFAULT_SITES))
         self.assertEqual([s['id'] for s in config['searches']], ['7'])
+
+    def test_schema_limits_and_defaults_match_the_code(self):
+        """El esquema de Apify y `parse_input` repiten límites y valores por defecto: tienen que decir lo mismo."""
+        props = json.loads((ROOT / '.actor/input_schema.json').read_text(encoding='utf-8'))['properties']
+        code = parse_input({'busquedas': SEARCHES, 'autorizacionConfirmada': True})
+        self.assertEqual(props['maxAvisosPorSitio']['default'], code['max_listings'])
+        self.assertEqual(props['maxAvisosPorSitio']['maximum'], actor_alertas.MAX_LISTINGS_PER_SITE)
+        self.assertEqual(props['alertarPrimeraCorrida']['default'], code['alert_first'])
+        self.assertNotIn('default', props['sitios'])  # Vacío = DEFAULT_SITES: el código es la única fuente.
+        self.assertEqual(set(props) - {'busquedas', 'sitios', 'maxAvisosPorSitio', 'alertarPrimeraCorrida',
+                                       'autorizacionConfirmada'}, set(), 'Campo nuevo en el esquema: sumalo acá.')
 
     def test_rejects_unsafe_or_invalid_input(self):
         ok = {'busquedas': SEARCHES, 'autorizacionConfirmada': True}

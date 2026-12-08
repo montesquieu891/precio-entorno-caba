@@ -1,0 +1,76 @@
+# Architecture
+
+Estructura de Lüga y decisiones de arquitectura de la revisión de largo plazo. El detalle técnico de cada pieza (stack, base, Make, Apify) está en [arquitectura.md](arquitectura.md); este archivo registra la regla de dependencias, lo que la viola y lo que se decidió.
+
+## System Context
+
+Lüga compara barrios de CABA con precios de publicación y delitos registrados, guarda búsquedas y avisa por correo cuando aparece un aviso nuevo que encaja. Piezas:
+
+- **Web** (FastAPI en Vercel): `vercel_app` → `api` → `servidor/` y `servidor/rutas/`. Lee las bases SQLite copiadas a `/tmp`.
+- **Alertas**: la web manda el alta a Make; Make la guarda en la planilla; cada 48 h el escenario de alertas corre el Actor de Apify (`actor_main` → `actor_alertas`), que devuelve las alertas en su dataset; Make manda el correo.
+- **Captura local**: `actualizar.py` captura, importa y avisa a Make.
+- **Panel de Streamlit** (`app.py`, `panel/`): importación de datos y pruebas.
+
+Carga: decenas de usuarios. Las cifras y los límites están en PERFORMANCE.md `## Load Reality` y `## Baselines & Budgets`.
+
+## Layer Map & Dependency Rule
+
+Medido el 8/12/2026 con un grafo de importaciones (`ast`) de `precio_entorno/` y `actores/`: **sin ciclos**.
+
+| Capa | Módulos | Depende de |
+|---|---|---|
+| Dominio (sin red, sin framework) | `contrato`, `matching`, `importing`, `descripcion`, `alertas` | nada fuera del dominio |
+| Persistencia | `store` (SQLite, biblioteca estándar) | `descripcion` |
+| Proveedores | `inmobiliarias` + `robots` (scrapling), `make_webhook` (urllib), `apify_*`, `radar`, `badata_poi` (httpx) | dominio |
+| Casos de uso | `actor_alertas`, `actualizar`, `servidor/{barrios,busquedas,delitos,mapa,movilidad}` | dominio, persistencia, proveedores |
+| Entrega | `actor_main` (SDK de Apify), `servidor/aplicacion` y `rutas/` (FastAPI), `vercel_app`, `panel/` (Streamlit) | casos de uso |
+
+Los más estables (Ca alto, Ce bajo): `importing` (Ca 23, I 0,04), `store` (Ca 9, I 0,10), `contrato`, `matching` y `alertas` (Ce 0). Es la dirección correcta: lo que más se usa es lo que menos depende.
+
+**Puntaje (clean-architecture): 7/10.** Se cumplen 4 de las 7 preguntas del diagnóstico: el dominio se prueba sin red ni framework, el grafo no tiene ciclos, SQLite está en un solo módulo y las dependencias se arman en el borde (`contexto`, `vercel_app`, `actor_main`). Fallan: dependencias hacia afuera (V1), casos de uso que nombran HTTP (V3) y el framework fuera del borde (V3). Con V1 y V3 resueltas sube a 9.
+
+| # | Violación | Ubicación | Arreglo | Estado |
+|---|---|---|---|---|
+| V1 | El producto depende de la carpeta de un Actor | `actualizar.py` importa `actores.analytics.src.inferencia` (diferido) | Pasar la inferencia a un módulo compartido del paquete, o que `actualizar` reciba el predictor como parámetro | Anotado: fase 3. Cuidado con C5 de PatternTree (ruta literal del modelo) |
+| V2 | Dominio de las alertas dentro del cliente HTTP de Make; el Actor llevaba ese cliente en su imagen | `make_webhook.py` | `alertas.py` sin red ni proveedor; el Actor ya no copia `make_webhook` | **Hecho** (`db29f20`, `a9a1ae1`) |
+| V3 | Casos de uso que lanzan `HTTPException` y declaran `Query` de FastAPI (22 líneas) | `servidor/{barrios,busquedas,contexto,delitos,mapa,movilidad}.py` | Errores propios del dominio y un solo traductor a HTTP en `aplicacion` | Anotado: baja. FastAPI no se va a cambiar; mejora el diseño, no un riesgo |
+| V4 | Un módulo que conoce todo: Ce 12, I 0,63 | `servidor/contexto.py` | Partir por responsabilidad o esconder detrás de una interfaz más chica | Anotado: fase 3 (módulos profundos) |
+| V5 | La web arrastra al arrancar `radar`, `radar_clasificar`, `entorno` (matplotlib) y `badata_poi` | clausura de `vercel_app` | Medir primero cuánto pesa en el arranque en frío | Anotado: fase 5 (sin medición no se toca) |
+| V6 | `money` repetida con otra firma (sin moneda por defecto) | `panel/sesion.py` y `alertas.py` | Que el panel use `alertas.money` | Anotado: baja |
+
+### Contratos entre archivos
+
+El patrón que causó D1: dos archivos que tienen que decir lo mismo, sin una fuente única ni una prueba que los compare. Cada par tiene ahora su guarda:
+
+| Par | Guarda | Estado |
+|---|---|---|
+| Dockerfile del Actor ↔ lo que importan sus módulos | `test_apify_alertas.test_the_uploaded_modules_import_alone` | Hecho (D1) |
+| `input_schema.json` (`sitios`) ↔ `DEFAULT_SITES` | Sin valor por defecto en el esquema: una sola fuente | Hecho (D1) |
+| Límites y valores por defecto de `input_schema.json` ↔ `parse_input` | `test_actor_alertas.test_schema_limits_and_defaults_match_the_code` | Hecho |
+| Web → escenario de búsquedas → planilla → escenario de alertas → Actor → correo | `test_cadena_make` (resuelve las plantillas de los blueprints, sin red) | Hecho |
+| Lo que carga la web al arrancar ↔ dependencias de Vercel | `test_vercel_app.DependenciasDeVercelTests` | Hecho |
+| `.actor/requirements.txt` ↔ `requirements.txt` | `test_apify_alertas.test_shared_dependencies_have_the_same_version_…` | Hecho |
+| Blueprints publicados en Make ↔ `make_escenarios.py` | `salud.py` vigila que estén activos y válidos, no que sean iguales al código | Anotado: comparar en `salud.py` |
+
+Regla para lo que venga: si un valor vive en dos archivos, o se deja una sola fuente o se agrega una prueba que los compare. Una prueba que solo mira un lado no cuenta.
+
+## Bounded Contexts & Context Map
+
+No se cubrió en esta pasada. Contextos visibles: mercado (avisos y comparables), entorno (delitos, transporte, servicios), búsquedas y alertas, radar editorial (separado por regla del proyecto).
+
+## Domain Glossary (Ubiquitous Language)
+
+No se cubrió en esta pasada.
+
+## Data & Storage Decisions
+
+No se cubrió en esta pasada; queda para la fase 6. Ver arquitectura.md §5.
+
+## Decision Log
+
+| Date | Decision | Why | Alternatives rejected |
+|---|---|---|---|
+| 2026-12-08 | En esta pasada se arreglan los contratos entre archivos y el dominio de las alertas; V1, V3, V4, V5 y V6 quedan anotadas | El dolor declarado son las fallas de Apify y Make, y D1 vino de archivos desfasados | Pasar `servidor/` a errores propios ahora: mejora el diseño sin bajar un riesgo real |
+| 2026-12-08 | El dominio de las alertas pasa a `alertas.py`, sin urllib | El Actor no necesita hablar con Make: devuelve un dataset | Dejarlo en `make_webhook` y copiarlo igual en la imagen |
+| 2026-12-08 | Ningún proveedor se envuelve detrás de una interfaz propia en esta pasada | Make, Apify y scrapling ya están en un módulo cada uno; una interfaz no agrega nada con un solo uso | Un puerto `Notificador` para Make |
+| 2026-12-08 | Un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados | Es la causa raíz de D1 | Revisarlo a mano en cada PR |

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, key, parse_listings
 from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, listing_ids, run_capture
-from precio_entorno.make_webhook import ALERT_FIELDS, group
+from precio_entorno.alertas import ALERT_FIELDS, group
 from precio_entorno.matching import matches
 
 OFFICIAL = frozenset(BARRIOS.values())
