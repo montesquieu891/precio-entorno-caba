@@ -39,6 +39,22 @@ class SourceFilesTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr[-600:])
         self.assertEqual(done.stdout.strip(), 'ok')
 
+    def test_shared_dependencies_have_the_same_version_in_the_image_and_the_product(self):
+        """El Actor corre el mismo código que el producto: si una dependencia está en los dos archivos, misma versión."""
+        def pins(path):
+            found = {}
+            for line in path.read_text(encoding='utf-8').splitlines():
+                spec = line.split('#')[0].split(';')[0].strip()  # Sin comentario ni marcador de entorno.
+                if '==' in spec:
+                    name, version = spec.split('==')
+                    found[name.split('[')[0].strip().lower()] = version.strip()
+            return found
+        root = Path(apify_alertas.ROOT)
+        actor, product = pins(root / '.actor/requirements.txt'), pins(root / 'requirements.txt')
+        self.assertIn('scrapling', set(actor) & set(product))
+        self.assertEqual({n: actor[n] for n in set(actor) & set(product)},
+                         {n: product[n] for n in set(actor) & set(product)})
+
     def test_the_image_carries_no_network_client_for_make(self):
         """El Actor devuelve las alertas en su dataset y Make las lee: no necesita el cliente HTTP de Make."""
         self.assertNotIn('precio_entorno/make_webhook.py', apify_alertas.modules())
