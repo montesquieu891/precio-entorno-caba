@@ -20,7 +20,7 @@ src/
   negocio.py            lectura de negocio de las referencias y cuerpos para Google Sheets
   modelo/               modelo.joblib y evaluacion.json, ya entrenados
   referencias/          delitos_barrio.json: el Mapa del Delito 2025 resumido por barrio
-precio_entorno/         contrato de avisos compartido con Lüga (validación y rasgos de la descripción)
+precio_entorno/         contrato.py: cómo se lee y se valida un aviso, compartido con el resto de Lüga
 .actor/                 actor.json, input_schema.json, Dockerfile y requirements.txt
 ```
 
@@ -40,9 +40,10 @@ El Actor no hace pedidos de red ni lee ni escribe archivos fuera de sus artefact
 
 ## Modelo
 
-`src/inferencia.py` carga `Path(__file__).parent / 'modelo' / 'modelo.joblib'`:
+`src/inferencia.py` carga `Path(__file__).resolve().parent / 'modelo/modelo.joblib'`:
 - si el archivo no está, lanza `FileNotFoundError`;
-- antes de `joblib.load`, controla el SHA-256 y la versión de scikit-learn contra `evaluacion.json`.
+- antes de `joblib.load`, controla el SHA-256 y la versión de scikit-learn contra `evaluacion.json`;
+- junto con el modelo carga su catálogo, `referencias/delitos_barrio.json`: el resumen por barrio con el que el ETL calcula las variables de delitos que el modelo espera.
 
 El Actor **no entrena**. El entrenamiento, la comparación de modelos y la publicación de los artefactos viven en el repositorio del producto:
 - [`entrenamiento/`](https://github.com/montesquieu891/precio-entorno-caba/tree/main/entrenamiento);
