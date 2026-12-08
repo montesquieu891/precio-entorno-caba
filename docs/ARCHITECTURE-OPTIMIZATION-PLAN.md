@@ -41,7 +41,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 | 1 | working-with-legacy-code | done | TESTING.md, TECH-DEBT.md, PERFORMANCE.md | 2026-12-08 |
 | 2 | clean-architecture | done | ARCHITECTURE.md | 2026-12-08 |
 | 3 | software-design-philosophy | done | TECH-DEBT.md | 2026-12-08 |
-| 4 | refactoring-patterns | pending | TECH-DEBT.md, TESTING.md | |
+| 4 | refactoring-patterns | done | TECH-DEBT.md, TESTING.md | 2026-12-08 |
 | 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, PERFORMANCE.md | |
 | 7 | release-it | pending | RELIABILITY.md | |
@@ -65,6 +65,8 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-08 | 2 | Regla: un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados. | Es la causa raíz de D1. |
 | 2026-12-08 | 3 | Se consolidan las monedas por operación (fuente única en el contrato y prueba contra la web), `money` y `Contexto`, que se parte en `Capas`, `Bases` y `Delitos`. Puntaje de 7,5 a 9/10. | Eran las dos preguntas que fallaban: un módulo sin descripción en una oración y una decisión filtrada. |
 | 2026-12-08 | 3 | V1 queda aceptada: la inferencia sigue en `actores/analytics/src`. | Es la única fuente del modelo y C5 exige que el artefacto viva ahí. |
+| 2026-12-08 | 4 | Alcance: Extract Method en `actor_alertas.run` y `actualizar.update`, y `renderLeyenda` partida con un golden master antes. Los bucles anidados de JS (C3) y las listas largas de parámetros quedan anotados. Puntaje de 7 a 8/10. | Son las funciones largas de los caminos críticos. C3 del producto es deuda decidida en la entrevista. |
+| 2026-12-08 | 4 | La CI exige un 90 % de cobertura en los siete módulos críticos. | Hoy nada avisaba si una función nueva entraba sin pruebas. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
@@ -75,5 +77,5 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [ ] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (Claude, al integrar; baja).
 - [ ] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (Claude, fase 7; media).
 - [x] Fase 3 (software-design-philosophy): monedas, `money` y `Contexto` consolidados; V1 aceptada (8/12/2026).
-- [ ] Fase 4 (refactoring-patterns): elegir los smells de los caminos críticos y aplicar una refactorización con nombre por vez (Claude, próxima sesión).
-- [ ] Al cerrar la fase 4, decidir si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).
+- [x] Fase 4 (refactoring-patterns): `run`, `update` y `renderLeyenda` refactorizadas, y piso de cobertura en la CI (8/12/2026).
+- [ ] Fases 1 a 4 terminadas (lo pactado en la entrevista). Decidir si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).
