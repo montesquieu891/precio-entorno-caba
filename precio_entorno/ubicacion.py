@@ -13,6 +13,7 @@ exigiendo precisión declarada (`importing.usable_pin`).
 """
 
 import math
+from itertools import chain
 
 import numpy as np
 
@@ -26,7 +27,7 @@ PUBLICADA, APROXIMADA = 'publicada', 'aproximada'
 def distance_to_polygons_m(lon, lat, shapes):
     """Distancia en metros del punto al borde más cercano (aproximación plana, válida a escala de barrio)."""
     scale = 111_320 * math.cos(math.radians(lat))
-    rings = [ring for polygon in shapes for ring in polygon]
+    rings = chain.from_iterable(shapes)
     return min((distance_to_ring_m(lon, lat, ring, scale) for ring in rings), default=math.inf)
 
 

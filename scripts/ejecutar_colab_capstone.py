@@ -1,6 +1,7 @@
 """Ejecuta el Colab integral en un kernel limpio y guarda sus salidas."""
 
 import argparse
+from itertools import chain
 from pathlib import Path
 
 import nbformat
@@ -34,7 +35,8 @@ def main():
     finally:
         nbformat.write(nb, destination)
         print('Notebook con salidas:', destination, flush=True)
-    errors = [o for c in nb.cells if c.cell_type == 'code' for o in c.outputs if o.output_type == 'error']
+    outputs = chain.from_iterable(c.outputs for c in nb.cells if c.cell_type == 'code')
+    errors = [o for o in outputs if o.output_type == 'error']
     if errors:
         raise RuntimeError(f'La ejecución contiene {len(errors)} errores.')
     print('Ejecución completa sin errores.', flush=True)

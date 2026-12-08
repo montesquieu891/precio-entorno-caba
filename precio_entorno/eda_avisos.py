@@ -99,8 +99,12 @@ def offer(df, rooms=2, min_area=40):
     items = df.rename(columns={'covered_area': 'covered_area'}).to_dict('records')
     rows = []
     for budget in BUDGETS:
-        rows += [offer_row(budget, row) for row in compare_neighborhoods(items, budget, min_area, rooms)]
+        rows += offer_rows(items, budget, min_area, rooms)
     return pd.DataFrame(rows)
+
+
+def offer_rows(items, budget, min_area, rooms):
+    return [offer_row(budget, row) for row in compare_neighborhoods(items, budget, min_area, rooms)]
 
 
 def inconsistencies(df):

@@ -55,33 +55,43 @@ def check_runs(entries, now, operations=OPERATIONS):
     """Problemas de la captura, uno por línea, en el orden en que conviene leerlos."""
     problems = []
     for operation in operations:
-        runs = sorted((e for e in entries if e.get('operacion') == operation), key=lambda e: e['_cuando'])
-        if not runs:
-            problems.append(f'No hay ninguna corrida de {operation} en el historial.')
-            continue
-        finished = [e for e in runs if e.get('estado') in ('ok', 'parcial')]
-        last_ok = finished[-1]['_cuando'] if finished else None
-        if last_ok is None or now - last_ok > timedelta(days=MAX_DAYS):
-            since = f'desde el {last_ok:%d/%m}' if last_ok else 'nunca'
-            problems.append(f'La captura de {operation} no termina bien {since}: revisá la tarea «Actualizar avisos» '
-                            'y que la PC esté prendida.')
-        last = runs[-1]
-        if last.get('estado') == 'error':
-            problems.append(f"La última corrida de {operation} ({last['_cuando']:%d/%m %H:%M}) falló: "
-                            f"{last.get('error') or 'sin detalle'}")
-        recent = runs[-STOPPED_RUNS:]
-        if len(recent) == STOPPED_RUNS:
-            sites = set.intersection(*({s for s, v in (e.get('sitios') or {}).items() if v != 'completo'}
-                                       for e in recent))
-            for site in sorted(sites):
-                reason = recent[-1]['sitios'][site].split(':', 1)[0]
-                problems.append(f'{site} lleva {STOPPED_RUNS} o más corridas de {operation} sin completarse '
-                                f'({reason}).')
-        stale = (finished[-1].get('frescura') or {}) if finished else {}
-        if stale.get('porcentaje_sin_ver', 0) > MAX_STALE_PCT:
-            problems.append(f"En {operation}, {stale['porcentaje_sin_ver']} % de los avisos vigentes no se ven hace "
-                            f"más de {stale.get('dias', 21)} días: la web no los muestra.")
+        problems += check_operation(entries, now, operation)
     return problems
+
+
+def check_operation(entries, now, operation):
+    """Problemas de la captura de una operación."""
+    runs = sorted((e for e in entries if e.get('operacion') == operation), key=lambda e: e['_cuando'])
+    if not runs:
+        return [f'No hay ninguna corrida de {operation} en el historial.']
+    problems = []
+    finished = [e for e in runs if e.get('estado') in ('ok', 'parcial')]
+    last_ok = finished[-1]['_cuando'] if finished else None
+    if last_ok is None or now - last_ok > timedelta(days=MAX_DAYS):
+        since = f'desde el {last_ok:%d/%m}' if last_ok else 'nunca'
+        problems.append(f'La captura de {operation} no termina bien {since}: revisá la tarea «Actualizar avisos» '
+                        'y que la PC esté prendida.')
+    last = runs[-1]
+    if last.get('estado') == 'error':
+        problems.append(f"La última corrida de {operation} ({last['_cuando']:%d/%m %H:%M}) falló: "
+                        f"{last.get('error') or 'sin detalle'}")
+    recent = runs[-STOPPED_RUNS:]
+    if len(recent) == STOPPED_RUNS:
+        sites = set.intersection(*map(incomplete_sites, recent))
+        for site in sorted(sites):
+            reason = recent[-1]['sitios'][site].split(':', 1)[0]
+            problems.append(f'{site} lleva {STOPPED_RUNS} o más corridas de {operation} sin completarse '
+                            f'({reason}).')
+    stale = (finished[-1].get('frescura') or {}) if finished else {}
+    if stale.get('porcentaje_sin_ver', 0) > MAX_STALE_PCT:
+        problems.append(f"En {operation}, {stale['porcentaje_sin_ver']} % de los avisos vigentes no se ven hace "
+                        f"más de {stale.get('dias', 21)} días: la web no los muestra.")
+    return problems
+
+
+def incomplete_sites(entry):
+    """Sitios que no terminaron completos en una corrida."""
+    return {s for s, v in (entry.get('sitios') or {}).items() if v != 'completo'}
 
 
 def check_make(scenarios):

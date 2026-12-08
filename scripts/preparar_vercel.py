@@ -11,7 +11,7 @@ despliegue porque el autor del commit no es miembro del proyecto.
 - Datos: las bases reales (copiadas con la API de respaldo de SQLite, consistentes aunque estén abiertas),
   las capas del mapa, el catálogo de cocheras, los CSV anuales del Mapa del Delito y el radar. No se copian `.env`, crudos de
   captura ni la app de Streamlit.
-- Índice de delitos: se arma dentro del paquete (`data/local/indice_delitos.pickle`), porque en Vercel el disco es de
+- Índice de delitos: se arma dentro del paquete (`data/local/indice_delitos.json`), porque en Vercel el disco es de
   solo lectura y sin él cada arranque relee los CSV.
 - Conserva `.vercel/`, donde la CLI guarda a qué proyecto está vinculada la carpeta.
 
@@ -26,6 +26,7 @@ import sqlite3
 import subprocess
 import sys
 import tarfile
+from itertools import chain
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,7 +78,8 @@ def export_code(out):
 
 
 def copy_data(out):
-    paths = [path for folder, pattern in DATA.items() for path in (ROOT / folder).glob(pattern) if path.is_file()]
+    found = chain.from_iterable((ROOT / folder).glob(pattern) for folder, pattern in DATA.items())
+    paths = [path for path in found if path.is_file()]
     for path in paths:
         target = out / path.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -101,7 +103,7 @@ def build_crime_index(out):
     """
     codigo = ('import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; '
               'from precio_entorno import concentracion as c; o = Path(sys.argv[1]); '
-              "i = c.load_index(c.source_paths(o / 'data/raw'), o / 'data/local/indice_delitos.pickle'); "
+              "i = c.load_index(c.source_paths(o / 'data/raw'), o / 'data/local/indice_delitos.json'); "
               'print(len(i.events))')
     eventos = subprocess.run([sys.executable, '-I', '-c', codigo, str(out)], capture_output=True, text=True, check=True)
     print(f'Índice de delitos armado: {int(eventos.stdout.strip()):,} registros'.replace(',', '.'))

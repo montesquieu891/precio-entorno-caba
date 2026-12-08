@@ -32,7 +32,7 @@ class Contexto:
         self.demo_path, self.real_path = demo_path, real_path
         self.entorno_dir = Path(entorno_dir or ROOT / 'data/processed/entorno')
         # El índice de delitos armado se guarda solo con los CSV de siempre; con otra carpeta (las pruebas), no.
-        self.crime_index_file = ROOT / 'data/local/indice_delitos.pickle' if raw_dir is None else None
+        self.crime_index_file = ROOT / 'data/local/indice_delitos.json' if raw_dir is None else None
         self.raw_dir = Path(raw_dir or ROOT / 'data/raw')
         self.web_dir = Path(web_dir or ROOT / 'web')
         self.radar_dir = Path(radar_dir or radar.RADAR_DIR)

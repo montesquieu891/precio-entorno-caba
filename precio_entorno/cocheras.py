@@ -14,6 +14,16 @@ from .importing import BARRIOS, key
 DEFAULT = Path(__file__).resolve().parents[1] / 'data/local/cocheras.json'
 
 
+def picked(row, names):
+    """Los campos pedidos de la fila; falla con KeyError si falta alguno."""
+    return {name: row[name] for name in names}
+
+
+def all_text(item, names):
+    """Si cada campo es un texto no vacío."""
+    return all(isinstance(item[k], str) and item[k].strip() for k in names)
+
+
 def validate(rows):
     if not isinstance(rows, list):
         raise ValueError('El catálogo debe ser una lista de avisos.')
@@ -21,9 +31,9 @@ def validate(rows):
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError('Cada aviso debe ser un objeto JSON.')
-        item = {name: row[name] for name in ('id', 'fuente', 'barrio', 'precio', 'moneda', 'url', 'capturado')}
+        item = picked(row, ('id', 'fuente', 'barrio', 'precio', 'moneda', 'url', 'capturado'))
         item['barrio'] = BARRIOS[key(item['barrio'])]
-        if not all(isinstance(item[k], str) and item[k].strip() for k in ('id', 'fuente', 'url')):
+        if not all_text(item, ('id', 'fuente', 'url')):
             raise ValueError('ID, fuente y enlace son obligatorios.')
         if item['moneda'] not in ('ARS', 'USD') or row.get('periodicidad') != 'mensual':
             raise ValueError('Se requiere precio mensual en ARS o USD.')

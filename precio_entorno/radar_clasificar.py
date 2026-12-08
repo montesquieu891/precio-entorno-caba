@@ -13,6 +13,7 @@ Qué produce para cada nota:
 import re
 import unicodedata
 from datetime import date, timedelta
+from itertools import chain, repeat
 
 from .importing import BARRIOS
 
@@ -85,7 +86,7 @@ def _compilar():
         formas = [_patron(nombre)] + VARIANTES.get(nombre, [])
         if nombre == 'La Boca':
             formas = [r'[Ll]a\s+Boca(?!\s+Juniors)']
-        patrones += [(forma, (nombre,), None) for forma in formas]
+        patrones += zip(formas, repeat((nombre,)), repeat(None))
     for alias, barrios in ALIAS.items():
         patrones.append((_patron(alias), barrios, None))
     for alias, motivo in AMBIGUAS.items():
@@ -120,8 +121,12 @@ def menciones(texto):
     usado = bytearray(len(texto))
     out = []
     for regex, barrios, motivo in PATRONES:
-        out += [(m.start(), m.group(0), barrios, motivo) for m in _coincidencias_libres(regex, texto, usado)]
+        out += _hallazgos(_coincidencias_libres(regex, texto, usado), barrios, motivo)
     return sorted(out)
+
+
+def _hallazgos(coincidencias, barrios, motivo):
+    return [(m.start(), m.group(0), barrios, motivo) for m in coincidencias]
 
 
 def _coincidencias_libres(regex, texto, usado):
@@ -187,7 +192,7 @@ def _menciones_de_oracion(oracion):
 
 def _contar_oracion(estado, items, es_cabeza, zona):
     """Anota las menciones de una oración: ambiguas aparte y, si no, barrios en foco o contados."""
-    subtitulos = {b for _, bs, m, _, s in items if s and not m for b in bs}
+    subtitulos = set(chain.from_iterable(bs for _, bs, m, _, s in items if s and not m))
     if subtitulos and not es_cabeza:
         estado['seccion'] = subtitulos
     for encontrado, barrios, motivo, compara, subtitulo in items:
@@ -218,7 +223,8 @@ def barrios_de(titular, bajada, texto):
     zona = alcance(titular, bajada, texto)
     estado = {'cuenta': {}, 'foco': set(), 'nombrados': set(), 'ambiguas': [], 'seccion': None}
     partes = ((titular, True), (bajada, True), (texto, False))
-    for oracion, es_cabeza in [(oracion, es_cabeza) for parte, es_cabeza in partes for oracion in oraciones(parte)]:
+    marcadas = list(chain.from_iterable(zip(oraciones(parte), repeat(es_cabeza)) for parte, es_cabeza in partes))
+    for oracion, es_cabeza in marcadas:
         _contar_oracion(estado, _menciones_de_oracion(oracion), es_cabeza, zona)
     cuenta, foco, nombrados, ambiguas = estado['cuenta'], estado['foco'], estado['nombrados'], estado['ambiguas']
     # Si el titular ya nombra un barrio, otro barrio necesita más menciones propias para ser foco.
@@ -254,12 +260,16 @@ TEMA_NOMBRE = {clave: nombre for clave, nombre, _ in TEMAS} | {'otros': 'otros t
 _TEMAS = [(clave, re.compile(regex)) for clave, _, regex in TEMAS]
 
 
+def _puntaje(regex, partes):
+    """Coincidencias del tema en cada parte (hasta 5), pesadas por la parte."""
+    return sum(min(len(regex.findall(t)), 5) * peso for t, peso in partes)
+
+
 def tema_de(titular, bajada, texto, hay_apertura=False):
     if hay_apertura:
         return 'aperturas'
     partes = [(plano(titular).lower(), 4), (plano(bajada).lower(), 2), (plano(texto).lower(), 1)]
-    puntos = {clave: sum(min(len(r.findall(t)), 5) * peso for t, peso in partes) for clave, r in _TEMAS
-              if clave != 'aperturas'}
+    puntos = {clave: _puntaje(r, partes) for clave, r in _TEMAS if clave != 'aperturas'}
     mejor = max(puntos, key=lambda k: puntos[k]) if puntos else None
     return mejor if mejor and puntos[mejor] > 0 else 'otros'
 
@@ -373,7 +383,8 @@ def _limpiar_nombre(nombre, entre_comillas=False):
 
 def _nombre_local(oracion):
     regexes = (NOMBRE_ENTRE_COMILLAS, NOMBRE_TRAS_LOCAL, NOMBRE_ANTES_VERBO)
-    for regex, m in ((regex, m) for regex in regexes for m in regex.finditer(oracion)):
+    hallados = chain.from_iterable(zip(repeat(regex), regex.finditer(oracion)) for regex in regexes)
+    for regex, m in hallados:
         nombre = _limpiar_nombre(m.group(1), regex is NOMBRE_ENTRE_COMILLAS)
         if nombre:
             return nombre
@@ -392,10 +403,15 @@ def _direccion(oracion):
     return None
 
 
+def _barrios_asignados(oracion):
+    """Barrios de las menciones de la oración que no quedaron sin asignar."""
+    return list(chain.from_iterable(bs for _, _, bs, motivo in menciones(oracion) if not motivo))
+
+
 def aperturas(titular, bajada, texto, publicado):
     """Aperturas de locales en la nota. Cada una: tipo, local, dirección, barrio y fecha del hecho."""
     todas = oraciones(titular) + oraciones(bajada) + oraciones(texto)
-    out = []
+    out, claves = [], set()
     for i, oracion in enumerate(todas):
         baja = oracion.lower()
         if not LOCAL.search(baja) and not NOMBRE_ENTRE_COMILLAS.search(oracion):
@@ -411,14 +427,15 @@ def aperturas(titular, bajada, texto, publicado):
         else:  # Presente: lo decide la fecha, si la hay.
             tipo = 'anuncio' if fecha and fecha > publicado else 'reportada'
         verificable = fecha is not None and (tipo == 'anuncio' or fecha <= publicado)
-        cercanas = [b for _, _, bs, motivo in menciones(oracion) if not motivo for b in bs]
+        cercanas = _barrios_asignados(oracion)
         if not cercanas and i:
-            cercanas = [b for _, _, bs, motivo in menciones(todas[i - 1]) if not motivo for b in bs]
+            cercanas = _barrios_asignados(todas[i - 1])
         hecho = {'tipo': tipo, 'local': _nombre_local(oracion), 'direccion': _direccion(oracion),
                  'barrio': cercanas[0] if len(set(cercanas)) == 1 else None,
                  'fecha_hecho': fecha.isoformat() if verificable else None}
         clave = (hecho['tipo'], clave_texto(hecho['local']), clave_texto(hecho['direccion']))
-        if not any((h['tipo'], clave_texto(h['local']), clave_texto(h['direccion'])) == clave for h in out):
+        if clave not in claves:
+            claves.add(clave)
             out.append(hecho)
     # Una mención genérica («abrió una heladería») sobra si la nota identifica una apertura del mismo tipo.
     identificadas = {h['tipo'] for h in out if h['local'] or h['direccion']}

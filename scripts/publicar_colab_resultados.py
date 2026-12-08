@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import re
+from itertools import chain
 from pathlib import Path
 
 import nbformat
@@ -39,7 +40,8 @@ def publish(source, destination):
     code = [cell for cell in notebook.cells if cell.cell_type == 'code']
     if not code or any(cell.execution_count is None for cell in code):
         raise ValueError('La fuente debe tener todas sus celdas ejecutadas.')
-    if any(output.output_type == 'error' for cell in code for output in cell.outputs):
+    outputs = chain.from_iterable(cell.outputs for cell in code)
+    if any(output.output_type == 'error' for output in outputs):
         raise ValueError('La fuente contiene errores de ejecución.')
     required = {'benchmark', 'comparacion', 'residuos', 'subgrupos', 'interpretacion',
                 'anexo-validacion-temporal'}
@@ -67,8 +69,9 @@ Para repetir el análisis, hace falta el paquete privado `capstone_bundle.zip`. 
     table = summary[summary.model.isin(models) & summary.scope.eq('edificio')].sort_values('mae')
     if len(table) != 5:
         raise ValueError('Se requieren las cinco familias del escenario edificio.')
+    benchmark_outputs = chain.from_iterable(cell.outputs for cell in notebook.cells if cell.id == 'benchmark')
     benchmark_text = '\n'.join(str(output.get('text', '')) + str(output.get('data', {}).get('text/plain', ''))
-                               for cell in notebook.cells if cell.id == 'benchmark' for output in cell.outputs)
+                               for output in benchmark_outputs)
     for row in table.itertuples():
         if f'{row.mae:.6f}' not in benchmark_text:
             raise ValueError(f'La fuente ejecutada no coincide con el reporte: {row.model}')
@@ -101,7 +104,8 @@ La utilidad del ranking y el ahorro de tiempo requieren una revisión con la inm
         'tipo': 'ejecucion_historica_con_salidas_agregadas',
     }
     nbformat.validate(notebook)
-    images = sum('image/png' in output.get('data', {}) for cell in code for output in cell.outputs)
+    outputs = chain.from_iterable(cell.outputs for cell in code)
+    images = sum('image/png' in output.get('data', {}) for output in outputs)
     if images != 9:
         raise ValueError(f'Se esperaban nueve figuras; se encontraron {images}.')
     destination.parent.mkdir(parents=True, exist_ok=True)

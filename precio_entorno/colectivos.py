@@ -14,6 +14,7 @@ import math
 import re
 import zipfile
 from collections import defaultdict
+from itertools import chain, repeat
 from pathlib import Path
 
 import numpy as np
@@ -55,8 +56,13 @@ def densify(coords, step_m=STEP_M):
         dx = (x1 - x0) * 111_320 * math.cos(math.radians(y0))
         dy = (y1 - y0) * 111_320
         parts = max(1, int(math.hypot(dx, dy) // step_m))
-        out.extend((x0 + (x1 - x0) * k / parts, y0 + (y1 - y0) * k / parts) for k in range(1, parts + 1))
+        out += between(x0, y0, x1, y1, parts)
     return out
+
+
+def between(x0, y0, x1, y1, parts):
+    """`parts` puntos equiespaciados del tramo, sin el inicial y con el final."""
+    return [(x0 + (x1 - x0) * k / parts, y0 + (y1 - y0) * k / parts) for k in range(1, parts + 1)]
 
 
 def simplify(coords, tolerance=TOLERANCE_DEG):
@@ -87,6 +93,30 @@ def simplify(coords, tolerance=TOLERANCE_DEG):
     return points[keep].tolist()
 
 
+def ordered(sequence):
+    """(lon, lat) de un recorrido en el orden de `shape_pt_sequence`."""
+    return [(lon, lat) for _, lon, lat in sorted(sequence)]
+
+
+def cells_in(points, bbox):
+    """Puntos dentro del rectángulo, redondeados a ~10 m."""
+    west, south, east, north = bbox
+    return {(round(x, 4), round(y, 4)) for x, y in points if west <= x <= east and south <= y <= north}
+
+
+def barrios_crossed(cells, located):
+    return {located[cell] for cell in cells if located[cell]}
+
+
+def located_shapes(shapes, shape_barrios):
+    """Recorridos de la línea que pasan por algún barrio."""
+    return [s for s in shapes if s in shape_barrios]
+
+
+def rounded_path(coords):
+    return [[round(x, DECIMALS), round(y, DECIMALS)] for x, y in coords]
+
+
 def build(zip_path, barrios):
     """Devuelve {línea: {barrios, ramales, recorrido}} para las líneas que pasan por CABA.
 
@@ -105,13 +135,12 @@ def build(zip_path, barrios):
     west, south, east, north = barrios.bbox
     shape_coords, shape_cells = {}, {}
     for shape_id, sequence in points.items():
-        coords = [(lon, lat) for _, lon, lat in sorted(sequence)]
+        coords = ordered(sequence)
         if len(coords) < 2:
             continue
         # Puntos densificados dentro del rectángulo de CABA, redondeados a ~10 m: muchas líneas
         # comparten calles, así que cada punto se ubica en un barrio una sola vez.
-        cells = {(round(x, 4), round(y, 4)) for x, y in densify(coords)
-                 if west <= x <= east and south <= y <= north}
+        cells = cells_in(densify(coords), (west, south, east, north))
         if cells:
             shape_coords[shape_id] = coords
             shape_cells[shape_id] = cells
@@ -119,25 +148,25 @@ def build(zip_path, barrios):
     located = dict(zip(unique, barrios.of(unique))) if unique else {}
     shape_barrios = {}
     for shape_id, cells in shape_cells.items():
-        crossed = {located[cell] for cell in cells if located[cell]}
+        crossed = barrios_crossed(cells, located)
         if crossed:
             shape_barrios[shape_id] = crossed
 
     lines = {}
     for route_id, route in routes.items():
-        mine = [s for s in shapes_of[route_id] if s in shape_barrios]
+        mine = located_shapes(shapes_of[route_id], shape_barrios)
         if not mine:
             continue
         name = line_name(route['route_short_name'])
         line = lines.setdefault(name, {'barrios': set(), 'ramales': set(), 'shapes': set()})
         line['ramales'].add(route['route_desc'].strip() or route['route_short_name'])
         line['shapes'].update(mine)
-        line['barrios'].update(*(shape_barrios[shape_id] for shape_id in mine))
+        line['barrios'].update(*map(shape_barrios.get, mine))
 
     result = {}
     for name in sorted(lines, key=line_order):
         line = lines[name]
-        paths = distinct_paths(shape_coords[shape_id] for shape_id in sorted(line['shapes']))
+        paths = distinct_paths(map(shape_coords.get, sorted(line['shapes'])))
         result[name] = {'barrios': sorted(line['barrios']), 'ramales': sorted(line['ramales']), 'recorrido': paths}
     return result
 
@@ -146,7 +175,7 @@ def distinct_paths(coords_list):
     """Trazados simplificados y redondeados, sin repetir los que tienen mismos extremos y largo."""
     paths, seen = [], set()
     for coords in coords_list:
-        path = [[round(x, DECIMALS), round(y, DECIMALS)] for x, y in simplify(coords)]
+        path = rounded_path(simplify(coords))
         signature = (tuple(path[0]), tuple(path[-1]), len(path))
         if signature not in seen:
             seen.add(signature)
@@ -169,7 +198,7 @@ def clip(paths, bbox):
     Se conservan los segmentos cuyo rectángulo se superpone con el del barrio, así que una avenida
     recta que lo cruza sin vértices adentro también aparece. Los segmentos contiguos forman un tramo.
     """
-    return [piece for path in paths for piece in pieces_in(path, bbox)]
+    return list(chain.from_iterable(pieces_in(path, bbox) for path in paths))
 
 
 def pieces_in(path, bbox):
@@ -208,7 +237,7 @@ def barrio_features(lines, barrio, bbox):
 def by_barrio(lines):
     """{barrio: [líneas ordenadas]} a partir del resultado de `build`."""
     out = defaultdict(list)
-    pairs = [(barrio, name) for name, line in lines.items() for barrio in line['barrios']]
+    pairs = chain.from_iterable(zip(line['barrios'], repeat(name)) for name, line in lines.items())
     for barrio, name in pairs:
         out[barrio].append(name)
     return {barrio: sorted(names, key=line_order) for barrio, names in out.items()}

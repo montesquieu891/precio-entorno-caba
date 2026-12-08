@@ -25,14 +25,44 @@ def shared_groups(a, b):
     return len(set(a['grupo']) & set(b['grupo']))
 
 
+def inner_shared_groups(train):
+    """Grupos compartidos en cada partición interna (3 folds) de un entrenamiento."""
+    inner = GroupKFold(3).split(train, groups=train['grupo'])
+    return [shared_groups(train.iloc[i], train.iloc[j]) for i, j in inner]
+
+
+def by_column(oof, col):
+    """Métricas por modelo, alcance y valor de `col`."""
+    blocks = oof.groupby(['model', 'scope', col])
+    return pd.DataFrame([{'model': m, 'scope': s, col: value, **bm.scores(block).to_dict()}
+                         for (m, s, value), block in blocks])
+
+
+def model_configurations():
+    """Parámetros y grilla de búsqueda de cada familia, en los dos escenarios."""
+    return {scope: specs_summary(bm.model_specs(extended)) for scope, extended in [('base', False), ('edificio', True)]}
+
+
+def specs_summary(specs):
+    return {name: {'parametros': params_of(model), 'busqueda': grid} for name, (model, grid) in specs.items()}
+
+
+def params_of(model):
+    return {k: repr(v) for k, v in model.get_params().items()}
+
+
+def table_row(row):
+    """Fila de tabla Markdown; los decimales con 3 cifras."""
+    return '| ' + ' | '.join(f'{v:.3f}' if isinstance(v, (float, np.floating)) else str(v) for v in row) + ' |'
+
+
 def verify_splits(data):
     checks = []
     seen = []
     for fold, (a, b) in enumerate(GroupKFold(5).split(data, groups=data['grupo']), 1):
         train, test = data.iloc[a], data.iloc[b]
         overlaps = shared_groups(train, test)
-        inner = GroupKFold(3).split(train, groups=train['grupo'])
-        inner_overlaps = [shared_groups(train.iloc[i], train.iloc[j]) for i, j in inner]
+        inner_overlaps = inner_shared_groups(train)
         if overlaps or any(inner_overlaps):
             raise ValueError('Se detectaron grupos compartidos entre particiones.')
         checks.append({'fold': fold, 'n_train': len(train), 'n_test': len(test),
@@ -82,8 +112,7 @@ def run(bundle_path, output, evidence):
     fits.to_csv(evidence / 'ajustes.csv', index=False)
     summary.to_csv(evidence / 'resumen.csv', index=False)
     for col in ['agency', 'neighborhood']:
-        blocks = oof.groupby(['model', 'scope', col])
-        table = pd.DataFrame([{'model': m, 'scope': s, col: value, **bm.scores(block).to_dict()} for (m, s, value), block in blocks])
+        table = by_column(oof, col)
         table.to_csv(evidence / f'por_{col}.csv', index=False)
     families = list(bm.model_specs(False))
     best = summary[summary['model'].isin(families)].sort_values('mae').iloc[0]
@@ -99,10 +128,7 @@ def run(bundle_path, output, evidence):
         'familias': families, 'objetivo_ajuste': 'log(precio_publicado_usd_por_m2_cubierto)',
         'criterio_seleccion': 'MAE en USD/m² en validación interna agrupada de tres folds',
         'particiones': checks, 'semilla_estimadores': bm.SEED, 'bootstrap_grupos_repeticiones': 600,
-        'configuraciones': {scope: {name: {'parametros': {k: repr(v) for k, v in model.get_params().items()},
-                                          'busqueda': grid}
-                                     for name, (model, grid) in bm.model_specs(extended).items()}
-                            for scope, extended in [('base', False), ('edificio', True)]},
+        'configuraciones': model_configurations(),
         'mejor_observado': {'model': best['model'], 'scope': best['scope'], 'mae': float(best['mae'])},
         'segundos_totales': time.perf_counter() - started,
         'alcance': 'Validación anidada dentro de una captura. La elección de familia sobre OOF requiere confirmación futura.',
@@ -115,7 +141,7 @@ def run(bundle_path, output, evidence):
              'Resultados externos por aviso; pérdidas en USD/m² de publicación. Dos escenarios y tres referencias.', '',
              '| ' + ' | '.join(columns) + ' |', '| ' + ' | '.join(['---'] * len(columns)) + ' |']
     for row in display.itertuples(index=False, name=None):
-        lines.append('| ' + ' | '.join(f'{v:.3f}' if isinstance(v, (float, np.floating)) else str(v) for v in row) + ' |')
+        lines.append(table_row(row))
     lines += ['', 'El desvío entre folds no es un intervalo de confianza. Los intervalos emparejados condicionales '
               'a errores OOF están en resumen.csv. Los ajustes y advertencias se conservan en ajustes.csv.',
               '', 'No mezclar estas métricas con la evaluación 80/20 del prototipo operativo: usan otra especificación.']

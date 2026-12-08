@@ -4,13 +4,14 @@ Radios geodésicos acumulativos sobre el pin publicado y grilla fija de 200 m.
 La persistencia es una regla exploratoria reproducible, no un test estadístico.
 """
 
+import json
 import math
 import os
-import pickle
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 
 from . import importing
@@ -62,39 +63,51 @@ class Event:
 
 
 def load_index(paths, cache_file=None):
-    """CrimeIndex de los CSV, guardado en `cache_file` para no volver a leerlos en cada arranque.
+    """CrimeIndex de los CSV, guardado en `cache_file` (JSON) para no volver a leerlos en cada arranque.
 
-    Leer los dos CSV anuales (37 MB) lleva unos 8 s; el índice guardado se carga en medio segundo. Se vuelve a
+    Leer los dos CSV anuales (37 MB) lleva unos 8 s; el índice guardado se carga en menos de un segundo. Se vuelve a
     armar si cambia un CSV (nombre, fecha o tamaño) o el código que los interpreta. El archivo es local y lo escribe
-    esta misma función: no se comparte ni se versiona (data/local/ está fuera de Git).
+    esta misma función: no se comparte ni se versiona (data/local/ está fuera de Git). Es JSON: leerlo
+    nunca ejecuta código.
     """
     paths = tuple(Path(p) for p in paths)
-    signature = index_signature(paths)
+    signature = json.loads(json.dumps(index_signature(paths)))
     if cache_file is not None:
-        try:
-            with open(cache_file, 'rb') as stream:
-                if pickle.load(stream) == signature:  # la firma va primero: no se lee el índice si no sirve
-                    return pickle.load(stream)
-        except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError, TypeError, ValueError):
-            pass
+        saved = read_saved(cache_file, signature)
+        if saved is not None:
+            return saved
     index = CrimeIndex(paths)
     if cache_file is not None:
-        cache_file = Path(cache_file)
-        partial = cache_file.with_name(cache_file.name + '.parcial')
-        try:
-            cache_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(partial, 'wb') as stream:
-                pickle.dump(signature, stream, protocol=pickle.HIGHEST_PROTOCOL)
-                pickle.dump(index, stream, protocol=pickle.HIGHEST_PROTOCOL)
-            os.replace(partial, cache_file)
-        except OSError:
-            # Sin disco escribible (Vercel monta el paquete como solo lectura) el índice sirve igual desde memoria.
-            # Borrar el parcial también puede fallar ahí: no tiene que tirar abajo el pedido.
-            try:
-                partial.unlink(missing_ok=True)
-            except OSError:
-                pass
+        write_saved(Path(cache_file), signature, index)
     return index
+
+
+def read_saved(cache_file, signature):
+    """El índice guardado si su firma (la primera línea) coincide; si no, o si el archivo no sirve, None."""
+    try:
+        with open(cache_file, encoding='utf-8') as stream:
+            if json.loads(stream.readline()) != signature:  # la firma va primero: no se lee el índice si no sirve
+                return None
+            return CrimeIndex.from_saved(json.loads(stream.readline()))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def write_saved(cache_file, signature, index):
+    """Guarda firma e índice en dos líneas JSON, con reemplazo atómico."""
+    partial = cache_file.with_name(cache_file.name + '.parcial')
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(partial, 'w', encoding='utf-8') as stream:
+            stream.write(json.dumps(signature) + '\n' + json.dumps(index.saved(), separators=(',', ':')) + '\n')
+        os.replace(partial, cache_file)
+    except OSError:
+        # Sin disco escribible (Vercel monta el paquete como solo lectura) el índice sirve igual desde memoria.
+        # Borrar el parcial también puede fallar ahí: no tiene que tirar abajo el pedido.
+        try:
+            partial.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def index_signature(paths):
@@ -139,6 +152,17 @@ def radius_summary(totals, year, radius, kind):
     return {'anio': year, 'radio_m': radius, 'tipo': kind, **values, 'total': sum(values.values())}
 
 
+def threshold(grid):
+    """Umbral de persistencia de un año: el quintil superior de las celdas con registros, y al menos 5 hechos."""
+    positive = sorted(n for n in grid.values() if n > 0)
+    return max(5, positive[max(0, math.ceil(len(positive) * .8) - 1)]) if positive else 5
+
+
+def radii_hits(event, distance):
+    """Hechos del evento en cada radio acumulativo que lo alcanza."""
+    return {(event.year, r, event.kind, event.band): event.count for r in RADIOS if distance <= r}
+
+
 class CrimeIndex:
     def __init__(self, paths):
         self.events, self.sources = [], []
@@ -151,6 +175,23 @@ class CrimeIndex:
         if not self.years:
             raise ValueError('No hay registros válidos con fecha y barrio en las fuentes locales.')
         self._grids = {}
+
+    def saved(self):
+        """Lo que hace falta para rearmar el índice sin releer los CSV: eventos, fuentes, meses y calidad."""
+        return {'eventos': [astuple(event) for event in self.events], 'fuentes': self.sources,
+                'meses': {str(year): sorted(months) for year, months in self.months.items()},
+                'calidad': dict(self.quality)}
+
+    @classmethod
+    def from_saved(cls, data):
+        index = cls.__new__(cls)
+        index.events = [Event(*row) for row in data['eventos']]
+        index.sources = data['fuentes']
+        index.months = defaultdict(set, {int(year): set(months) for year, months in data['meses'].items()})
+        index.quality = Counter(data['calidad'])
+        index.years = sorted(index.months)
+        index._grids = {}
+        return index
 
     def _load(self, path, seen):
         """Agrega los robos y hurtos de un archivo del Mapa del Delito y anota la calidad de sus filas."""
@@ -169,7 +210,7 @@ class CrimeIndex:
             if None in raw:
                 self.quality['descartadas'] += 1
                 continue
-            row = {names[k]: v for k, v in raw.items()}
+            row = dict(zip(map(names.__getitem__, raw), raw.values()))
             try:
                 day = crime_date(value(row, 'fecha'))
                 year, month = int(day[:4]), int(day[5:7])
@@ -210,12 +251,16 @@ class CrimeIndex:
             for event in self.events:
                 if (kind == 'todos' or event.kind == kind) and (band == 'todas' or event.band == band):
                     grids[event.year][event.cell] += event.count
-            thresholds = {}
-            for year, grid in grids.items():
-                positive = sorted(n for n in grid.values() if n > 0)
-                thresholds[year] = max(5, positive[max(0, math.ceil(len(positive) * .8) - 1)]) if positive else 5
+            thresholds = {year: threshold(grid) for year, grid in grids.items()}
             self._grids[signature] = grids, thresholds
         return self._grids[signature]
+
+    def _cell(self, cell, lon, lat, grids, thresholds, complete, year):
+        """Hechos de una celda por año y los años en que quedó en el quintil superior."""
+        counts = {y: grids[y].get(cell, 0) for y in self.years}
+        high_years = [y for y in complete if counts[y] >= thresholds[y]]
+        return {'lon': lon, 'lat': lat, 'hechos': counts.get(year, 0) if year else sum(counts.values()),
+                'por_anio': counts, 'anios_altos': high_years, 'persistente': len(high_years) >= 2}
 
     def analyze(self, bbox, listing=None, radius=500, kind='todos', band='todas', year=None):
         if radius not in RADIOS or kind not in ('todos', 'robo', 'hurto') or band not in (
@@ -238,18 +283,14 @@ class CrimeIndex:
                     continue
             elif not (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]):
                 continue
-            counts = {y: grids[y].get(cell, 0) for y in self.years}
-            high_years = [y for y in complete if counts[y] >= thresholds[y]]
-            cells.append({'lon': lon, 'lat': lat, 'hechos': counts.get(year, 0) if year else sum(counts.values()),
-                          'por_anio': counts, 'anios_altos': high_years,
-                          'persistente': len(high_years) >= 2})
+            cells.append(self._cell(cell, lon, lat, grids, thresholds, complete, year))
         summaries = []
         if pin:
             totals = Counter()
             for event in self.events:
                 distance = distance_m(listing['longitude'], listing['latitude'], event.lon, event.lat)
-                totals.update({(event.year, r, event.kind, event.band): event.count for r in RADIOS if distance <= r})
-            combinations = [(y, r, k) for y in self.years for r in RADIOS for k in ('robo', 'hurto')]
+                totals.update(radii_hits(event, distance))
+            combinations = product(self.years, RADIOS, ('robo', 'hurto'))
             summaries = [radius_summary(totals, y, r, k) for y, r, k in combinations]
         return {'disponible': True, 'anios': self.years, 'anio': year, 'radio_m': radius,
                 'tipo': kind, 'franja': band, 'celda_m': CELL_M, 'fuentes': self.sources,

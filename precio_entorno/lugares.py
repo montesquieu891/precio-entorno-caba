@@ -25,6 +25,12 @@ import numpy as np
 
 from .entorno import inside, polygons
 
+
+def dentro(lon, lat, formas):
+    """Si el punto cae en alguno de los polígonos del barrio."""
+    punto = np.array([[lon, lat]], float)
+    return any(inside(punto, forma)[0] for forma in formas)
+
 ROOT = Path(__file__).resolve().parents[1]
 URL = 'https://places.googleapis.com/v1/places:searchText'
 # Pedir rating y userRatingCount lleva la búsqueda al nivel Text Search Enterprise.
@@ -173,7 +179,7 @@ class Lugares:
             nota, resenas = p.get('rating'), p.get('userRatingCount')
             if not (isinstance(lat, (int, float)) and isinstance(lon, (int, float))):
                 continue
-            if not any(inside(np.array([[lon, lat]], float), forma)[0] for forma in formas):
+            if not dentro(lon, lat, formas):
                 continue
             if not isinstance(nota, (int, float)) or not isinstance(resenas, int):
                 continue

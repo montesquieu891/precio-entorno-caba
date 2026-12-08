@@ -140,6 +140,16 @@ def fold_mae(name, train, test, numeric, categorical, features, seed):
     return metrics(test['precio_m2'].to_numpy(), pred)['mae']
 
 
+def test_metrics(y_test, pred):
+    """Métricas en la partición de prueba, con el sufijo `_prueba`."""
+    return {f'{k}_prueba': v for k, v in metrics(y_test, pred).items()}
+
+
+def cv_maes(name, df, splits, numeric, categorical, features, seed):
+    """MAE de un modelo en cada fold de la validación cruzada agrupada."""
+    return [fold_mae(name, df.iloc[a], df.iloc[b], numeric, categorical, features, seed) for a, b in splits]
+
+
 def compare(df, seed=42, folds=5, control_agency=False):
     """MAE, RMSE y R² de los seis modelos y de los comparables en la misma partición."""
     numeric, categorical = feature_sets(df, control_agency)
@@ -158,17 +168,17 @@ def compare(df, seed=42, folds=5, control_agency=False):
     cv_ref = [metrics(df.iloc[b]['precio_m2'].to_numpy(), comparables(df.iloc[a], df.iloc[b])[0])['mae']
               for a, b in splits]
     rows.append({'modelo': 'comparables', 'familia': 'referencia', 'estimador': 'mediana barrio y ambientes',
-                 'mae_entrenamiento': None, **{f'{k}_prueba': v for k, v in metrics(y_test, reference).items()},
+                 'mae_entrenamiento': None, **test_metrics(y_test, reference),
                  'mae_cv_medio': float(np.mean(cv_ref)), 'mae_cv_desvio': float(np.std(cv_ref, ddof=1)),
                  'segundos': None})
     for name, (family, estimator) in MODELS.items():
         start = time.perf_counter()
         pred_train, pred_test = fit_predict(name, train, test, numeric, categorical, features, seed)
         seconds = time.perf_counter() - start
-        cv = [fold_mae(name, df.iloc[a], df.iloc[b], numeric, categorical, features, seed) for a, b in splits]
+        cv = cv_maes(name, df, splits, numeric, categorical, features, seed)
         rows.append({'modelo': name, 'familia': family, 'estimador': estimator,
                      'mae_entrenamiento': metrics(y_train, pred_train)['mae'],
-                     **{f'{k}_prueba': v for k, v in metrics(y_test, pred_test).items()},
+                     **test_metrics(y_test, pred_test),
                      'mae_cv_medio': float(np.mean(cv)), 'mae_cv_desvio': float(np.std(cv, ddof=1)),
                      'segundos': seconds})
     table = pd.DataFrame(rows)

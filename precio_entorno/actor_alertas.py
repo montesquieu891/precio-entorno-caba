@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, key, parse_listings
-from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, run_capture
+from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, listing_ids, run_capture
 from precio_entorno.make_webhook import ALERT_FIELDS, group
 from precio_entorno.matching import matches
 
@@ -121,7 +121,8 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None):
     items, new_seen = [], {}
     with tempfile.TemporaryDirectory() as temp:
         base = Path(workdir or temp)
-        for operation in sorted({s['operation'] for s in searches}):
+        operations = sorted({s['operation'] for s in searches})
+        for operation in operations:
             previous = seen.get(operation)
             known = frozenset(previous or ())
             op = summary['operaciones'][operation] = {'linea_base': previous is None and not config['alert_first']}
@@ -135,12 +136,12 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None):
                 summary['estado'], summary['error'] = 'error', op['error']
                 echo(f'{operation}: error · {op["error"]}')
                 continue
-            sites_status = {s: v['estado'] for s, v in log['sitios'].items()}
-            if any(v != 'completo' for v in sites_status.values()) and summary['estado'] == 'ok':
+            sites_status = site_states(log)
+            if incomplete(sites_status) and summary['estado'] == 'ok':
                 summary['estado'] = 'parcial'
             fresh = _fresh(listings, known)
             # Se guardan también los IDs descartados, para no volver a pedir su ficha en cada corrida.
-            new_seen[operation] = sorted(known | {r['listing_id'] for r in raw})
+            new_seen[operation] = sorted(known.union(listing_ids(raw)))
             op.update(sitios=sites_status, leidos=report.read, validos=len(listings), descartados=report.discarded,
                       nuevos=len(fresh))
             if op['linea_base']:
@@ -149,8 +150,28 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None):
             found_items = _search_items(operation, searches, fresh)
             items += found_items
             summary['busquedas_con_avisos'] += len(found_items)
-            summary['alertas'] += sum(len(item['alertas']) for item in found_items)
+            summary['alertas'] += alert_count(found_items)
     return items, new_seen, summary
+
+
+def site_states(log):
+    return {s: v['estado'] for s, v in log['sitios'].items()}
+
+
+def incomplete(sites_status):
+    """Si algún sitio no terminó completo (bloqueado o con error)."""
+    return any(v != 'completo' for v in sites_status.values())
+
+
+def alert_count(items):
+    return sum(len(item['alertas']) for item in items)
+
+
+def _found(fresh, search):
+    """Alertas de los avisos nuevos que cumplen la búsqueda."""
+    return [_alert(l, search) for l in fresh if l['neighborhood'] == search['neighborhood']
+            and matches(l, search['budget'], search['min_area'], search['rooms'], search['currency'],
+                        search['or_more'])]
 
 
 def _fresh(listings, known):
@@ -166,10 +187,9 @@ def _fresh(listings, known):
 def _search_items(operation, searches, fresh):
     """Un ítem por cada búsqueda de la operación que tiene avisos nuevos que la cumplen."""
     items = []
-    for search in (s for s in searches if s['operation'] == operation):
-        found = [_alert(l, search) for l in fresh if l['neighborhood'] == search['neighborhood']
-                 and matches(l, search['budget'], search['min_area'], search['rooms'], search['currency'],
-                             search['or_more'])]
+    mine = [s for s in searches if s['operation'] == operation]
+    for search in mine:
+        found = _found(fresh, search)
         if found:
             summary_item, = group(found, [search])
             items.append({'operacion': operation, **summary_item, 'alertas': found})

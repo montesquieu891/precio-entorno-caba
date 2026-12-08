@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha1
+from itertools import chain
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -172,7 +173,7 @@ class Cliente:
                     raise Restringido(f'{url} respondió HTTP {estado}.')
                 if estado == 404:
                     raise NoEncontrado(f'{url} respondió HTTP 404.')
-                if estado == 200 and any(m in texto[:5000].lower() for m in CHALLENGE):
+                if estado == 200 and es_desafio(texto):
                     raise Restringido(f'{url} respondió con un desafío anti-robots.')
                 if estado == 200:
                     return texto
@@ -217,11 +218,22 @@ def _local(etiqueta):
     return etiqueta.rsplit('}', 1)[-1]
 
 
+def es_desafio(texto):
+    """Si la página es un desafío anti-robots en lugar del contenido."""
+    cabeza = texto[:5000].lower()
+    return any(m in cabeza for m in CHALLENGE)
+
+
+def _campos(nodos):
+    """Texto de cada nodo XML por su nombre sin espacio de nombres."""
+    return {_local(h.tag): (h.text or '').strip() for h in nodos}
+
+
 def parse_rss(texto):
     """Ítems de un RSS: dirección, titular y fecha. No lee content:encoded."""
     items = []
     for item in _xml(texto).iter('item'):
-        campos = {_local(h.tag): (h.text or '').strip() for h in item}
+        campos = _campos(item)
         if campos.get('link'):
             items.append({'url': canonica(campos['link']), 'titular': html_lib.unescape(campos.get('title', '')),
                           'fecha': fecha_iso(campos.get('pubDate'))})
@@ -231,7 +243,7 @@ def parse_rss(texto):
 def parse_urlset(texto):
     out = []
     for nodo in _xml(texto):
-        campos = {_local(h.tag): (h.text or '').strip() for h in nodo.iter()}
+        campos = _campos(nodo.iter())
         if campos.get('loc'):
             out.append((campos['loc'], fecha_iso(campos.get('lastmod') or campos.get('publication_date'))))
     return out
@@ -261,12 +273,13 @@ def _jsonld(texto):
 
 def _articulo_en(candidatos):
     """El primer bloque JSON-LD que declara ser una nota; None si no hay."""
-    for c in candidatos:
-        tipo = c.get('@type') if isinstance(c, dict) else None
-        tipos = tipo if isinstance(tipo, list) else [tipo]
-        if any(t in ('NewsArticle', 'Article', 'ReportageNewsArticle', 'AnalysisNewsArticle') for t in tipos):
-            return c
-    return None
+    return next(filter(_es_nota, candidatos), None)
+
+
+def _es_nota(candidato):
+    tipo = candidato.get('@type') if isinstance(candidato, dict) else None
+    tipos = tipo if isinstance(tipo, list) else [tipo]
+    return any(t in ('NewsArticle', 'Article', 'ReportageNewsArticle', 'AnalysisNewsArticle') for t in tipos)
 
 
 def _meta(texto, nombre):
@@ -299,8 +312,39 @@ def _listar_sitemap(cliente, fuente, url, desde):
         if modificado and dia(modificado) < desde:
             cierre_anterior = max(filter(None, (cierre_anterior, dia(modificado))))
             continue
-        items += [{'url': canonica(direccion), 'titular': None, 'fecha': fecha} for direccion, fecha in parse_urlset(cliente.get(loc))]
+        items += _items_urlset(cliente.get(loc))
     return [i for i in items if i['url'].startswith(fuente.prefijo)], cierre_anterior
+
+
+def _items_urlset(texto):
+    return [{'url': canonica(direccion), 'titular': None, 'fecha': fecha} for direccion, fecha in parse_urlset(texto)]
+
+
+def _listar_rss_paginado(cliente, url, desde):
+    """Hasta 6 páginas del RSS, hasta que no traiga nada nuevo o llegue a notas anteriores al período."""
+    items, vistas, desplazamiento = [], set(), 0
+    for _ in range(6):
+        pagina = parse_rss(cliente.get(f'{url}&from={desplazamiento}' if desplazamiento else url))
+        nuevos = _no_vistos(pagina, vistas)
+        if not nuevos:
+            break
+        items += nuevos
+        desplazamiento += len(pagina)
+        antigua = _mas_antigua(pagina)
+        if antigua and antigua < desde:
+            break
+    return items
+
+
+def _no_vistos(pagina, vistas):
+    """Ítems con URL todavía no leída. Las URL leídas se guardan en `vistas`, que crece con cada página."""
+    nuevos = [i for i in pagina if i['url'] not in vistas]
+    vistas.update(i['url'] for i in nuevos)
+    return nuevos
+
+
+def _mas_antigua(items):
+    return min((dia(i['fecha']) for i in items if i['fecha']), default=None)
 
 
 def _listar(cliente, fuente, tipo, url, desde):
@@ -308,19 +352,7 @@ def _listar(cliente, fuente, tipo, url, desde):
     if tipo == 'rss':
         items = parse_rss(cliente.get(url))
     elif tipo == 'rss_paginado':
-        items, vistas, desplazamiento = [], set(), 0
-        for _ in range(6):
-            pagina = parse_rss(cliente.get(f'{url}&from={desplazamiento}' if desplazamiento else url))
-            # Las URL ya leídas se guardan en un set que crece con cada página, en lugar de rearmarlo por ítem.
-            nuevos = [i for i in pagina if i['url'] not in vistas]
-            if not nuevos:
-                break
-            items += nuevos
-            vistas.update(i['url'] for i in nuevos)
-            desplazamiento += len(pagina)
-            fechas = [dia(i['fecha']) for i in pagina if i['fecha']]
-            if fechas and min(fechas) < desde:
-                break
+        items = _listar_rss_paginado(cliente, url, desde)
     elif tipo == 'sitemap_noticias':
         # Cada archivo del índice cubre una semana que termina en su lastmod. Se leen los que terminan
         # dentro del período o después; el primero que termina antes prueba que la cobertura es completa.
@@ -412,7 +444,7 @@ def recolectar_fuente(fuente, desde, hasta, cliente, directorio, reclasificar=Fa
 
     nuevas, fallidas, fuera, ya_guardadas = 0, 0, 0, 0
     if listados_ok:
-        conocidas = {u for n in datos['notas'].values() for u in n['urls_vistas']}
+        conocidas = set(chain.from_iterable(n['urls_vistas'] for n in datos['notas'].values()))
         for url, item in sorted(candidatos.items()):
             fecha_listado = dia(item['fecha'])
             # El listado puede traer la fecha de modificación: se mira un día de margen a cada lado.
@@ -549,10 +581,15 @@ def _sumar_nota(barrios, nota, vista):
         _fila_barrio(barrios, b)['incidentales'] += 1
 
 
+def _original_de(nota, originales):
+    """La nota original de la que `nota` es una republicación (titular casi idéntico), o None."""
+    return next((o for o in originales if _parecidos(o['titular'], nota['titular'])), None)
+
+
 def boletin(directorio=RADAR_DIR, desde=None):
     """Arma el radar del período: notas por barrio, aperturas reportadas y estado de cada fuente."""
     archivos = {clave: cargar(directorio, clave) for clave in FUENTES}
-    periodos = sorted({p for d in archivos.values() for p in d['periodos']}, reverse=True)
+    periodos = sorted(set(chain.from_iterable(d['periodos'] for d in archivos.values())), reverse=True)
     if not periodos:
         return {'disponible': False, 'motivo': 'El radar todavía no se ejecutó. Corré python -m precio_entorno.radar.',
                 'aviso': AVISO}
@@ -560,12 +597,12 @@ def boletin(directorio=RADAR_DIR, desde=None):
     inicio = date.fromisoformat(clave)
     fin = max(date.fromisoformat(d['periodos'][clave]['hasta']) for d in archivos.values() if clave in d['periodos'])
 
-    todas = sorted((n for d in archivos.values() for n in d['notas'].values() if n.get('fecha_publicacion')),
-                   key=lambda n: (n['fecha_publicacion'], n['url']))
+    guardadas = chain.from_iterable(d['notas'].values() for d in archivos.values())
+    todas = sorted((n for n in guardadas if n.get('fecha_publicacion')), key=lambda n: (n['fecha_publicacion'], n['url']))
     # Republicaciones: titulares casi idénticos. La primera publicación es la original.
     originales, republicadas = [], {}
     for nota in todas:
-        original = next((o for o in originales if _parecidos(o['titular'], nota['titular'])), None)
+        original = _original_de(nota, originales)
         if original:
             republicadas.setdefault(original['url'], []).append(nota)
         else:
@@ -580,7 +617,7 @@ def boletin(directorio=RADAR_DIR, desde=None):
     # Aperturas: se agrupan por local y dirección en todas las notas guardadas; cuentan si la fecha
     # verificable de la apertura cae en el período.
     grupos, cobertura = {}, []
-    for nota in originales + [r for rs in republicadas.values() for r in rs]:
+    for nota in originales + list(chain.from_iterable(republicadas.values())):
         _anotar_aperturas(nota, grupos, cobertura, inicio, fin)
     aperturas = []
     for grupo in grupos.values():
@@ -600,7 +637,7 @@ def boletin(directorio=RADAR_DIR, desde=None):
                                                     'incidentales': 0})['aperturas'].append(apertura)
     filas = sorted(barrios.values(), key=lambda b: clasif.plano(b['barrio']))
 
-    fuentes = []
+    fuentes, por_fuente = [], Counter(n['fuente'] for n in en_periodo)
     for clave_fuente, fuente in FUENTES.items():
         registro = archivos[clave_fuente]['periodos'].get(clave)
         fuentes.append({
@@ -610,7 +647,7 @@ def boletin(directorio=RADAR_DIR, desde=None):
             'recolectado_en': registro.get('recolectado_en') if registro else None,
             'ultimo_intento': registro.get('ultimo_intento') if registro else None,
             'cobertura_desde': registro.get('cobertura_desde') if registro else None,
-            'notas': sum(n['fuente'] == clave_fuente for n in en_periodo),
+            'notas': por_fuente[clave_fuente],
         })
     intentos = [f['ultimo_intento']['fecha'] for f in fuentes if f.get('ultimo_intento')]
     return {

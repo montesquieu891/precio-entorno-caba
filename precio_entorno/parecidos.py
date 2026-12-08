@@ -94,12 +94,17 @@ def escalas(tabla):
     """
     salida = {nombre: {} for nombre in tabla}
     for clave in CAPAS:
-        transformar = (lambda v: v) if clave in ('ruido', 'riesgo') else math.log1p
-        con_dato = {n: transformar(v[clave]) for n, v in tabla.items() if v.get(clave) is not None}
+        con_dato = transformados(tabla, clave)
         if not con_dato:
             continue
         poner_escala(salida, clave, con_dato)
     return salida
+
+
+def transformados(tabla, clave):
+    """Valores de la capa en los barrios con dato; las densidades en escala logarítmica."""
+    transformar = (lambda v: v) if clave in ('ruido', 'riesgo') else math.log1p
+    return {n: transformar(v[clave]) for n, v in tabla.items() if v.get(clave) is not None}
 
 
 def poner_escala(salida, clave, con_dato):
@@ -124,39 +129,47 @@ def parecidos(barrio, filas, prefs=(), nivel='primario', cantidad=SUGERIDOS):
     pesos = {clave: PESO_ELEGIDO if clave in prefs else 1 for clave in CAPAS}
     candidatos = []
     for nombre, mios in rango.items():
-        if nombre == barrio:
-            continue
-        comunes = [c for c in CAPAS if c in mios and c in rango[barrio]]
-        if not comunes:
-            continue
-        diferencias = {c: mios[c] - rango[barrio][c] for c in comunes}
-        distancia = sum(pesos[c] * abs(d) for c, d in diferencias.items()) / sum(pesos[c] for c in comunes)
-        candidatos.append((distancia, nombre, diferencias))
+        candidato = comparar(nombre, mios, rango[barrio], pesos) if nombre != barrio else None
+        if candidato:
+            candidatos.append(candidato)
     candidatos.sort(key=lambda x: (x[0], x[1]))
     con_avisos = [c for c in candidatos if por_nombre[c[1]].get('coincidencias')]
     elegidos = (con_avisos + [c for c in candidatos if c not in con_avisos])[:cantidad]
 
-    salida = []
-    for _, nombre, diferencias in elegidos:
-        fila = por_nombre[nombre]
-        ajeno, propio = tabla[nombre], tabla[barrio]
-        cerca = sorted((c for c, d in diferencias.items()
-                        if abs(d) <= CERCA and parecido_de_verdad(c, ajeno[c], propio[c])),
-                       key=lambda c: (-pesos[c], abs(diferencias[c])))[:3]
-        lejos = sorted((c for c, d in diferencias.items() if abs(d) >= LEJOS),
-                       key=lambda c: (-pesos[c], -abs(diferencias[c])))[:2]
-        mediana = fila.get('mediana')
-        base = origen.get('mediana')
-        salida.append({
-            'barrio': nombre,
-            'coincidencias': fila.get('coincidencias', 0),
-            'avisos': fila.get('avisos', 0),
-            'mediana': mediana,
-            'diferencia_mediana': mediana - base if mediana is not None and base is not None else None,
-            'parecido_en': [{'capa': c, 'texto': frase(c, CAPAS[c][0], propio[c], ajeno[c], barrio, nivel, 'y')}
-                            for c in cerca],
-            'diferencias': [{'capa': c, 'texto': frase(c, (CAPAS[c][1] if diferencias[c] > 0 else CAPAS[c][2]).capitalize(),
-                                                       propio[c], ajeno[c], barrio, nivel, 'contra')}
-                            for c in lejos],
-        })
-    return salida
+    contexto = {'barrio': barrio, 'origen': origen, 'tabla': tabla, 'pesos': pesos, 'nivel': nivel}
+    return [sugerencia(nombre, diferencias, por_nombre[nombre], contexto) for _, nombre, diferencias in elegidos]
+
+
+def comparar(nombre, mios, base, pesos):
+    """(distancia, nombre, diferencias por capa) frente al barrio de origen, o None si no comparten capas."""
+    comunes = [c for c in CAPAS if c in mios and c in base]
+    if not comunes:
+        return None
+    diferencias = {c: mios[c] - base[c] for c in comunes}
+    distancia = sum(pesos[c] * abs(d) for c, d in diferencias.items()) / sum(pesos[c] for c in comunes)
+    return distancia, nombre, diferencias
+
+
+def sugerencia(nombre, diferencias, fila, contexto):
+    """Un barrio sugerido: en qué se parece al de origen, en qué difiere y su mediana de publicación."""
+    barrio, nivel, pesos = contexto['barrio'], contexto['nivel'], contexto['pesos']
+    ajeno, propio = contexto['tabla'][nombre], contexto['tabla'][barrio]
+    cerca = sorted((c for c, d in diferencias.items()
+                    if abs(d) <= CERCA and parecido_de_verdad(c, ajeno[c], propio[c])),
+                   key=lambda c: (-pesos[c], abs(diferencias[c])))[:3]
+    lejos = sorted((c for c, d in diferencias.items() if abs(d) >= LEJOS),
+                   key=lambda c: (-pesos[c], -abs(diferencias[c])))[:2]
+    mediana = fila.get('mediana')
+    base = contexto['origen'].get('mediana')
+    return {
+        'barrio': nombre,
+        'coincidencias': fila.get('coincidencias', 0),
+        'avisos': fila.get('avisos', 0),
+        'mediana': mediana,
+        'diferencia_mediana': mediana - base if mediana is not None and base is not None else None,
+        'parecido_en': [{'capa': c, 'texto': frase(c, CAPAS[c][0], propio[c], ajeno[c], barrio, nivel, 'y')}
+                        for c in cerca],
+        'diferencias': [{'capa': c, 'texto': frase(c, (CAPAS[c][1] if diferencias[c] > 0 else CAPAS[c][2]).capitalize(),
+                                                   propio[c], ajeno[c], barrio, nivel, 'contra')}
+                        for c in lejos],
+    }

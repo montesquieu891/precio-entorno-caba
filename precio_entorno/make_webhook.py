@@ -95,26 +95,32 @@ def group(alerts, searches=()):
     groups = {}
     for alert in alerts:
         groups.setdefault(alert['busqueda'], []).append(alert)
-    result = []
-    for search_id, items in groups.items():
-        search = known.get(search_id)
-        description = describe_search(search) if search else f'Búsqueda {search_id}'
-        noun = 'aviso nuevo' if len(items) == 1 else 'avisos nuevos'
-        rows = ''.join(f'<li>{html.escape(_line(a))} {_link(a.get("url"))}</li>' for a in items)
-        result.append({
-            'busqueda': search_id, 'descripcion': description, 'cantidad': len(items),
-            'asunto': f'{len(items)} {noun} · {description}',
-            'texto': '\n'.join(f"- {_line(a)}\n  {a.get('url') or ''}" for a in items),
-            'html': (f'<p><strong>{html.escape(description)}</strong></p><ul>{rows}</ul>'
-                     '<p>Precios de publicación, no tasaciones.</p>'),
-            'avisos': [a['aviso'] for a in items],
-        })
-    return result
+    return [search_email(search_id, items, known.get(search_id)) for search_id, items in groups.items()]
+
+
+def search_email(search_id, items, search):
+    """Asunto, texto y HTML del correo de una búsqueda con sus avisos nuevos."""
+    description = describe_search(search) if search else f'Búsqueda {search_id}'
+    noun = 'aviso nuevo' if len(items) == 1 else 'avisos nuevos'
+    rows = ''.join(f'<li>{html.escape(_line(a))} {_link(a.get("url"))}</li>' for a in items)
+    return {
+        'busqueda': search_id, 'descripcion': description, 'cantidad': len(items),
+        'asunto': f'{len(items)} {noun} · {description}',
+        'texto': '\n'.join(f"- {_line(a)}\n  {a.get('url') or ''}" for a in items),
+        'html': (f'<p><strong>{html.escape(description)}</strong></p><ul>{rows}</ul>'
+                 '<p>Precios de publicación, no tasaciones.</p>'),
+        'avisos': [a['aviso'] for a in items],
+    }
+
+
+def alert_row(alert):
+    """Solo los campos de una alerta que viajan a Make."""
+    return {k: alert.get(k) for k in ALERT_FIELDS}
 
 
 def payload(entry, catalog, searches=()):
     """Cuerpo de una corrida: estado, conteos, alertas sueltas (una fila cada una) y alertas por búsqueda."""
-    alerts = [{k: a.get(k) for k in ALERT_FIELDS} for a in entry.get('alertas', [])]
+    alerts = [alert_row(a) for a in entry.get('alertas', [])]
     sites = entry.get('sitios') or {}
     return {
         'tipo': 'corrida', 'fecha': entry['fecha'], 'operacion': entry.get('operacion'), 'catalogo': catalog,
