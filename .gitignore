@@ -17,3 +17,6 @@ artifacts/ui-audit/
 .taste-skill/
 .codex-attachments/
 .agents/skills/ui-ux-pro-max/
+
+# Datos de coverage.py (la CI mide la cobertura mínima de los módulos críticos)
+.coverage
