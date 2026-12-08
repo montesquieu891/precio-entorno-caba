@@ -14,11 +14,10 @@ CITYWIDE = {'estacionamiento': 'garaje', 'clubes': 'club', 'gimnasios': 'gimnasi
 # Capas de puntos recortadas al barrio, con el tipo que lleva cada punto.
 POINT_KINDS = {'ecobici': 'ecobici', 'bibliotecas': 'biblioteca', 'rampas': 'rampa', 'universidades': 'universidad',
                'trenes': 'tren'}
-LAYER_CACHE_SIZE = 300
 
 
 def neighborhood_shapes(ctx):
-    return ctx.layers_or_503()['barrios']
+    return ctx.capas.required()['barrios']
 
 
 def hospital_row(h):
@@ -30,7 +29,7 @@ def hospital_row(h):
 def hospitals(ctx):
     """Hospitales de toda la ciudad para elegir un lugar fijo. Se manda la lista completa: la elección de la
     persona (que puede revelar un tratamiento) queda en su navegador y no viaja en ningún pedido."""
-    data = ctx.layers_or_503()
+    data = ctx.capas.required()
     rows = [hospital_row(h) for h in data['puntos'].get('hospitales', [])
             if h.get('lon') is not None and h.get('lat') is not None]
     return {'hospitales': sorted(rows, key=lambda r: r['nombre'])}
@@ -81,21 +80,17 @@ def build_layer(data, name, barrio, bbox, nivel, ruido):
 
 
 def cached_layer(ctx, data, name, barrio, bbox, nivel, ruido):
-    """Las capas no cambian entre pedidos: se guardan por versión de las capas, barrio y variante, ya convertidas a
-    JSON (convertir cientos de KB en cada pedido era lo que más tardaba)."""
-    key = ('capa', ctx.cache.get('stamp'), name, None if name in CITYWIDE else barrio,
-           nivel if name == 'escuelas' else None, ruido if name == 'ruido' else None)
-    if key not in ctx.layer_cache:
-        if len(ctx.layer_cache) >= LAYER_CACHE_SIZE:
-            ctx.layer_cache.pop(next(iter(ctx.layer_cache)))
-        ctx.layer_cache[key] = json.dumps(build_layer(data, name, barrio, bbox, nivel, ruido),
-                                          ensure_ascii=False, separators=(',', ':'))
-    return ctx.layer_cache[key]
+    """Una capa ya convertida a JSON. La variante dice de qué depende: las de toda la ciudad no dependen del barrio,
+    y solo escuelas y ruido tienen opciones."""
+    variant = (name, None if name in CITYWIDE else barrio, nivel if name == 'escuelas' else None,
+               ruido if name == 'ruido' else None)
+    return ctx.capas.rendered(variant, lambda: json.dumps(build_layer(data, name, barrio, bbox, nivel, ruido),
+                                                          ensure_ascii=False, separators=(',', ':')))
 
 
 def map_layers(ctx, barrio, capas, nivel, ruido):
     ctx.check_barrio(barrio)
-    data = ctx.layers_or_503()
+    data = ctx.capas.required()
     bbox = entorno.bbox_of(data['barrios'], barrio)
     unknown = [name for name in capas if name not in LAYER_KEYS]
     if unknown:
@@ -111,5 +106,5 @@ def news_radar(ctx, periodo):
 
 
 def sources(ctx):
-    data = ctx.layers()
+    data = ctx.capas.data()
     return data['fuentes'] if data else {'generado': None, 'fuentes': []}

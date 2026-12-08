@@ -33,7 +33,7 @@ def parking_row(row, distance):
 
 def parking_locations(ctx, barrio, punto):
     ctx.check_barrio(barrio)
-    points = (ctx.layers() or {}).get('puntos', {})
+    points = (ctx.capas.data() or {}).get('puntos', {})
     candidates = [(row, punto.distancia(row)) for row in points.get('estacionamiento', [])]
     kept = [(row, d) for row, d in candidates
             if (row['barrio'] == barrio if d is None else d <= punto.radio)]
@@ -59,14 +59,14 @@ def parking_rentals(ctx, barrio, moneda, presupuesto, punto):
 
 def bus_lines(ctx, barrio):
     ctx.check_barrio(barrio)
-    lines = (ctx.layers() or {}).get('colectivos')
+    lines = (ctx.capas.data() or {}).get('colectivos')
     found = [] if lines is None else [
         {'linea': name, 'ramales': len(line['ramales'])} for name, line in lines.items() if barrio in line['barrios']]
     return {'disponible': lines is not None, 'lineas': found, 'periodo': colectivos.PERIODO, 'fuente': colectivos.FUENTE}
 
 
 def bus_route(ctx, linea):
-    line = ((ctx.layers() or {}).get('colectivos') or {}).get(linea)
+    line = ((ctx.capas.data() or {}).get('colectivos') or {}).get(linea)
     if line is None:
         raise HTTPException(404, 'Línea sin recorrido cargado.')
     return {'type': 'Feature', 'geometry': {'type': 'MultiLineString', 'coordinates': line['recorrido']},

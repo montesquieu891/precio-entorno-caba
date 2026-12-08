@@ -57,11 +57,10 @@ def page_policy(ctx):
         stamp = (stat.st_mtime_ns, stat.st_size)
     except FileNotFoundError:
         stamp = None
-    hit = ctx.cache.get('csp')
-    if hit is None or hit[0] != stamp:
+    if ctx.csp is None or ctx.csp[0] != stamp:
         hashes = inline_hashes(index.read_text(encoding='utf-8')) if stamp else ()
-        hit = ctx.cache['csp'] = (stamp, policy(hashes))
-    return hit[1]
+        ctx.csp = (stamp, policy(hashes))
+    return ctx.csp[1]
 
 
 async def security_headers(ctx, request: Request, call_next):

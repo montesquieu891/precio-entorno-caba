@@ -97,14 +97,14 @@ def alert_out(a, modo):
 
 
 def searches(ctx, modo, operacion):
-    store = ctx.store_for(modo, operacion)
+    store = ctx.bases.store(modo, operacion)
     return {'busquedas': [search_out(s) for s in store.searches()],
             'alertas': [alert_out(a, modo) for a in store.alerts()]}
 
 
 def delete_search(ctx, busqueda_id, modo, operacion):
     # El alta por correo vive en Make: se da de baja con el enlace de cada correo, no desde acá.
-    if not ctx.store_for(modo, operacion).delete_search(busqueda_id):
+    if not ctx.bases.store(modo, operacion).delete_search(busqueda_id):
         raise HTTPException(404, 'Esa alerta ya no existe. Puede que la hayas quitado en otra pestaña.')
     return {'quitada': True}
 
@@ -146,6 +146,6 @@ def save_search(ctx, search, modo, operacion, ip='desconocida'):
     if email:
         check_email(email, modo, search.consentimiento)
         check_rate(ctx, ip)
-    created = ctx.store_for(modo, operacion).save_search(
+    created = ctx.bases.store(modo, operacion).save_search(
         search.barrio, search.presupuesto, search.superficie, search.ambientes, search.moneda, search.ambientes_o_mas)
     return {'creada': created, 'correo': send_subscription(ctx, search, email, operacion) if email else None}

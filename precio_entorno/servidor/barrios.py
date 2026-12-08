@@ -34,10 +34,10 @@ def filtro(presupuesto: int = Query(110_000, ge=1, le=10**10), superficie: int =
 
 
 def state(ctx, modo, operacion):
-    store = ctx.store_for(modo, operacion)
-    vigencia = ctx.freshness(store, modo)
+    store = ctx.bases.store(modo, operacion)
+    vigencia = ctx.bases.freshness(store, modo)
     listings = vigencia['avisos']
-    crime_file, periods = ctx.read(store, 'crime_periods')
+    crime_file, periods = ctx.bases.read(store, 'crime_periods')
     per_currency = Counter(i.get('currency') or 'USD' for i in listings)
     return {
         'modo': modo, 'operacion': operacion, 'monedas': CURRENCIES[operacion],
@@ -49,7 +49,7 @@ def state(ctx, modo, operacion):
         # Avisos vigentes que no se volvieron a ver en los días previos a la última captura: no se muestran.
         'vigencia': None if modo == 'demo' else {k: vigencia[k] for k in ('dias', 'referencia', 'desde', 'ocultos')},
         'avisos_por_moneda': {c: per_currency[c] for c in CURRENCIES[operacion]},
-        'capas': ctx.layers() is not None,
+        'capas': ctx.capas.data() is not None,
         'delitos': None if modo == 'demo' or not crime_file else {
             'archivo': crime_file['filename'], 'periodos': periods},
     }
@@ -64,8 +64,8 @@ def neighborhood_row(name, own, pedido, summary):
 
 def neighborhoods(ctx, modo, operacion, pedido):
     ctx.check_currency(operacion, pedido.moneda)
-    listings = ctx.listings(ctx.store_for(modo, operacion), modo)
-    summary = (ctx.layers() or {}).get('resumen', {})
+    listings = ctx.bases.freshness(ctx.bases.store(modo, operacion), modo)['avisos']
+    summary = (ctx.capas.data() or {}).get('resumen', {})
     by_barrio = {}  # una sola pasada por los avisos, no una por cada uno de los 48 barrios
     for i in listings:
         if (i.get('currency') or 'USD') == pedido.moneda:
@@ -96,7 +96,7 @@ def listing_out(i, modo, shape, comparacion):
 
 def add_proximity(ctx, avisos, capas, nivel):
     """Distancias desde el punto publicado; un aviso sin ubicación usable queda sin distancia."""
-    index = ctx.proximity_index()
+    index = ctx.capas.proximity()
     located = [a for a in avisos if a['ubicacion']]
     values = index.calcular([a['lon'] for a in located], [a['lat'] for a in located], capas, nivel) if index else []
     for aviso in avisos:
@@ -114,11 +114,11 @@ def listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel):
     unknown = [name for name in capas if name not in cercania.CAPAS]
     if unknown:
         raise HTTPException(422, f"Sin distancias para la capa {unknown[0]}. Opciones: {', '.join(cercania.CAPAS)}.")
-    own = [i for i in ctx.listings(ctx.store_for(modo, operacion), modo) if i['neighborhood'] == barrio]
+    own = [i for i in ctx.bases.freshness(ctx.bases.store(modo, operacion), modo)['avisos'] if i['neighborhood'] == barrio]
     found = sorted((i for i in own if pedido.acepta(i)), key=lambda i: (i['price'], -i['covered_area']))
     # Referencia: todos los avisos vigentes del barrio en la moneda, no solo los que encajan con el filtro.
     comparacion = comparables.comparar_todos(found, own)
-    shape = barrio_shape(ctx.layers(), barrio)
+    shape = barrio_shape(ctx.capas.data(), barrio)
     avisos = [listing_out(i, modo, shape, comparacion) for i in found]
     if not capas:
         return {'avisos': avisos}
@@ -141,7 +141,7 @@ def places(ctx, barrio, tipo, modo):
         return {'disponible': False, 'motivo': 'demo', 'mensaje': 'En la demo no se consultan lugares reales.'}
     if not ctx.lugares.enabled:
         return {'disponible': False, 'motivo': 'config', 'mensaje': 'La consulta a Google no está configurada.'}
-    data = ctx.layers()
+    data = ctx.capas.data()
     shape = barrio_shape(data, barrio)
     if shape is None:
         return {'disponible': False, 'motivo': 'capas', 'mensaje': 'Las capas no se generaron.'}
