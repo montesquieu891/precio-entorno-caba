@@ -32,12 +32,16 @@ class SourceFilesTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(item['content'], encoding='utf-8')
             # `actor_main` importa el SDK de Apify, que no es dependencia del producto: se prueba su núcleo.
-            code = 'import precio_entorno.actor_alertas, precio_entorno.make_webhook; print("ok")'
+            code = 'import precio_entorno.actor_alertas; print("ok")'
             env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
             done = subprocess.run([sys.executable, '-E', '-c', code], cwd=target, env=env,
                                   capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr[-600:])
         self.assertEqual(done.stdout.strip(), 'ok')
+
+    def test_the_image_carries_no_network_client_for_make(self):
+        """El Actor devuelve las alertas en su dataset y Make las lee: no necesita el cliente HTTP de Make."""
+        self.assertNotIn('precio_entorno/make_webhook.py', apify_alertas.modules())
 
 
 if __name__ == '__main__':

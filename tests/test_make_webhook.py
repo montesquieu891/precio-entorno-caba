@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from precio_entorno import inmobiliarias, make_webhook
+from precio_entorno import alertas, inmobiliarias, make_webhook
 from precio_entorno.actualizar import update
 from precio_entorno.inmobiliarias import PoliteClient
 from precio_entorno.store import Store
@@ -61,7 +61,7 @@ class SendTests(unittest.TestCase):
         self.assertTrue(first['make']['enviado'])
         body, = self.sent
         self.assertEqual((body['tipo'], body['estado'], body['cantidad'], body['nuevos']), ('corrida', 'ok', 2, 2))
-        self.assertEqual(set(body['alertas'][0]), set(make_webhook.ALERT_FIELDS))
+        self.assertEqual(set(body['alertas'][0]), set(alertas.ALERT_FIELDS))
         self.assertEqual((body['alertas'][0]['aviso'], body['alertas'][0]['superficie_m2']), ('ficticia:1', 45))
         self.assertEqual(body['sitios'], 'ficticia: completo')
         repeat = self.run_update('c2', fake_site(['1']))
@@ -102,7 +102,7 @@ class GroupTests(unittest.TestCase):
     def test_listing_text_is_escaped_and_only_web_links_are_kept(self):
         alert = {'busqueda': 9, 'aviso': 'x:1', 'barrio': '<b>Boedo</b>', 'precio': 900000, 'moneda': 'ARS',
                  'expensas_ars': 120000, 'superficie_m2': 38.5, 'ambientes': 2, 'url': 'javascript:alert(1)'}
-        summary, = make_webhook.group([alert])
+        summary, = alertas.group([alert])
         self.assertEqual(summary['descripcion'], 'Búsqueda 9')  # Sin la búsqueda, solo el número.
         self.assertIn('&lt;b&gt;Boedo&lt;/b&gt; · ARS 900.000 · expensas ARS 120.000 · 38.5 m²', summary['html'])
         self.assertNotIn('javascript', summary['html'])
