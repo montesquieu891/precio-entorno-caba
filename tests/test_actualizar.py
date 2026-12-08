@@ -1,6 +1,7 @@
 """Pruebas de la actualización periódica con sitios ficticios."""
 
 import json
+import sys
 import tempfile
 import unittest
 from collections import Counter
@@ -8,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from actores.analytics.src import inferencia
-from precio_entorno import inmobiliarias
+from precio_entorno import actualizar, inmobiliarias, make_webhook
 from datetime import datetime, timezone
 
 from precio_entorno.actualizar import sweep_due, update
@@ -76,6 +77,66 @@ class UpdateTests(unittest.TestCase):
         self.assertNotEqual(result['estado'], 'error')
         self.assertEqual(result['alertas_nuevas'], 1)
         self.assertEqual(len(self.store.listings()), 1)
+
+
+class FailureCharacterizationTests(unittest.TestCase):
+    """Caracterización: cómo termina hoy una corrida que falla, y qué recibe Make."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.store = Store(self.dir / 'real.sqlite3')
+        self.sent = []
+
+    def post(self, url, body):
+        self.sent.append(body)
+        return 200
+
+    def test_a_capture_failure_is_returned_logged_and_sent_to_make(self):
+        def broken(client, captured_at, max_listings, known=frozenset()):
+            raise OSError('sin conexión')
+        with patch.dict(inmobiliarias.SITES, {'ficticia': broken}, clear=True):
+            entry = update(self.store, self.dir / 'c1', ['ficticia'], 10, client=PoliteClient(),
+                           history=self.dir / 'h.jsonl', echo=lambda line: None,
+                           webhook='https://ficticio.make.com/marcador', post=self.post)
+        self.assertEqual((entry['estado'], entry['alertas']), ('error', []))
+        self.assertEqual(entry['error'], 'OSError: sin conexión')
+        self.assertEqual(entry['make'], {'enviado': True, 'http': 200, 'intentos': 1})
+        self.assertEqual((self.sent[0]['estado'], self.sent[0]['error'], self.sent[0]['cantidad']),
+                         ('error', 'OSError: sin conexión', 0))
+        logged = json.loads((self.dir / 'h.jsonl').read_text(encoding='utf-8'))
+        self.assertEqual((logged['estado'], logged['make']['enviado']), ('error', True))
+
+    def test_inference_on_rentals_is_reported_as_unsupported(self):
+        with patch.object(actualizar, '_capture_and_import', return_value={'estado': 'ok', 'alertas': []}):
+            entry = update(self.store, self.dir / 'c1', ['ficticia'], 10, client=PoliteClient(),
+                           echo=lambda line: None, operation='alquiler', infer=True)
+        self.assertEqual(entry['estado'], 'ok')
+        self.assertEqual(entry['inferencia'], {'estado': 'error', 'error': 'La inferencia solo admite venta en USD.'})
+
+    def test_make_test_runs_are_fictitious_and_cover_each_route(self):
+        error, searches = actualizar.test_run('error', 'venta')
+        self.assertEqual((error['estado'], searches), ('error', []))
+        self.assertFalse(set(make_webhook.COUNTS) & set(error))
+        alerts, searches = actualizar.test_run('alertas', 'alquiler')
+        self.assertEqual([a['aviso'] for a in alerts['alertas']], ['prueba:ficticio-1', 'prueba:ficticio-2'])
+        self.assertEqual((searches[0]['currency'], alerts['alertas'][0]['moneda']), ('ARS', 'ARS'))
+        quiet, _ = actualizar.test_run('sin-novedades', 'venta')
+        self.assertEqual((quiet['estado'], quiet['alertas']), ('ok', []))
+
+    def test_command_line_refuses_to_capture_without_confirmed_authorization(self):
+        with patch.object(sys, 'argv', ['actualizar']), patch.object(make_webhook, 'webhook_url', return_value=None):
+            with self.assertRaises(SystemExit) as stop, patch('sys.stderr'):
+                actualizar.main()
+        self.assertEqual(stop.exception.code, 1)
+
+    def test_command_line_make_test_needs_a_webhook(self):
+        with patch.object(sys, 'argv', ['actualizar', '--probar-make']), \
+                patch.object(make_webhook, 'webhook_url', return_value=None):
+            with self.assertRaises(SystemExit) as stop, patch('sys.stderr'):
+                actualizar.main()
+        self.assertEqual(stop.exception.code, 1)
 
 
 class FreshnessTests(unittest.TestCase):
