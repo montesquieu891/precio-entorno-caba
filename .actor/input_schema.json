@@ -17,8 +17,7 @@
       "title": "Sitios",
       "type": "array",
       "description": "Inmobiliarias autorizadas a capturar. Vacío: todas las habilitadas.",
-      "editor": "stringList",
-      "default": ["century21", "migliorisi", "mob", "remax"]
+      "editor": "stringList"
     },
     "maxAvisosPorSitio": {
       "title": "Avisos recientes por sitio",
