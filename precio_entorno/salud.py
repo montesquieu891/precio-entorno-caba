@@ -4,7 +4,8 @@ Revisa:
 1. el historial de `actualizar` (`data/local/actualizaciones.jsonl`): que cada operación haya corrido sin error en
    los últimos días, que ningún sitio lleve varias corridas seguidas detenido y cuántos avisos quedan sin ver;
 2. en Make, que los escenarios de búsquedas y de alertas estén activos y válidos (el de alertas estuvo apagado tres
-   semanas sin que nadie lo notara).
+   semanas sin que nadie lo notara), y que el de alertas haya terminado bien hace menos de 72 horas: una corrida que
+   falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo.
 
 Con `--avisar` manda el resultado al equipo por el webhook de búsquedas (ruta `salud` del escenario de Make, que lo
 reenvía a MAKE_EQUIPO_EMAIL). Escribe cuando la lista de problemas cambia, la recuerda cada 7 días mientras siga
@@ -30,6 +31,8 @@ MAX_DAYS = 3  # sin una corrida que termine (ok o parcial) en este plazo, se avi
 STOPPED_RUNS = 2  # un sitio detenido en esta cantidad de corridas seguidas se avisa
 MAX_STALE_PCT = 50  # más de esta proporción de avisos vigentes sin ver hace 21 días
 REMIND_DAYS = 7  # mientras los problemas sigan iguales, se recuerdan cada tantos días
+MAX_ALERT_HOURS = 72  # el escenario de alertas corre cada 48 h: sin una corrida buena en este plazo, se avisa
+MAKE_SUCCESS = 1  # estado de una ejecución que terminó bien en el registro de Make (3 es error)
 
 
 def _when(text):
@@ -110,10 +113,30 @@ def check_make(scenarios):
     return problems
 
 
-def make_problems():
+def check_alert_runs(logs, now):
+    """`logs`: registro del escenario de alertas en Make. Sin una ejecución buena en MAX_ALERT_HOURS: problema.
+
+    Cubre lo que el correo de la corrida no ve: esa ruta solo corre si Make llegó al Actor."""
+    from precio_entorno.make_escenarios import NAMES
+    good = [_when(log['timestamp']) for log in logs
+            if log.get('eventType') == 'EXECUTION_END' and log.get('status') == MAKE_SUCCESS]
+    last = max(good, default=None)
+    if last and now - last <= timedelta(hours=MAX_ALERT_HOURS):
+        return []
+    since = f'desde el {last:%d/%m %H:%M} UTC' if last else f'en las últimas {len(logs)} entradas de su registro'
+    return [f'En Make, «{NAMES["alertas"]}» no termina bien {since}: nadie recibe alertas. '
+            'Revisá el historial del escenario.']
+
+
+def make_problems(now=None):
     try:
-        from precio_entorno.make_escenarios import scenarios
-        return check_make(scenarios())
+        from precio_entorno.make_escenarios import NAMES, execution_logs, scenarios
+        found = scenarios()
+        problems = check_make(found)
+        alerts = found.get(NAMES['alertas'])
+        if alerts and alerts.get('isActive') and not alerts.get('isinvalid'):
+            problems += check_alert_runs(execution_logs(alerts['id']), now or datetime.now(timezone.utc))
+        return problems
     except (SystemExit, OSError, ValueError, KeyError) as error:
         return [f'No se pudo consultar Make: {error}']
 
