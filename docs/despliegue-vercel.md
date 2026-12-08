@@ -1,6 +1,6 @@
-# Despliegue privado en Vercel
+# Despliegue en Vercel
 
-La interfaz web también corre en Vercel, en `https://precio-entorno-caba.vercel.app`, con los **datos reales y solo para la cuenta dueña del proyecto**. Los permisos de las fuentes cubren la lectura de sus sitios, no mostrar sus avisos al público. Por eso el proyecto está protegido con Vercel Authentication para todos los despliegues: para abrirlo hay que iniciar sesión en Vercel con esa cuenta.
+La interfaz web también corre en Vercel, en `https://precio-entorno-caba.vercel.app`, con los **datos reales**. **Desde el 8/12/2026 es pública:** se abre sin iniciar sesión, por decisión de la cuenta dueña del proyecto. Antes estaba protegida con Vercel Authentication, porque los permisos de las fuentes cubren la lectura de sus sitios y no mostrar sus avisos al público.
 
 ## Cómo está armado
 
@@ -22,16 +22,17 @@ Sin `--desplegar`, el script solo arma la carpeta. La carpeta queda vinculada al
 
 **No desplegar con `vercel deploy` a secas desde `.vercel-build/`.** La carpeta está dentro del repositorio y la CLI adjunta el último commit. Vercel bloqueó un despliegue así («el autor del commit no tiene permiso para crear despliegues en este proyecto»). `--desplegar` corre la CLI sin acceso a Git.
 
-## Protección
+## Acceso
 
-- El proyecto usa `ssoProtection.deploymentType = "all"`: la URL de producción y las generadas piden iniciar sesión.
+- **Hoy:** el proyecto no tiene Deployment Protection. La URL de producción responde sin sesión.
 - **Comprobarlo después de cada cambio de configuración**, sin sesión:
 
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" https://precio-entorno-caba.vercel.app/api/estado
   ```
 
-  Tiene que responder `302` (redirección al inicio de sesión de Vercel), nunca `200`.
+  Pública, responde `200`. Protegida, responde `302` (redirección al inicio de sesión de Vercel).
+- **Para volver a hacerla privada:** en la configuración del proyecto en Vercel, Deployment Protection → Vercel Authentication para todos los despliegues (`ssoProtection.deploymentType = "all"`). No hace falta volver a desplegar. Después, el `curl` de arriba tiene que dar `302`.
 - **Lección del primer despliegue (13/11/2026):** la protección estándar de un proyecto nuevo cubre las URL generadas, pero no `precio-entorno-caba.vercel.app`. Además, el primer despliegue de un proyecto va directo a producción. Durante unos minutos esa URL respondió sin sesión, hasta que se pasó la protección a `all`. En un proyecto nuevo, activar la protección para todos los despliegues **antes** del primer despliegue.
 
 ## Secretos
