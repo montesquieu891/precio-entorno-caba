@@ -44,7 +44,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 | 4 | refactoring-patterns | done | TECH-DEBT.md, TESTING.md | 2026-12-08 |
 | 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, PERFORMANCE.md | |
-| 7 | release-it | pending | RELIABILITY.md | |
+| 7 | release-it | done | RELIABILITY.md | 2026-12-08 |
 | 8 | pragmatic-programmer | pending | PERFORMANCE.md, TECH-DEBT.md, TESTING.md | |
 Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reason> · skipped: <reason>
 
@@ -67,6 +67,9 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-08 | 3 | V1 queda aceptada: la inferencia sigue en `actores/analytics/src`. | Es la única fuente del modelo y C5 exige que el artefacto viva ahí. |
 | 2026-12-08 | 4 | Alcance: Extract Method en `actor_alertas.run` y `actualizar.update`, y `renderLeyenda` partida con un golden master antes. Los bucles anidados de JS (C3) y las listas largas de parámetros quedan anotados. Puntaje de 7 a 8/10. | Son las funciones largas de los caminos críticos. C3 del producto es deuda decidida en la entrevista. |
 | 2026-12-08 | 4 | La CI exige un 90 % de cobertura en los siete módulos críticos. | Hoy nada avisaba si una función nueva entraba sin pruebas. |
+| 2026-12-08 | 5–7 | La fase 7 va antes que la 5 y la 6 (el usuario lo dejó a criterio de Claude). Las 5 y 6 siguen pendientes. | Las métricas de velocidad están dentro de su límite; el dolor declarado son las fallas de Apify y Make. |
+| 2026-12-08 | 7 | Se arreglan dos cosas: `salud.py` avisa si las alertas no terminan bien en 72 h, y en Make un correo que falla avisa al equipo sin frenar la corrida (republicado y verificado). Puntaje de 2 a 3/8. | Son las dos formas en que el escenario murió en silencio (D1 y el 8/12). |
+| 2026-12-08 | 7 | La fase se cierra sin métricas RED en producción: pasan a la fase 8. `salud.py` en GitHub Actions queda anotado. | Con decenas de usuarios y todo dentro del límite, medir a mano alcanza por ahora. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
@@ -75,7 +78,10 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [ ] Verificar que la corrida programada del 10/12/2026 termine bien en Make y en Apify (usuario o Claude, 10/12/2026).
 - [x] Fase 2 (clean-architecture): dependencias mapeadas, violaciones en ARCHITECTURE.md y contratos entre archivos con prueba (8/12/2026).
 - [ ] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (Claude, al integrar; baja).
-- [ ] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (Claude, fase 7; media).
+- [ ] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (Claude, fase 8; media). El 8/12 coincidían (11 módulos, sin diferencias) antes de republicar.
 - [x] Fase 3 (software-design-philosophy): monedas, `money` y `Contexto` consolidados; V1 aceptada (8/12/2026).
 - [x] Fase 4 (refactoring-patterns): `run`, `update` y `renderLeyenda` refactorizadas, y piso de cobertura en la CI (8/12/2026).
-- [ ] Fases 1 a 4 terminadas (lo pactado en la entrevista). Decidir si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).
+- [x] Fases 1 a 4 terminadas (lo pactado en la entrevista). Decidido el 8/12: la fase 7 va primero. Se preguntaba si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).
+- [x] Fase 7 (release-it): auditoría de los puntos de integración en RELIABILITY.md, aviso por 72 h sin alertas y correo aislado por búsqueda en Make (8/12/2026).
+- [ ] Llevar `salud.py` a un workflow programado de GitHub Actions; el usuario carga el token de Make como secreto (usuario y Claude; media).
+- [ ] Decidir el orden de las fases restantes (5, 6 y 8). Recomendación: la 8, que toma las métricas RED que dejó la 7 (usuario).
