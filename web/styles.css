@@ -1629,3 +1629,16 @@ table.avisos tr.cumple > td:first-child { box-shadow: inset 3px 0 0 #6A4FB3; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .marca-repetido { display: block; color: var(--asfalto-suave); font-size: var(--t-chico); }
 .avisos .visto { display: block; color: var(--asfalto-suave); font-size: var(--t-chico); white-space: nowrap; }
+
+/* Zona propia: botones de dibujo junto a los del mapa y su sección en la lista. */
+.zona-herramientas { display: contents; }
+.mapa-herramientas .chip-zona { background: var(--jacaranda-oscuro); border-color: var(--jacaranda-oscuro); color: var(--papel); }
+.mapa-herramientas .chip:disabled { opacity: 0.55; cursor: not-allowed; }
+.zona-propia { margin: 0 0 var(--espacio-4); padding: var(--espacio-3); border: 1px solid var(--cordon);
+  border-left: 4px solid var(--jacaranda); border-radius: var(--radio-control); background: var(--papel); }
+.zona-propia > * { margin: 0; }
+.zona-propia > * + * { margin-top: var(--espacio-2); }
+.zona-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--espacio-1) var(--espacio-3); }
+.zona-cabeza h2 { margin: 0; }
+.zona-acciones { display: inline-flex; flex-wrap: wrap; gap: var(--espacio-3); }
+.zona-propia td .fuente { display: block; }
