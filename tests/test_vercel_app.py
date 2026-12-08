@@ -71,5 +71,72 @@ class ArranqueTests(unittest.TestCase):
             self.assertTrue((tmp / 'demo.sqlite3').exists())
 
 
+ROOT = Path(__file__).resolve().parents[1]
+
+# Lo que carga la web al arrancar y la lista de dependencias de Vercel (scripts/preparar_vercel.py) son dos
+# listas que tienen que coincidir. Se compara en un proceso aparte, contra un sys.modules limpio.
+IMPORTED = '''
+import json, sys
+before = set(sys.modules)
+import precio_entorno.vercel_app
+print(json.dumps(sorted({m.split('.')[0] for m in set(sys.modules) - before} - set(sys.stdlib_module_names))))
+'''
+
+
+# Importaciones opcionales de paquetes ya permitidos (dentro de un try): si faltan en Vercel no rompen nada.
+# Pillow (de matplotlib) prueba defusedxml y cffi; rich (opcional de httpx) prueba attr; zoneinfo busca tzdata.
+OPTIONAL_IMPORTS = ('attr', 'cffi', 'defusedxml', 'tzdata')
+
+
+def distributions_with_requirements(names):
+    """Las distribuciones declaradas, sus extras opcionales y todo lo que requieren de forma obligatoria.
+
+    FastAPI y httpx cargan algunos paquetes opcionales (orjson, rich…) solo si están instalados: en Vercel su
+    ausencia no rompe nada, así que se aceptan, pero solo los extras de las cuatro declaradas. Seguir extras en
+    todos los niveles deja pasar casi cualquier cosa (pandas, por ejemplo)."""
+    from importlib.metadata import PackageNotFoundError, distribution
+    from packaging.requirements import Requirement
+    declared = {n.lower().replace('_', '-') for n in names}
+    pending, seen = list(declared), set()
+    while pending:
+        name = pending.pop().lower().replace('_', '-')
+        if name in seen:
+            continue
+        seen.add(name)
+        try:
+            dist = distribution(name)
+        except PackageNotFoundError:
+            continue
+        extras = [''] + ((dist.metadata.get_all('Provides-Extra') or []) if name in declared else [])
+        for line in dist.requires or []:
+            req = Requirement(line)
+            if req.marker is None or any(req.marker.evaluate({'extra': extra}) for extra in extras):
+                pending.append(req.name)
+    return seen
+
+
+class DependenciasDeVercelTests(unittest.TestCase):
+    def test_todo_lo_que_carga_la_web_al_arrancar_esta_declarado_para_vercel(self):
+        import json
+        import re
+        import subprocess
+        from importlib.metadata import packages_distributions
+        declared = re.search(r'dependencies = \[(.*?)\]', (ROOT / 'scripts/preparar_vercel.py').read_text(
+            encoding='utf-8')).group(1)
+        allowed = distributions_with_requirements(re.findall(r'"([A-Za-z0-9_.-]+)', declared))
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, 'PRECIO_ENTORNO_TMP': tmp}
+            done = subprocess.run([sys.executable, '-c', IMPORTED], cwd=ROOT, env=env, capture_output=True,
+                                  text=True)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        owners = packages_distributions()
+        loaded = {module: {d.lower().replace('_', '-') for d in owners.get(module, [module])}
+                  for module in json.loads(done.stdout.strip().splitlines()[-1])}
+        missing = sorted(module for module, dists in loaded.items()
+                         if module not in ('precio_entorno', 'actores') + OPTIONAL_IMPORTS and not dists & allowed)
+        self.assertEqual(missing, [], 'La web carga paquetes que Vercel no instala: sumalos a PYPROJECT en '
+                                      'scripts/preparar_vercel.py o importalos dentro de la función que los usa.')
+
+
 if __name__ == '__main__':
     unittest.main()
