@@ -14,7 +14,7 @@ El token se lee de MAKE_API_TOKEN y nunca se imprime. La URL del webhook de bús
 en el .env (MAKE_BUSQUEDAS_WEBHOOK_URL), fuera de Git. Los blueprints se arman acá, así el flujo
 queda documentado en el repositorio sin secretos.
 
-Uso: python -m precio_entorno.make_escenarios {encabezados|crear|actualizar-busquedas|estado}
+Uso: python -m precio_entorno.make_escenarios {encabezados|crear|actualizar-busquedas|actualizar-alertas|estado}
 """
 
 import argparse
@@ -227,10 +227,13 @@ def alerts_blueprint(unsubscribe_url, team_email, max_listings=100):
                                                  'datasetId': '{{3.defaultDatasetId}}'},
                1200, 150, {'__IMTCONN__': CONN['apify']},
                condition('Terminó bien', '{{3.status}}', 'SUCCEEDED')),
-        find_rows(6, [('id', '{{5.busqueda}}'), ('activa', 'si')], 1500, 150, limit=1),
+        # Con el dataset vacío, Apify igual entrega un paquete vacío: sin estos filtros llega al Gmail sin
+        # destinatario y Make marca la corrida con error (y la apaga a los tres errores seguidos).
+        find_rows(6, [('id', '{{5.busqueda}}'), ('activa', 'si')], 1500, 150, limit=1) | {
+            'filter': condition('Hay avisos', '{{5.busqueda}}', '', 'exist')},
         module(7, 'google-email:sendAnEmail', 4, {
             'to': [col(6, 'email')], 'subject': '{{5.asunto}}', 'content': email_body, 'bodyType': 'rawHtml'},
-            1800, 150, {'__IMTCONN__': CONN['gmail']}),
+            1800, 150, {'__IMTCONN__': CONN['gmail']}, condition('Con mail', col(6, 'email'), '', 'exist')),
         module(8, 'builtin:BasicFeeder', 1, {'array': '{{5.alertas}}'}, 2100, 150),
         add_row(10, SHEET_ALERTS, [NOW, '{{8.operacion}}', '{{8.busqueda}}', '{{8.aviso}}', '{{8.barrio}}',
                                    '{{8.precio}}', '{{8.moneda}}', '{{8.expensas_ars}}', '{{8.superficie_m2}}',
@@ -288,6 +291,20 @@ def last_error(scenario_id):
     return 'sin detalle'
 
 
+def replace_blueprint(key, bp):
+    """Reemplaza el blueprint de un escenario que ya existe: mismo ID, mismo webhook, misma programación.
+    Antes guarda el vigente en data/local (fuera de Git), para volver atrás si hiciera falta."""
+    scenario = scenarios().get(NAMES[key])
+    if not scenario:
+        raise SystemExit(f'No existe el escenario «{NAMES[key]}»: crealo con «crear».')
+    current = call('GET', f"scenarios/{scenario['id']}/blueprint").get('response', {}).get('blueprint')
+    backup = ROOT / 'data/local' / f"make-{key}-{datetime.now():%Y%m%d-%H%M}.json"
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    backup.write_text(json.dumps(current, ensure_ascii=False, indent=1), encoding='utf-8')
+    call('PATCH', f"scenarios/{scenario['id']}", {'confirmed': 'true'}, {'blueprint': json.dumps(bp, ensure_ascii=False)})
+    print(scenario['id'], NAMES[key], f'actualizado. Blueprint anterior en {backup.relative_to(ROOT)}.')
+
+
 def save_env(name, value):
     env = ROOT / '.env'
     lines = env.read_text(encoding='utf-8-sig').splitlines() if env.is_file() else []
@@ -304,7 +321,8 @@ def required_team_email():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('accion', choices=('encabezados', 'crear', 'actualizar-busquedas', 'estado'))
+    parser.add_argument('accion', choices=('encabezados', 'crear', 'actualizar-busquedas', 'actualizar-alertas',
+                                           'estado'))
     args = parser.parse_args()
     if args.accion == 'encabezados':
         bp = headers_blueprint()
@@ -336,21 +354,12 @@ def main():
             print(existing[NAMES[key]]['id'], NAMES[key])
         print('MAKE_BUSQUEDAS_WEBHOOK_URL quedó en el .env.')
     elif args.accion == 'actualizar-busquedas':
-        # Reemplaza el blueprint del escenario que ya existe: mismo ID, mismo webhook, mismas filas.
-        scenario = scenarios().get(NAMES['busquedas'])
-        if not scenario:
-            raise SystemExit('No existe el escenario de búsquedas: crealo con «crear».')
-        # Copia del blueprint vigente fuera de Git, para volver atrás si hiciera falta.
-        current = call('GET', f"scenarios/{scenario['id']}/blueprint").get('response', {}).get('blueprint')
-        backup = ROOT / 'data/local' / f"make-busquedas-{datetime.now():%Y%m%d-%H%M}.json"
-        backup.parent.mkdir(parents=True, exist_ok=True)
-        backup.write_text(json.dumps(current, ensure_ascii=False, indent=1), encoding='utf-8')
         target = hook()
-        bp = searches_blueprint(target['id'], target['url'], required_team_email())
-        call('PATCH', f"scenarios/{scenario['id']}", {'confirmed': 'true'},
-             {'blueprint': json.dumps(bp, ensure_ascii=False)})
-        print(scenario['id'], NAMES['busquedas'], 'actualizado: altas con confirmación, bajas y avisos de salud al equipo.')
-        print(f'Blueprint anterior guardado en {backup.relative_to(ROOT)}.')
+        replace_blueprint('busquedas', searches_blueprint(target['id'], target['url'], required_team_email()))
+        print('Altas con confirmación, bajas y avisos de salud al equipo.')
+    elif args.accion == 'actualizar-alertas':
+        replace_blueprint('alertas', alerts_blueprint(hook()['url'], required_team_email()))
+        print('Sin correo cuando la corrida no trae avisos. La programación y el estado activo no cambian.')
     else:
         for name, s in scenarios().items():
             print(s['id'], name, 'activo' if s['isActive'] else 'inactivo')

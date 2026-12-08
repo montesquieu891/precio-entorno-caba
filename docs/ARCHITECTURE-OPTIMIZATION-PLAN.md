@@ -1,0 +1,71 @@
+# Architecture Optimization Plan
+
+Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo mantiene la skill `architecture-optimization`. Este archivo permite retomar el recorrido en otra sesión. Los encabezados quedan en inglés porque la skill los usa para ubicarse. El contenido va en español.
+
+## Context
+
+- **Inicio:** 8/12/2026.
+- **Qué hace el sistema:** Lüga sigue este flujo: preferencias → comparación de barrios → búsqueda guardada → alerta por aviso nuevo.
+  - Fuentes: catálogo autorizado de avisos vigentes y Mapa del Delito de CABA.
+  - Partes: API FastAPI con web en Vercel (`precio_entorno/vercel_app.py`), Actor de alertas y Actor de analytics en Apify, Make como orquestador, y captura local con `actualizar.py` desde una tarea de Windows.
+- **Alcance elegido:** el producto entero, con mirada de largo plazo.
+  - La entrega para la docente (`montesquieu891/luga-actor-analytics`) ya da **8/8** en PatternTree (CI del 8/12/2026, corrida 47998329683).
+  - El repositorio del producto da **5/8**:
+    - C2: 202 hallazgos de datos fijos o archivos intermedios;
+    - C3: 23 funciones con bucles anidados, todas en `web/app.js`, la peor `renderLeyenda` con O(n³);
+    - C4: llamadas `.fit` fuera del Actor.
+  - Esos tres criterios entran como deuda, no como objetivo de nota.
+- **Qué se descartó:** no se vuelven a proponer
+  - H1.9 (respaldo de `data/raw`): descartado el 7/12/2026;
+  - New Relic u otra herramienta de monitoreo paga: descartado el 8/12/2026.
+- **Dolor declarado:**
+  - fallas de Apify o de Make;
+  - nada concreto de velocidad: no hay quejas ni mediciones.
+- **Evidencia disponible:**
+  - historial de corridas de Apify y de ejecuciones de Make;
+  - logs de Vercel;
+  - suite de pruebas: 354 de Python y 50 de JS;
+  - PatternTree en la CI.
+  - No hay APM ni latencias medidas.
+- **Carga:** decenas de usuarios esperados en los próximos meses. Todavía no hay números medidos.
+- **Flujos críticos en alcance:**
+  1. **Alertas:** Make (programado) → búsquedas activas de Sheets → Actor de alertas en Apify → correo por persona.
+  2. **Web en Vercel:** arranque de instancia (copia unos 60 MB de bases a `/tmp`), comparación de barrios, alta de búsqueda guardada (webhook de Make).
+  3. **Captura local:** `actualizar.py`, que actualiza las bases reales y vuelve a desplegar.
+- **Antecedente:** `docs/auditoria-integral.md` (7/12/2026). Este plan parte de sus hallazgos y del roadmap de §6 y §8, y no los repite.
+- **Modo:** skills-installed. Las skills de cada fase están disponibles.
+
+## Phase Status
+| Phase | Skill | Status | Artifact | Date |
+|---|---|---|---|---|
+| 1 | working-with-legacy-code | done | TESTING.md, TECH-DEBT.md, PERFORMANCE.md | 2026-12-08 |
+| 2 | clean-architecture | pending | ARCHITECTURE.md | |
+| 3 | software-design-philosophy | pending | TECH-DEBT.md | |
+| 4 | refactoring-patterns | pending | TECH-DEBT.md, TESTING.md | |
+| 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
+| 6 | ddia-systems | pending | ARCHITECTURE.md, PERFORMANCE.md | |
+| 7 | release-it | pending | RELIABILITY.md | |
+| 8 | pragmatic-programmer | pending | PERFORMANCE.md, TECH-DEBT.md, TESTING.md | |
+Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reason> · skipped: <reason>
+
+## Key Decisions
+| Date | Phase | Decision | Rationale |
+|---|---|---|---|
+| 2026-12-08 | Intake | Alcance: el producto entero, con mirada de largo plazo. Los C2, C3 y C4 del producto quedan como deuda. | La entrega ya da 8/8 en PatternTree. Lo que falta es que el producto sea fácil de cambiar y estable. |
+| 2026-12-08 | Intake | En esta etapa se hacen las fases 1 a 4. Las 5 a 8 quedan pendientes en el plan. | Primero dejar el código seguro de cambiar. No hay dolor de velocidad medido. |
+| 2026-12-08 | Intake | Sin herramienta de APM. La medición de la fase 1 usa logs de Vercel, historial de Apify y Make, y mediciones locales. | New Relic se descartó el 8/12/2026. |
+| 2026-12-08 | 1 | Flujos fijados: entrada del Actor de alertas, arranque en Vercel y fallos de `actualizar.py`. Hay 12 pruebas nuevas de caracterización, y la cobertura de los tres flujos pasa del 89 % al 92 %. | Eran los huecos medidos con coverage.py: `actor_main` y `vercel_app` estaban al 0 % y `actualizar` al 59 %. |
+| 2026-12-08 | 1 | Se aprueban los límites de PERFORMANCE.md: arranque en frío ≤ 5 s, en caliente ≤ 0,5 s, servidor ≤ 150 ms, alertas OK ≥ 95 % y al menos una cada 48 h, Actor de alertas ≤ 10 min y ≤ USD 0,01. Ninguno bloquea la CI por ahora. | La velocidad no es un dolor; la confiabilidad de las alertas sí. |
+| 2026-12-08 | 1 | El flujo de alertas caído (D1) se arregla en un cambio aparte, antes de la fase 2. No se mezcla con la reestructuración. | Es la promesa del producto y el dolor declarado. La regla de la fase 1 es anotar, no arreglar de paso. |
+
+| 2026-12-08 | D1 | Se reinició la línea de base de vistos antes de reactivar el escenario: la primera corrida no mandó el atraso del 9/11 al 8/12. | Avisos de un mes, algunos ya dados de baja, no son «avisos nuevos» para quien los recibe. |
+| 2026-12-08 | D1 | `sitios` queda sin valor por defecto en `input_schema.json`: el código (`DEFAULT_SITES`) es la única fuente. | El valor duplicado se desfasó y frenó todas las corridas. |
+| 2026-12-08 | D1 → fase 2 | Las fallas 2 y 3 de D1 (dos archivos que deberían decir lo mismo y se separaron) entran a la fase 2 como patrón para buscar en todo el producto. | Es la causa raíz y no un caso aislado. |
+
+## Next Actions
+- [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
+- [x] Fase 1: flujos fijados y línea de base medida (8/12/2026).
+- [x] D1: escenario «Alertas con Apify» arreglado y activo (8/12/2026). Tenía cuatro fallas encadenadas; ver TECH-DEBT, «D1: causas y arreglo».
+- [ ] Verificar que la corrida programada del 10/12/2026 termine bien en Make y en Apify (usuario o Claude, 10/12/2026).
+- [ ] Fase 2 (clean-architecture): mapear las dependencias y las violaciones de la regla de dependencias en los tres flujos (Claude, después de D1).
+- [ ] Al cerrar la fase 4, decidir si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).

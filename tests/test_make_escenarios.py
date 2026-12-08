@@ -36,6 +36,15 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(by_id[9]['filter']['conditions'][0][0]['o'], 'text:notequal')
         self.assertEqual(by_id[5]['filter']['conditions'][0][0]['b'], 'SUCCEEDED')
 
+    def test_a_run_without_alerts_sends_no_email(self):
+        """Con el dataset vacío, el módulo de Apify igual entrega un paquete vacío. El 8/12/2026 eso llegó al
+        Gmail sin destinatario («Recipient address required») y Make marcó la corrida con error."""
+        bp = m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@example.com')
+        by_id = {item['id']: item for item in modules(bp['flow'])}
+        self.assertEqual(by_id[6]['filter']['conditions'], [[{'a': '{{5.busqueda}}', 'b': '', 'o': 'exist'}]])
+        self.assertEqual(by_id[7]['filter']['conditions'],
+                         [[{'a': f"{{{{6.`{m.COL['email']}`}}}}", 'b': '', 'o': 'exist'}]])
+
     def test_searches_router_separates_signup_confirmation_unsubscribe_and_health(self):
         bp = m.searches_blueprint(123, WEBHOOK_MAKE, 'equipo@example.com')
         router = bp['flow'][1]

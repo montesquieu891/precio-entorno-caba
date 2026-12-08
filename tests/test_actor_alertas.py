@@ -1,13 +1,17 @@
 """Pruebas del núcleo del Actor de alertas, con sitios ficticios y sin red."""
 
 import asyncio
+import json
 import unittest
 from collections import Counter
+from pathlib import Path
 from unittest.mock import patch
 
-from precio_entorno import inmobiliarias
+from precio_entorno import inmobiliarias, make_escenarios
 from precio_entorno.actor_alertas import parse_input, publish, run
 from precio_entorno.inmobiliarias import Blocked, PoliteClient, record
+
+ROOT = Path(__file__).resolve().parents[1]
 
 SEARCHES = [
     {'id': 1, 'operacion': 'venta', 'barrio': 'caballito', 'presupuesto': 110000, 'superficie': 40, 'ambientes': 2},
@@ -37,6 +41,21 @@ class ParseInputTests(unittest.TestCase):
         first, second = config['searches']
         self.assertEqual((first['neighborhood'], first['currency'], first['or_more']), ('Caballito', 'USD', False))
         self.assertTrue(second['or_more'])
+
+    def test_input_as_it_arrives_from_make_is_valid(self):
+        """La entrada real: lo que arma el escenario de Make más los valores por defecto que completa Apify desde
+        `input_schema.json`. El 8/12/2026 el esquema seguía con RE/MAX por defecto después de sacarlo del código
+        y el Actor rechazaba toda corrida de Make."""
+        schema = json.loads((ROOT / '.actor/input_schema.json').read_text(encoding='utf-8'))
+        defaults = {name: p['default'] for name, p in schema['properties'].items() if 'default' in p}
+        flow = make_escenarios.alerts_blueprint('https://ficticio.make.com/marcador', 'equipo@ficticio.invalid')['flow']
+        body = next(m['mapper'][f'inputBody{make_escenarios.ACTOR}'] for m in flow if m['module'] == 'apify:runActorNew')
+        # Una fila de la planilla tal como la agrega el escenario de búsquedas (id como texto).
+        row = ('{"id":"7","operacion":"venta","barrio":"Caballito","presupuesto":110000,"moneda":"USD",'
+               '"superficie":40,"ambientes":2,"ambientesOMas":false}')
+        config = parse_input(defaults | json.loads(body.replace('{{2.text}}', row)))
+        self.assertEqual(config['sites'], list(inmobiliarias.DEFAULT_SITES))
+        self.assertEqual([s['id'] for s in config['searches']], ['7'])
 
     def test_rejects_unsafe_or_invalid_input(self):
         ok = {'busquedas': SEARCHES, 'autorizacionConfirmada': True}
