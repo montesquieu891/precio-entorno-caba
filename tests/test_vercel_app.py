@@ -75,11 +75,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Lo que carga la web al arrancar y la lista de dependencias de Vercel (scripts/preparar_vercel.py) son dos
 # listas que tienen que coincidir. Se compara en un proceso aparte, contra un sys.modules limpio.
+# Un módulo es de terceros si no es de la biblioteca estándar: ni por nombre (`stdlib_module_names` no incluye
+# internos como `_sysconfigdata__linux_x86_64-linux-gnu`, que Linux carga) ni por la carpeta de donde se cargó.
 IMPORTED = '''
-import json, sys
+import json, sys, sysconfig
+from pathlib import Path
 before = set(sys.modules)
 import precio_entorno.vercel_app
-print(json.dumps(sorted({m.split('.')[0] for m in set(sys.modules) - before} - set(sys.stdlib_module_names))))
+std = {Path(sysconfig.get_paths()[k]).resolve() for k in ('stdlib', 'platstdlib')}
+site = {Path(sysconfig.get_paths()[k]).resolve() for k in ('purelib', 'platlib')}
+def standard(name):
+    if name in sys.stdlib_module_names:
+        return True
+    file = getattr(sys.modules.get(name), '__file__', None)
+    if not file:
+        return False
+    path = Path(file).resolve()
+    return any(path.is_relative_to(s) for s in std) and not any(path.is_relative_to(s) for s in site)
+print(json.dumps(sorted({m for m in {n.split('.')[0] for n in set(sys.modules) - before} if not standard(m)})))
 '''
 
 

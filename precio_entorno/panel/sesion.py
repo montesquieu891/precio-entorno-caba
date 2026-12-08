@@ -24,10 +24,6 @@ class Sesion:
     store: Store
 
 
-def money(value, currency):
-    return f"{currency} {value:,.0f}".replace(',', '.') if value is not None else '—'
-
-
 def seed_demo(store, operation):
     """Carga el lote inicial ficticio de la operación elegida."""
     if operation == 'venta':

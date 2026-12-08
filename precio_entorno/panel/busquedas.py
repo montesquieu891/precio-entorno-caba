@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from .sesion import money
+from ..alertas import money
 
 STATUS = {'baja': 'Ya no está publicado', 'reservado': 'Reservado', 'no_visto': 'No visto en el último barrido'}
 

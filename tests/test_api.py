@@ -291,8 +291,9 @@ class ApiTests(unittest.TestCase):
         for n in range(5):
             data = self.get('/api/delitos', barrio='Caballito', periodo='2025-03', tipo=f'inventado-{n}')
             self.assertEqual((data['maximo'], data['celdas']['features']), (0, []))
-        keys = [k for k in self.ctx.cache if isinstance(k, tuple) and k[0] == 'delitos']
-        self.assertFalse([k for k in keys if k[3] and k[3].startswith('inventado')])
+        tipos = [k[2] for k in self.ctx.delitos._cells]  # (ruta, período, tipo, bbox)
+        self.assertTrue(tipos)
+        self.assertFalse([t for t in tipos if t and t.startswith('inventado')])
 
     def test_inputs_are_bounded(self):
         for path, params in (('/api/mapa/capas', {'barrio': 'Caballito', 'nivel': 'cualquiera'}),
@@ -305,7 +306,7 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(self.client.get(path, params=params).status_code, 422)
 
     def test_disk_errors_do_not_leak_paths(self):
-        with patch.object(self.ctx, 'crime_index', side_effect=FileNotFoundError(f'{self.temp.name}/secreto.csv')):
+        with patch.object(self.ctx.delitos, 'index', side_effect=FileNotFoundError(f'{self.temp.name}/secreto.csv')):
             with self.assertLogs('precio_entorno.servidor.delitos', 'ERROR'):
                 response = self.client.get('/api/delitos/concentracion', params={'barrio': 'Caballito'})
         self.assertEqual(response.status_code, 503)
