@@ -62,3 +62,32 @@ class SourceFilesTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CapacityTests(unittest.TestCase):
+    def test_last_searches_reads_the_summary_of_the_last_good_run(self):
+        class FakeApify:
+            def __init__(self, runs):
+                self.runs, self.calls = runs, []
+
+            def json(self, method, path, params=None):
+                self.calls.append((path, params))
+                return {'items': self.runs}
+
+            def call(self, method, path):
+                self.calls.append((path, None))
+                return b'{"estado": "ok", "busquedas": 2, "alertas": 0}', 'application/json'
+
+        api = FakeApify([{'defaultKeyValueStoreId': 'kv1'}])
+        self.assertEqual(apify_alertas.last_searches(api), 2)
+        self.assertEqual(api.calls[0][1]['status'], 'SUCCEEDED')
+        self.assertEqual(api.calls[1][0], 'key-value-stores/kv1/records/OUTPUT')
+        self.assertIsNone(apify_alertas.last_searches(FakeApify([])))
+
+    def test_token_prefers_the_secret_and_survives_without_env_file(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, {'APIFY_ALERTAS_TOKEN': 'secreto'}):
+            self.assertEqual(apify_alertas.token(), 'secreto')
+        with patch.object(apify_alertas, 'variable', return_value=None), \
+                patch.object(apify_alertas, 'apify_token', side_effect=ValueError('sin .env')):
+            self.assertIsNone(apify_alertas.token())

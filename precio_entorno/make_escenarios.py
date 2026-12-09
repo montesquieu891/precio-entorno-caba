@@ -26,6 +26,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from precio_entorno.ajustes import guardar, variable
+from precio_entorno.actor_alertas import MAX_SEARCHES
 from precio_entorno.apify_alertas import ACTOR_ID
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,7 +97,7 @@ def add_row(id_, sheet, values, x, y=0, headers=True, filter_=None):
         'values': {str(i): v for i, v in enumerate(values)}}, x, y, {'__IMTCONN__': CONN['google']}, filter_)
 
 
-def find_rows(id_, conditions, x, y=0, limit=200):
+def find_rows(id_, conditions, x, y=0, limit=MAX_SEARCHES):
     """Search rows en «Búsquedas»: `conditions` es una lista de (columna, valor) unidas con Y."""
     return module(id_, 'google-sheets:filterRows', 2, {
         'from': 'drive', 'spreadsheetId': SPREADSHEET, 'sheetId': SHEET_SEARCHES, 'tableFirstRow': 'A1:CZ1',
@@ -222,7 +223,7 @@ def alerts_blueprint(unsubscribe_url, team_email, max_listings=100):
             condition('Falló', '{{3.status}}', 'SUCCEEDED', 'text:notequal')),
     ]
     emails = [
-        module(5, 'apify:fetchDatasetItems', 1, {'type': 'clean', 'format': 'json', 'limit': '200',
+        module(5, 'apify:fetchDatasetItems', 1, {'type': 'clean', 'format': 'json', 'limit': str(MAX_SEARCHES),
                                                  'datasetId': '{{3.defaultDatasetId}}'},
                1200, 150, {'__IMTCONN__': CONN['apify']},
                condition('Terminó bien', '{{3.status}}', 'SUCCEEDED')),
@@ -323,6 +324,12 @@ def drift(live, expected):
         return {m['id']: (m['module'], m.get('mapper'), m.get('filter')) for m in modules(bp['flow'])}
     a, b = summary(live), summary(expected)
     return sorted(i for i in a.keys() | b.keys() if a.get(i) != b.get(i))
+
+
+def credits(scenario_id):
+    """Créditos que gastó un escenario en los últimos 30 días. Make los informa por día y en centésimos."""
+    days = call('GET', f'scenarios/{scenario_id}/usage').get('data', [])
+    return sum(day.get('centicredits') or 0 for day in days) / 100
 
 
 def execution_logs(scenario_id, limit=50):

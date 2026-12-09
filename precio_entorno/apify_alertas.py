@@ -13,10 +13,12 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from precio_entorno.ajustes import variable
 from precio_entorno.apify_analytics import Apify, check_budget
 from precio_entorno.run_pilot import apify_token
 
 ROOT = Path(__file__).resolve().parents[1]
+ACCOUNT = 4  # cuenta de Apify del Actor, en el orden del .env
 ACTOR_ID = '3wcrJJOBg9qg00cHl'  # Actor privado de la cuenta 4 (ver docs/arquitectura.md, sección 8.1)
 VERSION = '0.1'
 ACTOR_DIR = ROOT / '.actor'
@@ -58,6 +60,23 @@ def upload(api, actor_id=ACTOR_ID):
         log = api.call('GET', f'logs/{build["id"]}')[0].decode('utf-8', 'replace')
         raise SystemExit(log[-3000:])
     return build
+
+
+def token():
+    """Token de la cuenta del Actor: APIFY_ALERTAS_TOKEN (el secreto de GitHub Actions) o la cuenta 4 del .env."""
+    try:
+        return variable('APIFY_ALERTAS_TOKEN') or apify_token(ACCOUNT)
+    except ValueError:  # sin .env no hay cuarta cuenta
+        return None
+
+
+def last_searches(api, actor_id=ACTOR_ID):
+    """Cuántas búsquedas recibió la última corrida buena del Actor, según su resumen OUTPUT. None si no hay corridas."""
+    runs = api.json('GET', f'acts/{actor_id}/runs', params={'desc': 1, 'limit': 1, 'status': 'SUCCEEDED'})['items']
+    if not runs:
+        return None
+    output = api.call('GET', f'key-value-stores/{runs[0]["defaultKeyValueStoreId"]}/records/OUTPUT')[0]
+    return json.loads(output).get('busquedas')
 
 
 def main():

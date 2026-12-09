@@ -1,7 +1,10 @@
 # Chequeo de salud de Make todos los días, aunque la PC esté apagada (docs/RELIABILITY.md, fase 8).
 # Revisa que los escenarios estén activos y válidos, que las alertas hayan terminado bien en las últimas 72 h y que lo
-# publicado en Make coincida con make_escenarios.py. Si algo falla, el workflow falla y GitHub avisa por correo.
-# Necesita los secretos MAKE_API_TOKEN y MAKE_EQUIPO_EMAIL (Settings → Secrets and variables → Actions).
+# publicado en Make coincida con make_escenarios.py. Desde la fase 5 también vigila la capacidad: créditos de Make,
+# duración de la corrida de alertas y búsquedas activas cerca del tope de 200 (docs/PERFORMANCE.md).
+# Si algo falla, el workflow falla y GitHub avisa por correo.
+# Necesita los secretos MAKE_API_TOKEN, MAKE_EQUIPO_EMAIL y APIFY_ALERTAS_TOKEN, el token de la cuenta 4 de Apify
+# (Settings → Secrets and variables → Actions).
 name: Salud de Make
 
 on:
@@ -26,8 +29,9 @@ jobs:
           cache: pip
       - name: Dependencias
         run: python -m pip install -r requirements.txt
-      - name: Escenarios, corridas y blueprints
+      - name: Escenarios, corridas, blueprints y capacidad
         env:
           MAKE_API_TOKEN: ${{ secrets.MAKE_API_TOKEN }}
           MAKE_EQUIPO_EMAIL: ${{ secrets.MAKE_EQUIPO_EMAIL }}
+          APIFY_ALERTAS_TOKEN: ${{ secrets.APIFY_ALERTAS_TOKEN }}
         run: python -m precio_entorno.salud --sin-historial
