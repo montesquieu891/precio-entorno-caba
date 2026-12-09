@@ -22,7 +22,7 @@ class BlueprintTests(unittest.TestCase):
         criteria = by_id[2]['mapper']['value']
         self.assertNotIn(f"`{m.COL['email']}`", criteria)
         self.assertIn(f"`{m.COL['barrio']}`", criteria)
-        actor = by_id[3]['mapper'][f'inputBody{m.ACTOR}']
+        actor = by_id[3]['mapper'][f'inputBody{m.ACTOR_ID}']
         self.assertIn('"busquedas":[{{2.text}}]', actor)
         self.assertIn('"alertarPrimeraCorrida":false', actor)
         # El mail se busca recién después, en la planilla, para el módulo de Gmail.

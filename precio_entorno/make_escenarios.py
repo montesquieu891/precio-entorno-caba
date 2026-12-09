@@ -26,6 +26,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from precio_entorno.ajustes import guardar, variable
+from precio_entorno.apify_alertas import ACTOR_ID
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://us2.make.com/api/v2'
@@ -34,7 +35,6 @@ SPREADSHEET = '1CMyNpexq3e1xblk5GH7Mvs7D_Z85l1nIUZNKyH-dFtk'
 # Sin tildes: Make no lee bien un nombre de pestaña con caracteres no ASCII en el rango.
 SHEET_SEARCHES, SHEET_RUNS, SHEET_ALERTS = 'Busquedas', 'Corridas', 'Untitled'
 CONN = {'google': 12194946, 'gmail': 12209245, 'apify': 12235451}
-ACTOR = '3wcrJJOBg9qg00cHl'
 OLD_SCENARIO = 6946933
 HOOK_NAME = 'precio-entorno-busquedas'
 NAMES = {'busquedas': 'Precio y Entorno CABA - Búsquedas', 'alertas': 'Precio y Entorno CABA - Alertas con Apify'}
@@ -253,8 +253,8 @@ def alerts_blueprint(unsubscribe_url, team_email, max_listings=100):
         module(2, 'util:TextAggregator', 1, {'value': criteria_json(1)}, 300,
                parameters={'feeder': 1, 'rowSeparator': 'other', 'otherRowSeparator': ','}),
         # Sin búsquedas activas el agregador sale vacío y el input no es JSON válido: no se corre nada.
-        module(3, 'apify:runActorNew', 1, {'actorId': ACTOR, 'runSync': True, 'actor_search_type': 'user',
-                                           f'inputBody{ACTOR}': actor_input},
+        module(3, 'apify:runActorNew', 1, {'actorId': ACTOR_ID, 'runSync': True, 'actor_search_type': 'user',
+                                           f'inputBody{ACTOR_ID}': actor_input},
                600, parameters={'__IMTCONN__': CONN['apify']}, filter_=HAS_SEARCHES),
         {'id': 11, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
          'metadata': {'designer': {'x': 900, 'y': 0}}, 'routes': [{'flow': run_log}, {'flow': emails}]},

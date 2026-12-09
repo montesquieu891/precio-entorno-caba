@@ -110,7 +110,7 @@ class ChainTests(unittest.TestCase):
         cells = {1: {str(i): value for i, value in enumerate(row)}}
         text = resolve(self.alerts[2]['mapper']['value'], cells)
         self.assertTrue(passes(self.alerts[3]['filter'], {2: {'text': text}}))
-        body = resolve(self.alerts[3]['mapper'][f'inputBody{m.ACTOR}'], {2: {'text': text}})
+        body = resolve(self.alerts[3]['mapper'][f'inputBody{m.ACTOR_ID}'], {2: {'text': text}})
         schema = json.loads((ROOT / '.actor/input_schema.json').read_text(encoding='utf-8'))
         defaults = {name: p['default'] for name, p in schema['properties'].items() if 'default' in p}
         return defaults | json.loads(body)
