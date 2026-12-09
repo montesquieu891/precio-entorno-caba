@@ -4,8 +4,12 @@ Revisa:
 1. el historial de `actualizar` (`data/local/actualizaciones.jsonl`): que cada operación haya corrido sin error en
    los últimos días, que ningún sitio lleve varias corridas seguidas detenido y cuántos avisos quedan sin ver;
 2. en Make, que los escenarios de búsquedas y de alertas estén activos y válidos (el de alertas estuvo apagado tres
-   semanas sin que nadie lo notara), y que el de alertas haya terminado bien en su frecuencia más un día (hoy, 72 horas): una corrida que
-   falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo.
+   semanas sin que nadie lo notara), que el de alertas haya terminado bien en su frecuencia más un día (hoy, 72 h):
+   una corrida que falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo; y que lo
+   publicado en Make coincida con lo que genera `make_escenarios.py`.
+
+Con `--sin-historial` saltea el punto 1: así corre en GitHub Actions, con MAKE_API_TOKEN y MAKE_EQUIPO_EMAIL como
+secretos (`.github/workflows/salud.yml`).
 
 Con `--avisar` manda el resultado al equipo por el webhook de búsquedas (ruta `salud` del escenario de Make, que lo
 reenvía a MAKE_EQUIPO_EMAIL). Escribe cuando la lista de problemas cambia, la recuerda cada 7 días mientras siga
@@ -129,6 +133,25 @@ def check_alert_runs(logs, now):
             'Revisá el historial del escenario.']
 
 
+def check_blueprints(found):
+    """Que lo publicado en Make sea lo que genera make_escenarios.py: un cambio a mano en Make no tiene prueba."""
+    from precio_entorno.ajustes import variable
+    from precio_entorno.make_escenarios import NAMES, drift, find_hook, generated, published
+    team_email, target = variable('MAKE_EQUIPO_EMAIL'), find_hook()
+    if not team_email or not target:
+        return ['No se pudo comparar Make con make_escenarios.py: '
+                + ('falta MAKE_EQUIPO_EMAIL.' if not team_email else 'no existe el webhook de búsquedas.')]
+    problems = []
+    for key in ('busquedas', 'alertas'):
+        scenario = found.get(NAMES[key])
+        changed = scenario and drift(published(scenario['id']), generated(key, target, team_email))
+        if changed:
+            problems.append(f'En Make, «{NAMES[key]}» no coincide con make_escenarios.py en los módulos '
+                            f'{", ".join(map(str, changed))}: o se editó a mano en Make, o falta publicar con '
+                            f'«python -m precio_entorno.make_escenarios actualizar-{key}».')
+    return problems
+
+
 def make_problems(now=None):
     try:
         from precio_entorno.make_escenarios import NAMES, execution_logs, scenarios
@@ -137,7 +160,7 @@ def make_problems(now=None):
         alerts = found.get(NAMES['alertas'])
         if alerts and alerts.get('isActive') and not alerts.get('isinvalid'):
             problems += check_alert_runs(execution_logs(alerts['id']), now or datetime.now(timezone.utc))
-        return problems
+        return problems + check_blueprints(found)
     except (SystemExit, OSError, ValueError, KeyError) as error:
         return [f'No se pudo consultar Make: {error}']
 
@@ -167,8 +190,9 @@ def should_send(problems, state, now):
 
 
 def check(now=None, history=HISTORY, make=make_problems):
+    """`history=None` saltea la captura local: en GitHub Actions no está el historial de esta PC."""
     now = now or datetime.now(timezone.utc)
-    return check_runs(read_history(history), now) + make()
+    return (check_runs(read_history(history), now) if history else []) + make()
 
 
 def notify(problems, now, url, state_path=STATE, **send_options):
@@ -190,9 +214,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--avisar', action='store_true', help='Manda el resultado al equipo por Make')
     parser.add_argument('--sin-make', action='store_true', help='No consulta el estado de los escenarios de Make')
+    parser.add_argument('--sin-historial', action='store_true',
+                        help='No revisa la captura local (para GitHub Actions, que no tiene data/local)')
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
-    problems = check(now, make=(lambda: []) if args.sin_make else make_problems)
+    problems = check(now, history=None if args.sin_historial else HISTORY,
+                     make=(lambda: []) if args.sin_make else make_problems)
     print(f'{now:%Y-%m-%d %H:%M} UTC · ' + (f'{len(problems)} problemas:' if problems else 'sin problemas'))
     for problem in problems:
         print(f'- {problem}')

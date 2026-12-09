@@ -281,12 +281,48 @@ def scenarios():
     return {s['name']: s for s in call('GET', 'scenarios', {'teamId': TEAM, 'pg[limit]': 100})['scenarios']}
 
 
+def find_hook():
+    """El webhook de búsquedas, o None si todavía no existe. Solo lee."""
+    return next((item for item in call('GET', 'hooks', {'teamId': TEAM})['hooks'] if item['name'] == HOOK_NAME), None)
+
+
 def hook():
-    for item in call('GET', 'hooks', {'teamId': TEAM})['hooks']:
-        if item['name'] == HOOK_NAME:
-            return item
-    return call('POST', 'hooks', body={'name': HOOK_NAME, 'teamId': TEAM, 'typeName': 'gateway-webhook',
+    return find_hook() or call('POST', 'hooks', body={'name': HOOK_NAME, 'teamId': TEAM, 'typeName': 'gateway-webhook',
                                        'method': False, 'headers': False, 'stringify': False})['hook']
+
+
+def generated(key, target, team_email):
+    """Blueprint que este archivo publica para `key` ('busquedas' o 'alertas'), con el webhook `target`."""
+    if key == 'busquedas':
+        return searches_blueprint(target['id'], target['url'], team_email)
+    return alerts_blueprint(target['url'], team_email)
+
+
+def published(scenario_id):
+    return call('GET', f'scenarios/{scenario_id}/blueprint')['response']['blueprint']
+
+
+def _children(item):
+    routes = sum((route['flow'] for route in item.get('routes') or []), [])
+    return routes + list(item.get('onerror') or [])
+
+
+def modules(flow):
+    """Todos los módulos de un flujo, incluidos los de las rutas y los manejadores de error, en orden."""
+    pending = list(reversed(flow))
+    while pending:
+        item = pending.pop()
+        yield item
+        pending.extend(reversed(_children(item)))
+
+
+def drift(live, expected):
+    """IDs de los módulos que cambian entre dos blueprints: tipo, mapeo o filtro (lo que decide qué hace la corrida).
+    Se ignoran la posición en el lienzo y los metadatos que Make agrega al guardar."""
+    def summary(bp):
+        return {m['id']: (m['module'], m.get('mapper'), m.get('filter')) for m in modules(bp['flow'])}
+    a, b = summary(live), summary(expected)
+    return sorted(i for i in a.keys() | b.keys() if a.get(i) != b.get(i))
 
 
 def execution_logs(scenario_id, limit=50):
@@ -310,7 +346,7 @@ def replace_blueprint(key, bp):
     scenario = scenarios().get(NAMES[key])
     if not scenario:
         raise SystemExit(f'No existe el escenario «{NAMES[key]}»: crealo con «crear».')
-    current = call('GET', f"scenarios/{scenario['id']}/blueprint").get('response', {}).get('blueprint')
+    current = published(scenario['id'])
     backup = ROOT / 'data/local' / f"make-{key}-{datetime.now():%Y%m%d-%H%M}.json"
     backup.parent.mkdir(parents=True, exist_ok=True)
     backup.write_text(json.dumps(current, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -351,20 +387,19 @@ def main():
         target = hook()
         guardar('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
         if NAMES['busquedas'] not in existing:
-            existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id'], target['url'], team_email),
+            existing[NAMES['busquedas']] = create_scenario(generated('busquedas', target, team_email),
                                                            {'type': 'immediately'})
         if NAMES['alertas'] not in existing:
             existing[NAMES['alertas']] = create_scenario(
-                alerts_blueprint(target['url'], team_email), {'type': 'indefinitely', 'interval': EVERY_TWO_DAYS})
+                generated('alertas', target, team_email), {'type': 'indefinitely', 'interval': EVERY_TWO_DAYS})
         for key in ('busquedas', 'alertas'):
             print(existing[NAMES[key]]['id'], NAMES[key])
         print('MAKE_BUSQUEDAS_WEBHOOK_URL quedó en el .env.')
     elif args.accion == 'actualizar-busquedas':
-        target = hook()
-        replace_blueprint('busquedas', searches_blueprint(target['id'], target['url'], required_team_email()))
+        replace_blueprint('busquedas', generated('busquedas', hook(), required_team_email()))
         print('Altas con confirmación, bajas y avisos de salud al equipo.')
     elif args.accion == 'actualizar-alertas':
-        replace_blueprint('alertas', alerts_blueprint(hook()['url'], required_team_email()))
+        replace_blueprint('alertas', generated('alertas', hook(), required_team_email()))
         print('Sin correo cuando la corrida no trae avisos. La programación y el estado activo no cambian.')
     else:
         for name, s in scenarios().items():
