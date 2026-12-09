@@ -44,4 +44,9 @@ Red de seguridad de Lüga: qué comportamiento está fijado por pruebas y dónde
 - `.github/workflows/pruebas.yml`: las dos suites en cada PR. Las pruebas de caracterización nuevas entran solas por `discover`.
 - `tests/test_puntos_de_entrada.py` (C1), `tests/test_bucles_anidados.py` (C3) y `tests/test_codigo_muerto.py` (C8): controles estructurales.
 - `.github/workflows/patterntree.yml`: el analizador de la docente. Es informativo, no bloquea.
-- Piso de cobertura del 90 % en `actor_alertas`, `actor_main`, `alertas`, `contrato`, `matching`, `make_webhook` y `servidor/recursos` (`pruebas.yml`, desde la fase 4). `contrato` está justo en 90 %: una rama nueva sin prueba la hace fallar.
+- Piso de cobertura del 90 % en `actor_alertas`, `actor_main`, `alertas`, `contrato`, `matching`, `make_webhook` y `servidor/recursos` (`pruebas.yml`, desde la fase 4), y en `ajustes` desde la fase 8. `contrato` está justo en 90 %: una rama nueva sin prueba la hace fallar.
+- **Alertas programadas (fase 8), no bloquean PRs.** Si un límite se rompe, el workflow falla y GitHub avisa por correo:
+  - `.github/workflows/salud.yml`, todos los días a las 9:00: `salud.py --sin-historial` revisa los escenarios de Make, la corrida buena en 72 h y que los blueprints publicados coincidan con `make_escenarios.py`. Necesita los secretos `MAKE_API_TOKEN` y `MAKE_EQUIPO_EMAIL`.
+  - `.github/workflows/sonda.yml`, cada 6 h: `sonda.py` mide el arranque en frío (≤ 5 s) y la respuesta en caliente (≤ 0,5 s) de Vercel.
+  - Las prueban `test_salud`, `test_sonda`, `test_ajustes` y la prueba de `drift` en `test_make_escenarios`, sin red.
+- Los tiempos del servidor (≤ 150 ms) no son un gate de la CI: la CI no tiene las bases reales ni las capas (decisión de la fase 8).

@@ -45,7 +45,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 | 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, PERFORMANCE.md | |
 | 7 | release-it | done | RELIABILITY.md | 2026-12-08 |
-| 8 | pragmatic-programmer | pending | PERFORMANCE.md, TECH-DEBT.md, TESTING.md | |
+| 8 | pragmatic-programmer | done | PERFORMANCE.md, TECH-DEBT.md, TESTING.md, RELIABILITY.md | 2026-12-09 |
 Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reason> · skipped: <reason>
 
 ## Key Decisions
@@ -70,6 +70,10 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-08 | 5–7 | La fase 7 va antes que la 5 y la 6 (el usuario lo dejó a criterio de Claude). Las 5 y 6 siguen pendientes. | Las métricas de velocidad están dentro de su límite; el dolor declarado son las fallas de Apify y Make. |
 | 2026-12-08 | 7 | Se arreglan dos cosas: `salud.py` avisa si las alertas no terminan bien en 72 h, y en Make un correo que falla avisa al equipo sin frenar la corrida (republicado y verificado). Puntaje de 2 a 3/8. | Son las dos formas en que el escenario murió en silencio (D1 y el 8/12). |
 | 2026-12-08 | 7 | La fase se cierra sin métricas RED en producción: pasan a la fase 8. `salud.py` en GitHub Actions queda anotado. | Con decenas de usuarios y todo dentro del límite, medir a mano alcanza por ahora. |
+| 2026-12-09 | 8 | La fase 8 va antes que la 5 y la 6. Claude siguió su recomendación: la pregunta se cortó y el usuario dijo «sigue». | Toma lo que dejó la fase 7 (salud en Actions, blueprints, métricas). |
+| 2026-12-09 | 8 | Los límites de tiempo son alertas programadas (`sonda.yml` cada 6 h y `salud.yml` diario), no gates que bloqueen PRs. | La CI no tiene las bases reales ni las capas; con la demo, una prueba de tiempos no detecta nada. |
+| 2026-12-09 | 8 | Se arregla el conocimiento duplicado: una sola lectura del `.env`, el ID del Actor en un lugar, las 72 h derivadas de la frecuencia de Make y la comparación diaria de los blueprints. Política de deuda: cada PR arregla lo chico o lo anota. Puntaje de 5/7 a 6/7. | El lector del `.env` de Make no miraba el entorno: era lo que impedía correr `salud.py` en Actions. |
+| 2026-12-09 | 8 | El sitio de Vercel es público también en modo real desde el 8/12, por decisión del usuario. Se corrigió `despliegue-vercel.md`. | La auditoría lo encontró abierto y el documento decía lo contrario. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
@@ -78,10 +82,12 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [ ] Verificar que la corrida programada del 10/12/2026 termine bien en Make y en Apify (usuario o Claude, 10/12/2026).
 - [x] Fase 2 (clean-architecture): dependencias mapeadas, violaciones en ARCHITECTURE.md y contratos entre archivos con prueba (8/12/2026).
 - [ ] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (Claude, al integrar; baja).
-- [ ] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (Claude, fase 8; media). El 8/12 coincidían (11 módulos, sin diferencias) antes de republicar.
+- [x] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (9/12/2026: búsquedas, 13 módulos, y alertas, 14, sin diferencias).
 - [x] Fase 3 (software-design-philosophy): monedas, `money` y `Contexto` consolidados; V1 aceptada (8/12/2026).
 - [x] Fase 4 (refactoring-patterns): `run`, `update` y `renderLeyenda` refactorizadas, y piso de cobertura en la CI (8/12/2026).
 - [x] Fases 1 a 4 terminadas (lo pactado en la entrevista). Decidido el 8/12: la fase 7 va primero. Se preguntaba si la fase 7 (resiliencia ante Apify y Make) va antes que la 5 y la 6, porque es donde está el dolor declarado (usuario).
 - [x] Fase 7 (release-it): auditoría de los puntos de integración en RELIABILITY.md, aviso por 72 h sin alertas y correo aislado por búsqueda en Make (8/12/2026).
-- [ ] Llevar `salud.py` a un workflow programado de GitHub Actions; el usuario carga el token de Make como secreto (usuario y Claude; media).
-- [ ] Decidir el orden de las fases restantes (5, 6 y 8). Recomendación: la 8, que toma las métricas RED que dejó la 7 (usuario).
+- [x] `salud.py` en un workflow programado de GitHub Actions (`salud.yml`, 9/12/2026).
+- [ ] Cargar `MAKE_API_TOKEN` y `MAKE_EQUIPO_EMAIL` como secretos del repositorio y correr «Salud de Make» a mano una vez (usuario; alta: sin ellos, el workflow falla todos los días).
+- [x] Fase 8 (pragmatic-programmer): duplicados corregidos, alertas programadas, política de deuda y convenciones (9/12/2026).
+- [ ] Fases 5 (system-design) y 6 (ddia-systems): pendientes. Hoy no hay dolor de velocidad medido. La 6 trae D5 (búsquedas guardadas en `/tmp`), que importa cuando haya usuarios reales (usuario).
