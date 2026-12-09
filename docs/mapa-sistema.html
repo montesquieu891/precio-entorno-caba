@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de Lüga</title>
+<meta name="claude:search" content="Mapa interactivo de la arquitectura de Lüga: fuentes de datos, captura, bases, modelo, web, Make, Apify y correo, unidos por líneas que dicen qué viaja entre ellos. Tiene tres vistas: cómo funciona, dónde falla y hacia dónde crecer. Abajo, una lista de fallas por gravedad y una hoja de ruta con lo que hace falta para cada mejora. Se parece a un plano de red de transporte o a un diagrama de sistema.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE trabajo: un plano técnico para el equipo, sobrio y denso
+   IDEA un plano de red de transporte: piezas como estaciones, flujos como líneas, cortes marcados en rojo
+   PICTURE el mapa del sistema completo, con carriles por flujo y marcas numeradas donde se rompe
+   COLOUR los de Lüga: vereda de fondo, asfalto para el texto, jacaranda para la selección y lo que viene, alerta para las fallas
+   TYPE Archivo expandida para títulos + Archivo
+   LAYOUT título, conclusión y cifras; controles; mapa a todo el ancho; detalle debajo. En celular el mapa se desliza de costado */
+:root{color-scheme:light;--bg:#F3F4F1;--papel:#fff;--pieza:#F5F4F1;--ink:#23272B;--ink2:#55626B;--j:#6A4FB3;--jo:#553C99;--jt:#ECE8F7;--flor:#E2DAF3;--cordon:#CBD0CC;--linea:#E3E1DC;--borde:#84909A;--al:#9A3412;--alf:#FBEFEA;--ok:#3E6B4F;--okf:#EDF5EF;--f:'Archivo',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.in{max-width:1480px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;font-stretch:118%;font-weight:800;margin:0 0 12px;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;font-stretch:112%;font-weight:750;margin:0 0 6px;text-wrap:balance}
+h3{font-size:14px;font-weight:700;margin:16px 0 6px;color:var(--ink2)}
+p{margin:0 0 10px}
+.top{padding-bottom:12px}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.lead{font-size:18px;max-width:62ch;margin:0}
+.lead b{color:var(--al)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:3px solid var(--ink)}
+.stat{padding:10px 12px 0 0}
+.stat b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.1;font-stretch:115%;font-variant-numeric:tabular-nums}
+.stat span{font-size:14px;color:var(--ink2)}
+.stat.r b{color:var(--al)}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--papel);border:1px solid var(--borde);border-radius:999px;padding:3px}
+.seg button,.chip{font:600 15px var(--f);border:0;background:none;color:var(--ink);min-height:40px;padding:0 16px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--jo);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--cordon);background:var(--papel);min-height:36px;padding:0 12px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--jt);border-color:var(--j);color:var(--jo)}
+button:focus-visible,g[tabindex]:focus-visible{outline:3px solid var(--j);outline-offset:2px}
+.sheet{background:var(--papel);border-radius:24px;border:1px solid var(--linea);padding:8px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#mapa{display:block;width:100%;min-width:1240px;height:auto;font-family:var(--f)}
+.chip i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle}
+.legend svg{vertical-align:-1px;margin-right:6px}
+.flowtxt{font-size:15px;color:var(--ink2);min-height:24px;margin:10px 4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--ink2);margin:0 4px 10px}
+.legend i{display:inline-block;width:22px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1.5px solid var(--borde);background:#fff}
+.legend .d{background:var(--jt);border-color:var(--j)}
+.legend .x{background:var(--pieza);border-color:var(--cordon)}
+.legend .p{background:var(--ink);border-color:var(--ink);border-radius:9px}
+.legend .f{background:#F8F5FD;border:1.5px dashed var(--j)}
+.legend .b{width:16px;height:16px;border-radius:50%;background:var(--al);border-color:var(--al)}
+/* svg */
+.n{cursor:pointer;transition:opacity .15s}
+.n .bx{stroke-width:1.4}
+.n.code .bx{fill:#fff;stroke:var(--borde)}
+.n.data .bx{fill:var(--jt);stroke:var(--j)}
+.n.ext .bx{fill:var(--pieza);stroke:var(--cordon)}
+.n.person .bx{fill:var(--ink);stroke:var(--ink)}
+.n.fut .bx{fill:#F8F5FD;stroke:var(--j);stroke-dasharray:5 4}
+.n .t{font-size:15px;font-weight:700;fill:var(--ink)}
+.n .s{font-size:12.5px;fill:var(--ink2)}
+.n.person .t,.n.person .s{fill:#fff}
+.n.fut .t{fill:var(--jo)}
+.n.sel .bx{stroke:var(--jo);stroke-width:3}
+.n:hover .bx{stroke:var(--jo)}
+.dim{opacity:.22}
+.semi{opacity:.5}
+.hide{display:none}
+.eg,.n{transition:opacity .15s}
+.e{fill:none;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.e.risk{stroke-width:3.4}
+.e.on{stroke-width:4.2}
+.e.fut{stroke-dasharray:7 6;stroke-width:2.2}
+.dot{stroke:#fff;stroke-width:1.6}
+.hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+#mapa.hov .eg:not(.hl){opacity:.1}
+#mapa.hov .n:not(.hl){opacity:.3}
+#mapa.hov .eg.hl .e{stroke-width:4.2}
+.el{font-size:12.5px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.lane{font-size:13px;font-weight:700;fill:var(--ink2)}
+.bd{cursor:pointer}
+.bd text{font-size:11.5px;font-weight:800;pointer-events:none}
+/* detalle */
+.det{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr);gap:24px 40px;background:var(--papel);border:1px solid var(--linea);border-radius:16px;padding:24px}
+.kind{font-size:14px;color:var(--ink2);margin-bottom:4px}
+.files{font-size:14px;color:var(--ink2)}
+code{font-size:.92em;background:var(--pieza);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+ul{margin:0;padding:0;list-style:none}
+li{padding:6px 0;border-top:1px solid var(--linea)}
+li:first-child{border-top:0}
+.lk{font:inherit;font-weight:650;color:var(--jo);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.sev{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap;margin-right:6px}
+.sev.alta{background:var(--al);color:#fff}
+.sev.media{background:var(--alf);color:var(--al)}
+.sev.baja{background:var(--pieza);color:var(--ink2);border:1px solid var(--cordon)}
+.sev.aceptada{background:#fff;color:var(--ink2);border:1px dashed var(--borde)}
+.num{font-weight:800;font-variant-numeric:tabular-nums}
+.none{color:var(--ink2);font-size:15px}
+/* fallas */
+.sec-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 24px;margin-bottom:14px}
+.sec-h p{color:var(--ink2);max-width:70ch;margin:0}
+table{width:100%;border-collapse:collapse;background:var(--papel);border-radius:16px;overflow:hidden;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--ink2);font-weight:700;padding:10px 12px;border-bottom:2px solid var(--ink)}
+td{padding:10px 12px;border-top:1px solid var(--linea);vertical-align:top}
+td.c{white-space:nowrap}
+/* rumbo */
+.hz{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.col h3{margin:0 0 4px;color:var(--ink);font-size:17px}
+.col>p{font-size:14px;color:var(--ink2);min-height:42px}
+.card{background:var(--papel);border:1px solid var(--linea);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.card h4{margin:0 0 6px;font-size:16px;color:var(--jo)}
+.card dl{margin:0;font-size:14px}
+.card dt{font-weight:700;color:var(--ink2);margin-top:6px}
+.card dd{margin:0}
+.ef{float:right;font-size:13px;font-weight:700;color:var(--ink2);border:1px solid var(--cordon);border-radius:999px;padding:0 8px;margin-left:8px}
+.need{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.need li{background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:12px 14px}
+.need b{display:block}
+footer{font-size:14px;color:var(--ink2)}
+@media(max-width:1000px){.hz{grid-template-columns:repeat(2,minmax(0,1fr))}.det{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.det>div:first-child{grid-column:1/-1}}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hz,.det{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--linea)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7.5em;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;font-size:13px;color:var(--ink2);font-weight:700}.seg button{padding:0 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="in head">
+  <div>
+    <h1>Mapa de Lüga</h1>
+    <p class="lead">Lo más frágil es la cadena de alertas: depende de Make, de <b>un token que vence sin aviso</b> y de un vigilante que <b>solo corre con la PC prendida</b>. La web y los datos están sanos y dentro de sus límites.</p>
+  </div>
+  <div class="stats" id="stats"></div>
+</div></header>
+
+<section class="band" style="padding-top:8px"><div class="in">
+  <div class="bar">
+    <div class="seg" id="modos" aria-label="Vista">
+      <button data-m="func" aria-pressed="true">Cómo funciona</button>
+      <button data-m="falla" aria-pressed="false">Dónde falla</button>
+      <button data-m="fut" aria-pressed="false">Hacia dónde</button>
+    </div>
+    <div class="chips" id="flujos" aria-label="Flujo"></div>
+  </div>
+  <div class="sheet">
+    <div class="legend">
+      <span><i></i>Código del proyecto</span><span><i class="d"></i>Datos guardados</span><span><i class="x"></i>Servicio de afuera</span><span><i class="p"></i>Personas</span><span><i class="f"></i>Mejora propuesta</span><span><i class="b"></i>Falla, con su número en la lista</span><span><svg width="46" height="12" aria-hidden="true"><path d="M5 6H38" stroke="#2563A8" stroke-width="2.4"/><circle cx="5" cy="6" r="4" fill="#2563A8" stroke="#fff" stroke-width="1.6"/><path d="M36 2L44 6L36 10z" fill="#2563A8"/></svg>Sale del punto, llega a la flecha; el color es el flujo</span>
+    </div>
+    <div class="scroll"><svg id="mapa" viewBox="0 0 1460 860" role="img" aria-label="Mapa del sistema de Lüga: fuentes, captura, bases, web, alertas y modelo, con las conexiones entre ellos y las fallas conocidas marcadas"></svg></div>
+  </div>
+  <p class="flowtxt" id="flowtxt"></p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in"><div class="det" id="detalle" aria-live="polite"></div></div></section>
+
+<section class="band" id="fallas"><div class="in">
+  <div class="sec-h"><h2>Dónde puede romperse, de lo más grave a lo más leve</h2><p>Cada número coincide con la marca roja del mapa. «Aceptada» es una decisión tomada, no algo pendiente.</p></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Gravedad</th><th>Qué pasa</th><th>Dónde</th><th>Cómo nos enteramos</th><th>Qué hacer</th></tr></thead><tbody id="tfallas"></tbody></table></div>
+</div></section>
+
+<section class="band" id="rumbo"><div class="in">
+  <div class="sec-h"><h2>Hacia dónde ir y qué hace falta para llegar</h2><p>Cada mejora dice qué falla resuelve, sobre qué pieza se apoya y qué necesita. En el mapa aparecen con borde punteado en la vista «Hacia dónde».</p></div>
+  <div class="hz" id="hz"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+  <div class="sec-h"><h2>Lo que depende de vos</h2><p>Decisiones o accesos que Claude no puede resolver solo.</p></div>
+  <ul class="need">
+    <li><b>Mirar la corrida programada del 10/12</b>Es la primera de «Alertas con Apify» después del arreglo de D1: Make en SUCCESS y Apify en SUCCEEDED.</li>
+    <li><b>Cargar el token de Make como secreto de GitHub</b>Destraba «Salud en la nube» (fallas de vigilancia con la PC apagada).</li>
+    <li><b>Decidir el timeout del Actor de alertas</b>900 s hoy, contra un límite de 10 min. El máximo medido fue 572 s.</li>
+    <li><b>Confirmar que rotaste los tokens de Apify</b>Se expusieron en una sesión anterior; al 7/12 seguía sin confirmar.</li>
+    <li><b>Renovar la conexión de Gmail en Make</b>Vence el 6/5/2027. Sin ella no sale ningún correo de alertas.</li>
+    <li><b>Elegir el orden de las fases 5, 6 y 8</b>La recomendación del plan es la 8, que trae las métricas de la web.</li>
+  </ul>
+</div></section>
+
+<footer class="band"><div class="in">Armado el 8/12/2026 con <code>docs/ARCHITECTURE.md</code>, <code>RELIABILITY.md</code>, <code>TECH-DEBT.md</code>, <code>PERFORMANCE.md</code>, <code>ARCHITECTURE-OPTIMIZATION-PLAN.md</code> y <code>auditoria-integral.md</code>. Para actualizarlo, editá los arreglos <code>N</code> (piezas), <code>E</code> (conexiones), <code>R</code> (fallas) y <code>F</code> (mejoras) en <code>docs/mapa-sistema.html</code>.</div></footer>
+
+<script>
+{
+const W=160,H=58,SX=220,SY=108,X=c=>64+c*SX,Y=r=>24+r*SY;
+const CG=i=>X(i)+W+(SX-W)/2,RG=i=>Y(i)+H+(SY-H)/2,VW=64+6*SX+W+16,VH=Y(8)+H+28;
+const COL={cap:'#2563A8',ent:'#3E7D4F',web:'#B8467E',ale:'#0F766E',mod:'#A16207'},RED='#9A3412',FUT='#6A4FB3';
+const LANES=[['Datos de origen',0,2,'#FFFFFF'],['Web',3,4,'#F8F6FC'],['Alertas',5,6,'#FCF7F3'],['Modelo y análisis',7,8,'#F4F6F3']];
+const FLOWS={all:['Todo',''],cap:['Captura','La tarea de Windows lanza actualizar.py: captura los portales, guarda la corrida en data/raw, la valida con importing y la carga en SQLite. Manda el resumen a Make.'],ent:['Entorno','BA Data y OpenStreetMap entran como delitos y capas por barrio; delitos a SQLite y capas a data/processed/entorno.'],web:['Web','Se arma un paquete con bases y capas, Vercel lo copia a /tmp y FastAPI lo sirve a la interfaz.'],ale:['Alertas','La web da de alta la búsqueda, Make la guarda en Sheets; cada 48 h Make corre el Actor, que captura y cruza, y manda un correo por búsqueda.'],mod:['Modelo','El modelo se entrena aparte y vive en la carpeta del Actor de analytics, que corre ETL, EDA e inferencia en Apify y publica a Looker.']};
+const KIND={code:'Código del proyecto',data:'Datos guardados',ext:'Servicio de afuera',person:'Personas',fut:'Mejora propuesta'};
+const N=[
+{id:'portales',t:'Portales',s:'C21 · Migliorisi · Mob',k:'ext',c:0,r:0,que:'Fuentes autorizadas de avisos vigentes, en venta y alquiler. RE/MAX salió de la lista el 7/12 porque responde 403 desde el 23/11.',guard:'Se respeta robots.txt. Un 401, 403, 429 o 503 detiene ese sitio en la corrida y lo deja anotado.'},
+{id:'inmob',t:'inmobiliarias.py',s:'PoliteClient + robots',k:'code',c:1,r:0,que:'Un adaptador por sitio sobre scrapling: 30 s de timeout, 1 reintento y tope de 2.000 pedidos por corrida.',files:'inmobiliarias.py, robots.py',guard:'Pruebas con páginas sintéticas. Bulkhead por sitio y por operación.'},
+{id:'raw',t:'data/raw',s:'una carpeta por corrida',k:'data',c:2,r:0,que:'Capturas crudas (avisos.json y registro.json) y los CSV del Mapa del Delito. Fuera de Git.',files:'data/raw/'},
+{id:'importing',t:'importing.py',s:'valida con contrato.py',k:'code',c:3,r:0,que:'Barrios oficiales, contrato de datos y rangos válidos. Es el módulo más usado (lo importan 23) y no depende de nada: así tiene que ser.',files:'importing.py, contrato.py, descripcion.py',guard:'test_reglas_compartidas compara el contrato con la web.'},
+{id:'sqlite',t:'SQLite',s:'store.py · 4 bases',k:'data',c:4,r:0,que:'Un archivo por operación y modo (real, real-alquiler, demo, demo-alquiler). Deduplica por ID, lleva vigencia e historial de precios y genera alertas al importar. Datos ficticios y reales nunca se mezclan.',files:'store.py, data/local/*.sqlite3'},
+{id:'panel',t:'Panel Streamlit',s:'importar y probar, local',k:'code',c:5,r:0,que:'Importa archivos autorizados y el CSV de delitos, y simula avisos nuevos en la demo.',files:'app.py, panel/'},
+{id:'ci',t:'GitHub Actions',s:'pruebas en cada PR',k:'ext',c:6,r:0,que:'Corre 354 pruebas de Python y 50 de JS, más PatternTree. Exige 90 % de cobertura en los siete módulos críticos.',files:'.github/workflows/pruebas.yml, patterntree.yml',guard:'Protege todo el código; no ve Make ni Apify en vivo.'},
+{id:'badata',t:'BA Data y OSM',s:'delitos, POI, transporte',k:'ext',c:0,r:1,que:'Mapa del Delito de CABA (2024 y 2025), puntos de interés oficiales y OpenStreetMap vía Apify. El portal rechaza bots: fichas por CKAN en el navegador, archivos por CDN.'},
+{id:'actualizar',t:'actualizar.py',s:'captura, importa, avisa',k:'code',c:1,r:1,que:'Corre venta y después alquiler: captura, importa, infiere el precio esperado y manda el resumen a Make. Sale con código 1 si falla. Importa la inferencia desde actores/analytics/src.',files:'actualizar.py, scripts/actualizar.cmd',guard:'Pruebas de caracterización de la fase 1 e historial en actualizaciones.jsonl.'},
+{id:'salud',t:'salud.py',s:'vigila corridas y Make',k:'code',c:3,r:1,que:'Revisa que haya una captura buena en 3 días, los sitios detenidos, que los escenarios de Make estén activos y válidos, y que las alertas hayan terminado bien en las últimas 72 h. Consulta la API de Make directamente.',files:'salud.py'},
+{id:'makeEq',t:'Make · webhook',s:'corridas y fallas',k:'ext',c:5,r:1,que:'Recibe el resumen de cada corrida y los avisos de salud: fila en «Corridas» y correo al equipo si hay error.',files:'make_webhook.py (solo acepta https de *.make.com)'},
+{id:'equipo',t:'Equipo',s:'correo de fallas',k:'person',c:6,r:1,que:'Recibe los correos de fallas en MAKE_EQUIPO_EMAIL.'},
+{id:'tarea',t:'Tarea de Windows',s:'cada 2 días, 9:00',k:'ext',c:0,r:2,que:'Programador de tareas: captura cada 2 días y el radar los lunes. Solo corre con la sesión de Windows iniciada.'},
+{id:'entorno',t:'entorno.py',s:'+ badata_poi, osm_apify',k:'code',c:1,r:2,que:'Arma las capas por barrio: delitos, transporte, parques, escuelas, hospitales y gastronomía de OSM.',files:'entorno.py, badata_poi.py, osm_apify.py, colectivos.py, lugares.py'},
+{id:'capas',t:'Capas de entorno',s:'data/processed/entorno',k:'data',c:2,r:2,que:'Lo que la web necesita para arrancar. Se regenera con python -m precio_entorno.entorno.'},
+{id:'deploy',t:'preparar_vercel.py',s:'paquete y despliegue',k:'code',c:4,r:2,que:'Arma el paquete con código, bases y capas, y lo despliega desde HEAD. Es manual.',files:'scripts/preparar_vercel.py'},
+{id:'vercel',t:'Vercel',s:'bases copiadas a /tmp',k:'ext',c:4,r:3,que:'Corre la API. Al arrancar copia unos 60 MB de bases a /tmp. Arranque en frío de 4,1 s y respuesta en caliente de 0,33 s, ambos dentro del límite.',files:'vercel_app.py',guard:'test_vercel_app compara lo que se carga al arrancar con las dependencias de Vercel.'},
+{id:'servidor',t:'servidor (FastAPI)',s:'rutas, recursos, contexto',k:'code',c:5,r:3,que:'Barrios, avisos, mapa, delitos, movilidad y búsquedas. Contexto arma Capas, Bases y Delitos, cada una con su caché, y cache_http pone ETag.',files:'api.py, servidor/, servidor/rutas/',guard:'Cálculo de 5 a 74 ms por ruta, contra un límite de 150 ms.'},
+{id:'web',t:'web/app.js',s:'MapLibre, sin framework',k:'code',c:6,r:3,que:'Preferencias, comparación de barrios, ficha, mapa con capas y alta de búsqueda.',files:'web/app.js (3.706 líneas), index.html, styles.css',guard:'50 pruebas de node:test y un golden master de la leyenda.'},
+{id:'openai',t:'OpenAI',s:'preferencias en texto',k:'ext',c:4,r:4,que:'Interpreta preferencias escritas en texto libre. Si no responde en 10 s, vuelve a la interpretación local.',files:'preferencias.py'},
+{id:'persona',t:'Persona',s:'busca dónde vivir',k:'person',c:6,r:4,que:'Compara barrios en la web, guarda una búsqueda y recibe por correo los avisos nuevos que encajan.'},
+{id:'vistos',t:'Almacén de Apify',s:'IDs vistos por operación',k:'data',c:1,r:5,que:'vistos-venta y vistos-alquiler: así un aviso no se manda dos veces. La línea de base se reinició el 8/12, con respaldo.'},
+{id:'actorAl',t:'Actor de alertas',s:'actor_alertas.py · 0.1.8',k:'code',c:2,r:5,que:'Captura los portales, valida con importing y contrato, cruza con las búsquedas que le pasa Make y devuelve las alertas en su dataset. No habla con Make ni manda correos.',files:'actor_main.py, actor_alertas.py, alertas.py, .actor/',guard:'test_apify_alertas (la imagen importa sola), test_actor_alertas (esquema igual al código).'},
+{id:'makeAl',t:'Make · Alertas',s:'programado cada 48 h',k:'ext',c:3,r:5,que:'Lee las búsquedas activas, corre el Actor, manda un correo por búsqueda y escribe filas. Con 3 errores seguidos se apaga y no vuelve solo. Un correo que falla avisa al equipo sin frenar a los demás.',files:'make_escenarios.py (blueprint)',guard:'test_cadena_make resuelve las plantillas de los blueprints, sin red.'},
+{id:'sheets',t:'Google Sheets',s:'búsquedas y alertas',k:'data',c:4,r:5,que:'Pestañas «Búsquedas», «Alertas» y «Corridas». Los correos de las personas viven acá, no en el repo.'},
+{id:'makeBu',t:'Make · Búsquedas',s:'webhook de altas',k:'ext',c:5,r:5,que:'Recibe el alta desde la web y la guarda en la planilla. 6 ejecuciones del 9/11 al 7/12, todas bien.'},
+{id:'gmail',t:'Gmail',s:'un correo por búsqueda',k:'ext',c:6,r:5,que:'Manda un correo por búsqueda con todos sus avisos nuevos.'},
+{id:'drive',t:'Google Drive',s:'CSV de entrada',k:'ext',c:0,r:7,que:'Entrada del pipeline de analytics: Make detecta el CSV y corre el Actor.'},
+{id:'entrena',t:'entrenamiento/',s:'HistGradientBoosting',k:'code',c:1,r:7,que:'Entrena con GroupKFold y controles (placebo, inmobiliaria, puntos de interés). Lee data/raw y las capas.',files:'entrenamiento/, validacion_temporal.py'},
+{id:'modelo',t:'modelo.joblib',s:'actores/analytics/src',k:'data',c:2,r:7,que:'Artefacto del modelo y su evaluación. Tiene que vivir en la carpeta del Actor (criterio C5).'},
+{id:'actorAn',t:'Actor de analytics',s:'ETL · EDA · inferencia',k:'code',c:3,r:7,que:'La entrega evaluada: 8/8 en PatternTree. 12 de 13 corridas bien, p50 de 8 s.',files:'actores/analytics/'},
+{id:'looker',t:'Sheets → Looker',s:'tablero del capstone',k:'ext',c:4,r:7,que:'Tablas de salida en Sheets y tablero en Looker Studio.'}
+];
+const E=[
+{f:'tarea',t:'actualizar',l:'lanza cada 2 días',fl:['cap']},
+{f:'actualizar',t:'inmob',l:'captura venta y alquiler',fl:['cap']},
+{f:'portales',t:'inmob',l:'páginas y API',fl:['cap']},
+{f:'inmob',t:'raw',l:'avisos.json',fl:['cap']},
+{f:'badata',t:'raw',l:'CSV de delitos',fl:['ent']},
+{f:'raw',t:'importing',l:'lee y valida',fl:['cap','ent']},
+{f:'actualizar',t:'importing',l:'importa la corrida',fl:['cap']},
+{f:'importing',t:'sqlite',l:'inserta y genera alertas',fl:['cap','ent']},
+{f:'panel',t:'sqlite',l:'importa a mano',fl:['cap']},
+{f:'actualizar',t:'makeEq',l:'resumen de cada corrida',fl:['cap']},
+{f:'salud',t:'makeEq',l:'avisa si algo falla',fl:['cap','ale']},
+{f:'makeEq',t:'equipo',l:'correo',fl:['cap','ale']},
+{f:'badata',t:'entorno',l:'GeoJSON y POI',fl:['ent']},
+{f:'entorno',t:'capas',l:'capas por barrio',fl:['ent']},
+{f:'capas',t:'deploy',l:'se copian',fl:['ent','web']},
+{f:'sqlite',t:'deploy',l:'bases (~60 MB)',fl:['web']},
+{f:'deploy',t:'vercel',l:'despliegue manual',fl:['web']},
+{f:'vercel',t:'servidor',l:'bases en /tmp',fl:['web']},
+{f:'servidor',t:'web',l:'JSON con ETag',fl:['web']},
+{f:'web',t:'persona',l:'barrios y avisos',fl:['web','ale']},
+{f:'servidor',t:'openai',l:'texto libre (10 s)',fl:['web']},
+{f:'servidor',t:'makeBu',l:'alta de búsqueda (8 s)',fl:['ale']},
+{f:'makeBu',t:'sheets',l:'fila en «Búsquedas»',fl:['ale']},
+{f:'sheets',t:'makeAl',l:'búsquedas activas',fl:['ale']},
+{f:'makeAl',t:'sheets',l:'filas de alertas',fl:['ale']},
+{f:'makeAl',t:'actorAl',l:'corre el Actor',fl:['ale']},
+{f:'actorAl',t:'makeAl',l:'dataset de alertas',fl:['ale']},
+{f:'actorAl',t:'vistos',l:'IDs vistos',fl:['ale']},
+{f:'portales',t:'actorAl',l:'captura propia en Apify',fl:['ale'],via:1},
+{f:'makeAl',t:'gmail',l:'un correo por búsqueda',fl:['ale']},
+{f:'gmail',t:'persona',l:'avisos nuevos',fl:['ale']},
+{f:'drive',t:'actorAn',l:'Make lo dispara',fl:['mod']},
+{f:'entrena',t:'modelo',l:'entrena y guarda',fl:['mod']},
+{f:'modelo',t:'actorAn',l:'carga el artefacto',fl:['mod']},
+{f:'actorAn',t:'looker',l:'tablas a Sheets',fl:['mod']}
+];
+const SEV=['alta','media','baja','aceptada'];
+const R=[
+{k:'token',sev:'alta',t:'El token de la conexión Make–Apify vence sin aviso',a:'e:makeAl>actorAl',det:'El chequeo de 72 h de salud.py (fase 7). Así se cayó D1.',fix:'No hay renovación automática: reemplazarlo a mano cuando avise.'},
+{k:'saludpc',sev:'alta',t:'El vigilante solo corre con la PC prendida',a:'n:salud',det:'Nadie: si la PC está apagada, nada avisa que algo se cayó.',fix:'Llevar salud.py a un workflow programado de GitHub Actions.'},
+{k:'tarea',sev:'media',t:'La captura depende de la sesión de Windows',a:'n:tarea',det:'salud.py, si no hay captura buena en 3 días (pero también corre en la PC).',fix:'Captura en la nube con el Actor, que ya usa los mismos adaptadores.'},
+{k:'tmp',sev:'media',t:'«Mis búsquedas» se vacía en la web',a:'e:vercel>servidor',det:'Fijado en test_vercel_app (D5). El correo no se pierde: va por Make.',fix:'Que la web lea las búsquedas de una sola fuente (Sheets).'},
+{k:'blue',sev:'media',t:'Los escenarios publicados en Make pueden desfasarse del código',a:'n:makeAl',det:'salud.py ve si están activos y válidos, no si son iguales a make_escenarios.py.',fix:'Comparar el blueprint publicado con el generado dentro de salud.py.'},
+{k:'d2',sev:'media',t:'La ejecución real en Make no tiene pruebas',a:'e:makeAl>gmail',det:'Solo se prueba el blueprint. Conexiones y filtros de Sheets se ven en producción (D2).',fix:'Sigue cubierto por el chequeo de salud; una corrida de humo semanal lo cerraría.'},
+{k:'sint',sev:'media',t:'Un cambio en un portal no rompe ninguna prueba',a:'n:inmob',det:'La corrida queda «parcial» o trae 0 avisos; queda en registro.json.',fix:'Interfaz Fuente con muestras grabadas de cada portal.'},
+{k:'remax',sev:'media',t:'RE/MAX bloquea la captura (403)',a:'e:portales>inmob',det:'salud.py avisa si un sitio lleva 2 corridas detenido (D3).',fix:'Salió de la lista el 7/12. Pedir acceso o sumar otra fuente.'},
+{k:'free',sev:'media',t:'Make Free: 2 escenarios y cupo de operaciones',a:'n:makeBu',det:'Al pasar unas decenas de búsquedas activas, por consumo de operaciones.',fix:'Dejar a Make solo el envío; plan pago cuando haya ingresos.'},
+{k:'gmail',sev:'media',t:'La conexión de Gmail en Make vence el 6/5/2027',a:'n:gmail',det:'El correo falla y Make avisa al equipo (fase 7).',fix:'Renovarla antes de esa fecha.'},
+{k:'appjs',sev:'media',t:'La interfaz está en un solo archivo grande',a:'n:web',det:'PatternTree: 22 funciones con bucles anidados (C3); estado global de unos 45 campos.',fix:'Partir app.js en módulos ES, con golden master antes de cada corte.'},
+{k:'tokens',sev:'media',t:'Tokens de Apify sin rotar confirmado',a:'n:actorAl',det:'Se expusieron en una sesión anterior; al 7/12 sin confirmar.',fix:'Rotarlos en cada cuenta y actualizar el .env y Make.'},
+{k:'paquete',sev:'baja',t:'El paquete de Vercel lleva datos y código juntos (~81 MB)',a:'e:deploy>vercel',det:'Cada dato nuevo exige redesplegar.',fix:'Datos aparte, con un manifiesto versionado.'},
+{k:'frio',sev:'baja',t:'Arranque en frío de 4,1 s (límite 5 s)',a:'n:vercel',det:'Medido a mano con curl.',fix:'Sacar matplotlib y el radar de la ruta de arranque (V5), si se acerca al límite.'},
+{k:'vistos',sev:'baja',t:'Los IDs vistos crecen sin tope',a:'e:actorAl>vistos',det:'Tardaría años en llegar a 9 MB.',fix:'Recortar a los vistos en los últimos N meses.'},
+{k:'timeout',sev:'baja',t:'Timeout del Actor (900 s) mayor que su límite (10 min)',a:'e:makeAl>actorAl',det:'Máximo medido: 572 s.',fix:'Decidir si se baja el timeout o se sube el límite.'},
+{k:'metricas',sev:'baja',t:'Sin métricas de la web ni correlación web–Make–Actor',a:'n:servidor',det:'Latencias medidas a mano; solo el ID de búsqueda une las piezas.',fix:'Logs estructurados y latencia por ruta (fase 8).'},
+{k:'v3',sev:'baja',t:'Casos de uso que lanzan errores HTTP (V3)',a:'n:servidor',det:'Revisión de arquitectura, fase 2.',fix:'Errores propios y un solo traductor a HTTP. Mejora el diseño, no baja un riesgo.'},
+{k:'barrio',sev:'baja',t:'El barrio declarado no se contrasta con las coordenadas',a:'e:raw>importing',det:'Nada lo detecta hoy.',fix:'Cruzar latitud y longitud con los polígonos oficiales al importar.'},
+{k:'v1',sev:'aceptada',t:'El producto importa la inferencia desde la carpeta del Actor (V1)',a:'n:actualizar',det:'Decidido en la fase 3.',fix:'Ninguno: es la única fuente del modelo y C5 exige que viva ahí.'},
+{k:'respaldo',sev:'aceptada',t:'data/raw sin respaldo',a:'n:raw',det:'Decidido el 7/12 (H1.9 descartado).',fix:'Ninguno por ahora.'}
+];
+const HZ=[['ahora','Ahora','Próximas dos semanas, con poco esfuerzo.'],['despues','Después','Arreglos estructurales y funciones nuevas sobre lo que ya anda.'],['luego','Más adelante','Sacar la PC y los datos del camino crítico.'],['escala','Al escalar','Solo con cobro o más de unas 100 búsquedas activas.']];
+const F=[
+{id:'fSalud',t:'Salud en la nube',s:'GitHub Actions',c:3,r:2,h:'ahora',ef:'S',to:'salud',l:'lo corre sin la PC',res:['saludpc','blue'],on:['salud','ci'],need:'El token de Make como secreto de GitHub (vos) y un workflow programado (Claude). Sumar la comparación de blueprints. Sin costo.'},
+{id:'fRed',t:'Métricas de la web',s:'latencia y errores',c:3,r:4,h:'ahora',ef:'S',to:'vercel',l:'mide',res:['metricas'],on:['servidor','vercel'],need:'Logs estructurados en el servidor y lectura de los logs de Vercel. Sin APM pago.'},
+{id:'fBusq',t:'Búsquedas en Sheets',s:'una sola fuente',c:4,r:6,h:'despues',ef:'M',to:'sheets',l:'la web lee de acá',res:['tmp'],on:['sheets','servidor'],need:'Que «mis búsquedas» se lea de la planilla (por Make o la API de Google) y dejar de escribir en /tmp.'},
+{id:'fFuente',t:'Interfaz Fuente',s:'muestras grabadas',c:2,r:1,h:'despues',ef:'M',to:'inmob',l:'ordena los adaptadores',res:['sint','remax'],on:['inmob'],need:'Una interfaz (recientes, barrido completo, ficha), un archivo por portal y muestras grabadas. Habilita «publicado en N portales».'},
+{id:'fModulos',t:'app.js en módulos',s:'ES nativo, sin build',c:6,r:2,h:'despues',ef:'M',to:'web',l:'parte el archivo',res:['appjs'],on:['web'],need:'Un golden master antes de cada corte, como el de renderLeyenda. Ningún archivo de más de 800 líneas.'},
+{id:'fBaja',t:'«Bajó de precio»',s:'alerta nueva',c:1,r:6,h:'despues',ef:'M',to:'vistos',l:'guarda el precio',res:[],on:['vistos','sqlite'],need:'Que el almacén de vistos guarde el precio (SQLite ya tiene listing_prices) y una prueba por criterio.'},
+{id:'fEntorno',t:'Alertas con entorno',s:'criterios del barrio',c:2,r:6,h:'despues',ef:'M',to:'actorAl',l:'filtra por entorno',res:[],on:['actorAl','capas'],need:'Llevar las capas a la imagen del Actor y sumar columnas de criterios a la planilla.'},
+{id:'fParecidos',t:'Frente a parecidos',s:'dentro del correo',c:6,r:6,h:'despues',ef:'S',to:'gmail',l:'suma una línea',res:[],on:['gmail','modelo'],need:'Calcular la comparación con comparables.py en el Actor y agregarla al html del correo.'},
+{id:'fNube',t:'Captura en la nube',s:'sin la PC prendida',c:0,r:3,h:'luego',ef:'L',to:'tarea',l:'la reemplaza',res:['tarea'],on:['actorAl','makeAl'],need:'Un Actor de captura programado desde Make y un almacenamiento de objetos. Dentro del tope de Apify (USD 5 por cuenta). Se da por hecho con 4 semanas sin la PC.'},
+{id:'fDatos',t:'Datos aparte',s:'manifiesto versionado',c:3,r:3,h:'luego',ef:'L',to:'vercel',l:'datos sin redesplegar',res:['paquete','frio'],on:['fNube','deploy'],need:'Un manifiesto (versión, fecha y hash) en un almacenamiento externo. Requiere la captura en la nube.'},
+{id:'fCuentas',t:'Cuentas y Postgres',s:'al cobrar',c:5,r:2,h:'escala',ef:'L',to:'servidor',l:'identidad',res:['free','tmp'],on:['servidor','sheets'],need:'Postgres administrado con migraciones, ingreso por enlace mágico y cumplimiento de la Ley 25.326.'},
+{id:'fReentreno',t:'Reentrenamiento',s:'con puerta temporal',c:1,r:8,h:'escala',ef:'M',to:'entrena',l:'programado',res:[],on:['entrena','modelo'],need:'Que la validación temporal impida publicar un modelo que empeore.'}
+];
+F.forEach(f=>f.k='fut');
+const ALL=N.concat(F),by=Object.fromEntries(ALL.map(n=>[n.id,n]));
+const FE=F.map(f=>({f:f.id,t:f.to,l:f.l,fl:[],fut:1}));
+const EDGES=E.concat(FE);
+EDGES.forEach(e=>e.id=e.f+'>'+e.t);
+const eBy=Object.fromEntries(EDGES.map(e=>[e.id,e]));
+R.sort((a,b)=>SEV.indexOf(a.sev)-SEV.indexOf(b.sev));
+R.forEach((r,i)=>r.n=i+1);
+const rBy=Object.fromEntries(R.map(r=>[r.k,r]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={mode:'func',flow:'all',sel:'n:actorAl'};
+
+/* Trazado tipo plano de subte: cada línea sale y entra por su propio puerto, gira en ángulo recto
+   y corre por los pasillos libres entre filas o columnas, con un carril propio para no pisarse. */
+function plan(e){const a=by[e.f],b=by[e.t],dc=b.c-a.c,dr=b.r-a.r;
+  if(e.via)return{k:'via',sa:'l',sb:'b',ch:'r5'};
+  if(Math.abs(dc)===1)return{k:'hvh',sa:dc>0?'r':'l',sb:dc>0?'l':'r',ch:'c'+Math.min(a.c,b.c)};
+  if(dr===0)return{k:'vhv',sa:'b',sb:'b',ch:'r'+a.r};
+  const d=dr>0;return{k:'vhv',sa:d?'b':'t',sb:d?'t':'b',ch:'r'+(d?b.r-1:b.r)}}
+function rpath(p){
+  p=p.filter((q,i)=>!i||q[0]!==p[i-1][0]||q[1]!==p[i-1][1]);
+  let d=`M${p[0]}`;
+  for(let i=1;i<p.length-1;i++){const a=p[i-1],b=p[i],c=p[i+1],l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]),r=Math.min(10,l1/2,l2/2);
+    d+=` L${b[0]-(b[0]-a[0])/l1*r},${b[1]-(b[1]-a[1])/l1*r} Q${b} ${b[0]+(c[0]-b[0])/l2*r},${b[1]+(c[1]-b[1])/l2*r}`}
+  return d+` L${p[p.length-1]}`}
+function layout(vis){
+  const sides={},chans={};
+  vis.forEach((e,i)=>{e.i=i;e.p=plan(e);(sides[e.f+':'+e.p.sa]??=[]).push([e,'a',by[e.t]]);(sides[e.t+':'+e.p.sb]??=[]).push([e,'b',by[e.f]]);(chans[e.p.ch]??=[]).push(e)});
+  Object.entries(sides).forEach(([key,l])=>{const[id,s]=key.split(':'),n=by[id],hz=s==='t'||s==='b',x=X(n.c),y=Y(n.r);
+    l.sort((p,q)=>(hz?p[2].c-q[2].c:p[2].r-q[2].r)||p[0].i-q[0].i);
+    l.forEach(([e,end],j)=>{const f=(j+1)/(l.length+1);e[end]=s==='l'?[x,y+H*f]:s==='r'?[x+W,y+H*f]:s==='t'?[x+W*f,y]:[x+W*f,y+H]})});
+  Object.entries(chans).forEach(([ch,l])=>{const k=ch[0]==='c'?1:0;l.sort((p,q)=>Math.min(p.a[k],p.b[k])-Math.min(q.a[k],q.b[k])||p.i-q.i);l.forEach((e,j)=>e.o=(j-(l.length-1)/2)*8)});
+  vis.forEach(e=>{const{a,b,p}=e,ch=+p.ch.slice(1);
+    e.pts=p.k==='hvh'?[a,[CG(ch)+e.o,a[1]],[CG(ch)+e.o,b[1]],b]:p.k==='vhv'?[a,[a[0],RG(ch)+e.o],[b[0],RG(ch)+e.o],b]:[a,[44,a[1]],[44,RG(5)+e.o],[b[0],RG(5)+e.o],b];
+    e.d=rpath(e.pts);
+    let m=null;for(let i=1;i<e.pts.length;i++){const s=e.pts[i-1],t=e.pts[i],len=Math.abs(t[0]-s[0])+Math.abs(t[1]-s[1]);if(!m||len>m.len)m={len,h:s[1]===t[1],x:(s[0]+t[0])/2,y:(s[1]+t[1])/2}}
+    e.mid=m})}
+function labelAt(e){const tw=e.l.length*6.9+14;let best=null;
+  for(let i=1;i<e.pts.length;i++){const s=e.pts[i-1],t=e.pts[i];
+    if(s[1]===t[1]){const len=Math.abs(t[0]-s[0]);if(len>=tw&&(!best||len>best.len))best={len,x:(s[0]+t[0])/2,y:s[1]-7,an:'middle'}}}
+  if(best)return best;
+  for(let i=1;i<e.pts.length;i++){const s=e.pts[i-1],t=e.pts[i],my=(s[1]+t[1])/2;
+    if(s[0]===t[0]&&(my-24)%SY>H+6){const len=Math.abs(t[1]-s[1]);if(!best||len>best.len)best={len,x:s[0]+8,y:my+4,an:'start'}}}
+  return best}
+const risksOf=a=>R.filter(r=>r.a===a);
+const nodeRisks=id=>R.filter(r=>r.a==='n:'+id||EDGES.some(e=>(e.f===id||e.t===id)&&r.a==='e:'+e.id));
+function inFlow(e){return st.flow==='all'||e.fl.includes(st.flow)}
+function nodeInFlow(n){return st.flow==='all'||n.id==='ci'||EDGES.some(e=>!e.fut&&(e.f===n.id||e.t===n.id)&&e.fl.includes(st.flow))}
+
+const svg=document.getElementById('mapa');
+function render(){
+  const sel=st.sel,[sk,sid]=sel.split(':');
+  const fut=st.mode==='fut',fal=st.mode==='falla';
+  const futTargets=new Set(F.flatMap(f=>[f.to,...f.on]));
+  svg.setAttribute('viewBox',`0 0 ${VW} ${VH}`);
+  const mk=Object.entries(COL).concat([['red',RED],['fut',FUT]]);
+  let h='<defs>'+mk.map(([k,c])=>`<marker id="mk-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')+'</defs>';
+  LANES.forEach(([t,r0,r1,c])=>{const y=Y(r0)-16,hh=Y(r1)+H+16-y;h+=`<rect x="4" y="${y}" width="${VW-8}" height="${hh}" rx="14" fill="${c}" stroke="#E3E1DC"/><text class="lane" transform="translate(24 ${y+hh/2}) rotate(-90)" text-anchor="middle">${esc(t)}</text>`});
+  const labels=[],vis=EDGES.filter(e=>!e.fut||fut);
+  layout(vis);
+  vis.forEach(e=>{
+    const rs=risksOf('e:'+e.id),touch=sk==='n'&&(e.f===sid||e.t===sid),me=sk==='e'&&sid===e.id;
+    let cls='e',col=e.fut?FUT:COL[e.fl[0]],m=e.fut?'fut':e.fl[0];
+    if(e.fut)cls+=' fut';
+    if(fal&&rs.length){cls+=' risk';col=RED;m='red'}
+    if(touch||me)cls+=' on';
+    let g='eg',dim=!e.fut&&!inFlow(e);
+    if(fal&&!rs.length&&!touch&&!me)dim=true;
+    if(fut&&!e.fut&&!touch&&!me)g+=' semi';
+    if(dim)g+=' dim';
+    h+=`<g class="${g}" data-s="e:${esc(e.id)}" data-a="${e.f}" data-b="${e.t}"><path class="${cls}" d="${e.d}" stroke="${col}" marker-end="url(#mk-${m})"/><circle class="dot" cx="${e.a[0]}" cy="${e.a[1]}" r="4" fill="${col}"/><path class="hit" d="${e.d}"><title>${esc(by[e.f].t+' → '+by[e.t].t+': '+e.l)}</title></path></g>`;
+    if(touch||me||(st.flow!=='all'&&inFlow(e)&&!e.fut)||(fut&&e.fut))labels.push(e);
+  });
+  ALL.forEach(n=>{
+    if(n.k==='fut'&&!fut)return;
+    const x=X(n.c),y=Y(n.r),rs=nodeRisks(n.id);
+    let cls='n '+n.k;
+    if(sk==='n'&&sid===n.id)cls+=' sel';
+    let dim=n.k!=='fut'&&!nodeInFlow(n);
+    if(fal&&!rs.length&&!(sk==='n'&&sid===n.id))dim=true;
+    if(fut&&n.k!=='fut'&&!futTargets.has(n.id))cls+=' semi';
+    if(dim)cls+=' dim';
+    const shape=n.k==='data'?`<path class="bx" d="M${x} ${y+7}a${W/2} 7 0 0 1 ${W} 0v${H-14}a${W/2} 7 0 0 1 ${-W} 0z"/><path d="M${x} ${y+7}a${W/2} 7 0 0 0 ${W} 0" fill="none" stroke="#6A4FB3" stroke-width="1.2"/>`:`<rect class="bx" x="${x}" y="${y}" width="${W}" height="${H}" rx="${n.k==='person'?28:12}"/>`;
+    const ty=n.k==='data'?y+32:y+26;
+    h+=`<g class="${cls}" data-s="n:${n.id}" tabindex="0" role="button" aria-label="${esc(n.t+', '+n.s)}">${shape}<text class="t" x="${x+W/2}" y="${ty}" text-anchor="middle" data-w="${W-14}">${esc(n.t)}</text><text class="s" x="${x+W/2}" y="${ty+18}" text-anchor="middle" data-w="${W-14}">${esc(n.s)}</text></g>`;
+  });
+  labels.forEach(e=>{const b=labelAt(e);if(b)h+=`<text class="el" x="${b.x}" y="${b.y}" text-anchor="${b.an}" fill="${e.fut?FUT:fal&&risksOf('e:'+e.id).length?RED:COL[e.fl[0]]}">${esc(e.l)}</text>`});
+  if(!fut){
+    const slot={};
+    R.forEach(r=>{
+      if(!fal&&!(r.sev==='alta'||r.sev==='media'))return;
+      const[k,id]=r.a.split(':');let x,y;const i=slot[r.a]=(slot[r.a]||0)+1;
+      if(k==='n'){const n=by[id];x=X(n.c)+W-4-(i-1)*24;y=Y(n.r)-2}
+      else{const e=eBy[id];if(!inFlow(e))return;x=e.mid.x;y=e.mid.y;if(e.mid.h)x+=(i-1)*24;else y+=(i-1)*24}
+      if(k==='n'&&!nodeInFlow(by[id]))return;
+      const f=r.sev==='alta'?'#9A3412':'#fff',tc=r.sev==='alta'?'#fff':r.sev==='media'?'#9A3412':'#55626B',sc=r.sev==='baja'||r.sev==='aceptada'?'#84909A':'#9A3412';
+      h+=`<g class="bd" data-s="r:${r.k}"><circle cx="${x}" cy="${y}" r="10.5" fill="${f}" stroke="${sc}" stroke-width="1.6"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="${tc}">${r.n}</text><title>${esc(r.n+'. '+r.t)}</title></g>`;
+    });
+  }
+  svg.innerHTML=h;
+  fit();
+  detail();
+  document.getElementById('flowtxt').textContent=st.flow==='all'?(fut?'Las mejoras propuestas aparecen con borde punteado, unidas a la pieza que cambian.':fal?'Las líneas y piezas en rojo tienen una falla conocida. Tocá un número para ver el detalle.':'Pasá el mouse por una pieza para ver solo sus conexiones; tocala para ver qué entra, qué sale y qué puede fallar.'):FLOWS[st.flow][1];
+}
+function fit(){svg.querySelectorAll('text[data-w]').forEach(t=>{try{t.removeAttribute('textLength');const m=+t.dataset.w;if(t.getComputedTextLength()>m){t.setAttribute('textLength',m);t.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(_){}})}
+const lk=(s,t)=>`<button class="lk" data-go="${esc(s)}">${esc(t)}</button>`;
+const sevTag=r=>`<span class="sev ${r.sev}">${r.n} · ${r.sev}</span>`;
+const riskList=rs=>rs.length?'<ul>'+rs.map(r=>`<li>${sevTag(r)}${lk('r:'+r.k,r.t)}</li>`).join('')+'</ul>':'<p class="none">Sin fallas conocidas.</p>';
+function detail(){
+  const[k,id]=st.sel.split(':'),d=document.getElementById('detalle');let h='';
+  if(k==='n'){const n=by[id];
+    if(n.k==='fut'){
+      h=`<div><p class="kind">Mejora propuesta · ${esc(HZ.find(z=>z[0]===n.h)[1])} · esfuerzo ${n.ef}</p><h2>${esc(n.t)}</h2><p>${esc(n.need)}</p></div><div><h3>Se apoya en</h3><ul>${n.on.map(o=>`<li>${lk('n:'+o,by[o].t)}</li>`).join('')}</ul><h3>Cambia</h3><p>${lk('n:'+n.to,by[n.to].t)}: ${esc(n.l)}</p></div><div><h3>Qué resuelve</h3>${n.res.length?riskList(n.res.map(x=>rBy[x])):'<p class="none">Función nueva: no corrige una falla, suma valor.</p>'}</div>`;
+    }else{
+      const inn=EDGES.filter(e=>!e.fut&&e.t===id),out=EDGES.filter(e=>!e.fut&&e.f===id),fx=F.filter(f=>f.to===id||f.on.includes(id));
+      const li=(es,o)=>es.length?'<ul>'+es.map(e=>`<li>${lk('n:'+e[o],by[e[o]].t)} · ${esc(e.l)}</li>`).join('')+'</ul>':'<p class="none">Nada.</p>';
+      h=`<div><p class="kind">${KIND[n.k]}</p><h2>${esc(n.t)}</h2><p>${esc(n.que)}</p>${n.files?`<p class="files">Archivos: <code>${esc(n.files)}</code></p>`:''}${n.guard?`<h3>Qué lo protege</h3><p>${esc(n.guard)}</p>`:''}</div><div><h3>Recibe de</h3>${li(inn,'f')}<h3>Entrega a</h3>${li(out,'t')}</div><div><h3>Qué puede fallar</h3>${riskList(nodeRisks(id))}${fx.length?`<h3>Mejoras que lo tocan</h3><ul>${fx.map(f=>`<li>${lk('n:'+f.id,f.t)}</li>`).join('')}</ul>`:''}</div>`;
+    }
+  }else if(k==='e'){const e=eBy[id],a=by[e.f],b=by[e.t];
+    h=`<div><p class="kind">Conexión${e.fl.length?' · flujo '+e.fl.map(f=>FLOWS[f][0]).join(', '):''}</p><h2>${esc(a.t)} → ${esc(b.t)}</h2><p>${esc(e.l)}.</p></div><div><h3>Desde</h3><p>${lk('n:'+a.id,a.t)}</p><h3>Hacia</h3><p>${lk('n:'+b.id,b.t)}</p></div><div><h3>Qué puede fallar</h3>${riskList(risksOf('e:'+id))}</div>`;
+  }else{const r=rBy[id],[ak,aid]=r.a.split(':'),where=ak==='n'?lk('n:'+aid,by[aid].t):lk('e:'+aid,by[eBy[aid].f].t+' → '+by[eBy[aid].t].t);const fx=F.filter(f=>f.res.includes(r.k));
+    h=`<div><p class="kind">Falla ${r.n} · ${sevTag(r)}</p><h2>${esc(r.t)}</h2><p>Dónde: ${where}</p></div><div><h3>Cómo nos enteramos</h3><p>${esc(r.det)}</p></div><div><h3>Qué hacer</h3><p>${esc(r.fix)}</p>${fx.length?`<h3>Mejora que la resuelve</h3><ul>${fx.map(f=>`<li>${lk('n:'+f.id,f.t)}</li>`).join('')}</ul>`:''}</div>`;
+  }
+  d.innerHTML=h;
+}
+function where(r){const[k,id]=r.a.split(':');return k==='n'?by[id].t:by[eBy[id].f].t+' → '+by[eBy[id].t].t}
+document.getElementById('tfallas').innerHTML=R.map(r=>`<tr><td class="c num">${r.n}</td><td class="c"><span class="sev ${r.sev}">${r.sev}</span></td><td>${esc(r.t)}</td><td>${lk('r:'+r.k,where(r))}</td><td>${esc(r.det)}</td><td>${esc(r.fix)}</td></tr>`).join('');
+document.getElementById('hz').innerHTML=HZ.map(([k,t,p])=>`<div class="col"><h3>${t}</h3><p>${p}</p>${F.filter(f=>f.h===k).map(f=>`<div class="card"><span class="ef">${f.ef}</span><h4>${lk('n:'+f.id,f.t)}</h4><dl>${f.res.length?`<dt>Resuelve</dt><dd>${f.res.map(x=>'#'+rBy[x].n+' '+esc(rBy[x].t)).join('; ')}</dd>`:'<dt>Resuelve</dt><dd>Función nueva</dd>'}<dt>Se apoya en</dt><dd>${f.on.map(o=>esc(by[o].t)).join(', ')}</dd><dt>Hace falta</dt><dd>${esc(f.need)}</dd></dl></div>`).join('')}</div>`).join('');
+const open=R.filter(r=>r.sev!=='aceptada'),cnt=s=>R.filter(r=>r.sev===s).length;
+document.getElementById('stats').innerHTML=[[N.length,'piezas'],[E.length,'conexiones'],[open.length,`fallas abiertas (${cnt('alta')} altas, ${cnt('media')} medias)`,'r'],[F.length,'mejoras propuestas']].map(([v,t,c])=>`<div class="stat ${c||''}"><b>${v}</b><span>${t}</span></div>`).join('');
+document.getElementById('flujos').innerHTML=Object.entries(FLOWS).map(([k,[t]])=>`<button class="chip" data-f="${k}" aria-pressed="${k==='all'}">${COL[k]?`<i style="background:${COL[k]}"></i>`:''}${t}</button>`).join('');
+function go(s,scroll){const k=s.split(':')[0];
+  if(k==='n'&&by[s.slice(2)].k==='fut')st.mode='fut';
+  else if(k==='r'){if(st.mode==='fut')st.mode='falla'}
+  else if(k==='e'&&eBy[s.slice(2)]?.fut)st.mode='fut';
+  st.sel=s;sync();render();
+  if(scroll)document.getElementById('mapa').closest('.sheet').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+}
+function sync(){document.querySelectorAll('#modos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.mode));document.querySelectorAll('#flujos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===st.flow))}
+document.getElementById('modos').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;st.mode=b.dataset.m;
+  if(st.mode!=='fut'&&st.sel.startsWith('n:')&&by[st.sel.slice(2)].k==='fut')st.sel='n:actorAl';
+  if(st.mode==='falla'&&st.sel==='n:actorAl')st.sel='r:'+R[0].k;
+  if(st.mode==='fut'&&!st.sel.startsWith('n:f'))st.sel='n:'+F[0].id;
+  sync();render()});
+document.getElementById('flujos').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;st.flow=b.dataset.f;sync();render()});
+function clearHover(){svg.classList.remove('hov');svg.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'))}
+svg.addEventListener('mouseover',ev=>{const g=ev.target.closest('[data-s]');clearHover();if(!g)return;const s=g.dataset.s,ids=new Set();
+  if(s.startsWith('n:')){const id=s.slice(2);ids.add(id);svg.querySelectorAll('.eg').forEach(x=>{if(x.dataset.a===id||x.dataset.b===id){x.classList.add('hl');ids.add(x.dataset.a);ids.add(x.dataset.b)}})}
+  else if(s.startsWith('e:')){g.classList.add('hl');ids.add(g.dataset.a);ids.add(g.dataset.b)}else return;
+  svg.querySelectorAll('.n').forEach(n=>{if(ids.has(n.dataset.s.slice(2)))n.classList.add('hl')});svg.classList.add('hov')});
+svg.addEventListener('mouseleave',clearHover);
+svg.addEventListener('click',ev=>{const g=ev.target.closest('[data-s]');if(g)go(g.dataset.s)});
+svg.addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')return;const g=ev.target.closest('[data-s]');if(g){ev.preventDefault();go(g.dataset.s)}});
+document.body.addEventListener('click',ev=>{const b=ev.target.closest('[data-go]');if(b)go(b.dataset.go,!b.closest('#detalle'))});
+render();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+}
+</script>
+</body>
+</html>
