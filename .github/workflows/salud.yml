@@ -1,0 +1,33 @@
+# Chequeo de salud de Make todos los días, aunque la PC esté apagada (docs/RELIABILITY.md, fase 8).
+# Revisa que los escenarios estén activos y válidos, que las alertas hayan terminado bien en las últimas 72 h y que lo
+# publicado en Make coincida con make_escenarios.py. Si algo falla, el workflow falla y GitHub avisa por correo.
+# Necesita los secretos MAKE_API_TOKEN y MAKE_EQUIPO_EMAIL (Settings → Secrets and variables → Actions).
+name: Salud de Make
+
+on:
+  schedule:
+    - cron: '0 12 * * *'  # 9:00 en Buenos Aires
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Dependencias
+        run: python -m pip install -r requirements.txt
+      - name: Escenarios, corridas y blueprints
+        env:
+          MAKE_API_TOKEN: ${{ secrets.MAKE_API_TOKEN }}
+          MAKE_EQUIPO_EMAIL: ${{ secrets.MAKE_EQUIPO_EMAIL }}
+        run: python -m precio_entorno.salud --sin-historial
