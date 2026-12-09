@@ -25,6 +25,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from precio_entorno.ajustes import guardar, variable
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://us2.make.com/api/v2'
 TEAM = 1056449
@@ -46,19 +48,10 @@ LETTER = {name: chr(ord('A') + i) for i, name in enumerate(SEARCH_COLUMNS)}
 NOW = '{{formatDate(now; "YYYY-MM-DD HH:mm"; "America/Argentina/Buenos_Aires")}}'
 
 
-def env_value(name):
-    env = ROOT / '.env'
-    for line in env.read_text(encoding='utf-8-sig').splitlines() if env.is_file() else ():
-        key, sep, value = line.strip().partition('=')
-        if sep and key.strip() == name:
-            return value.strip().strip('"\'')
-    return None
-
-
 def call(method, path, params=None, body=None):
-    token = env_value('MAKE_API_TOKEN')
+    token = variable('MAKE_API_TOKEN')
     if not token:
-        raise SystemExit('Falta MAKE_API_TOKEN en el .env.')
+        raise SystemExit('Falta MAKE_API_TOKEN en el entorno o en el .env.')
     url = f'{BASE}/{path}' + ('?' + urlencode(params) if params else '')
     request = Request(url, data=json.dumps(body).encode() if body is not None else None, method=method,
                       headers={'Authorization': f'Token {token}', 'Content-Type': 'application/json'})
@@ -325,17 +318,10 @@ def replace_blueprint(key, bp):
     print(scenario['id'], NAMES[key], f'actualizado. Blueprint anterior en {backup.relative_to(ROOT)}.')
 
 
-def save_env(name, value):
-    env = ROOT / '.env'
-    lines = env.read_text(encoding='utf-8-sig').splitlines() if env.is_file() else []
-    lines = [l for l in lines if l.strip().partition('=')[0].strip() != name] + [f'{name}={value}']
-    env.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-
-
 def required_team_email():
-    team_email = env_value('MAKE_EQUIPO_EMAIL')
+    team_email = variable('MAKE_EQUIPO_EMAIL')
     if not team_email:
-        raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el .env: el mail del equipo para avisos de fallo.')
+        raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el entorno o en el .env: el mail del equipo para avisos de fallo.')
     return team_email
 
 
@@ -363,7 +349,7 @@ def main():
         team_email = required_team_email()
         existing = scenarios()
         target = hook()
-        save_env('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
+        guardar('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
         if NAMES['busquedas'] not in existing:
             existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id'], target['url'], team_email),
                                                            {'type': 'immediately'})

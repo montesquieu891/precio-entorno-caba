@@ -9,28 +9,21 @@ personales. Un fallo de envío no detiene la actualización: queda registrado.
 """
 
 import json
-import os
 import time
-from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from precio_entorno import ajustes
 from precio_entorno.alertas import alert_row, describe_search, group
 
-ROOT = Path(__file__).resolve().parents[1]
 COUNTS = ('leidos', 'nuevos', 'repetidos', 'descartados')
 ESTADOS = ('ok', 'parcial', 'error')
 
 
-def webhook_url(env=ROOT / '.env', variable='MAKE_WEBHOOK_URL'):
+def webhook_url(env=ajustes.ENV, variable='MAKE_WEBHOOK_URL'):
     """URL de un webhook de Make: MAKE_WEBHOOK_URL (alertas) o MAKE_BUSQUEDAS_WEBHOOK_URL (altas)."""
-    url = os.environ.get(variable, '').strip()
-    if not url and env.is_file():
-        for line in env.read_text(encoding='utf-8-sig').splitlines():
-            name, sep, value = line.strip().partition('=')
-            if sep and name.strip().removeprefix('export ').strip() == variable:
-                url = value.strip().strip('"\'')
+    url = ajustes.variable(variable, env)
     if not url:
         return None
     parts = urlsplit(url)
