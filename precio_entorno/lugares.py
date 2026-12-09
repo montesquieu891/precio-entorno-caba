@@ -13,7 +13,6 @@ Cada llamada a Google se registra en `data/local/lugares-consumo.sqlite3`, por m
 Enterprise) la sección deja de consultar hasta el mes siguiente.
 """
 
-import os
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
@@ -23,6 +22,7 @@ from urllib.parse import urlsplit
 import httpx
 import numpy as np
 
+from .ajustes import ENV, variable
 from .entorno import inside, polygons
 
 
@@ -31,7 +31,6 @@ def dentro(lon, lat, formas):
     punto = np.array([[lon, lat]], float)
     return any(inside(punto, forma)[0] for forma in formas)
 
-ROOT = Path(__file__).resolve().parents[1]
 URL = 'https://places.googleapis.com/v1/places:searchText'
 # Pedir rating y userRatingCount lleva la búsqueda al nivel Text Search Enterprise.
 CAMPOS = ','.join(['places.id', 'places.displayName', 'places.rating', 'places.userRatingCount',
@@ -52,17 +51,6 @@ class ErrorLugares(Exception):
     def __init__(self, motivo, mensaje):
         super().__init__(mensaje)
         self.motivo = motivo
-
-
-def leer_variable(nombre, env=ROOT / '.env'):
-    """Valor de una variable del entorno o, si falta, del archivo `.env` (fuera de Git)."""
-    valor = os.environ.get(nombre, '').strip()
-    if not valor and env.is_file():
-        for linea in env.read_text(encoding='utf-8-sig').splitlines():
-            clave, sep, resto = linea.strip().partition('=')
-            if sep and clave.strip().removeprefix('export ').strip() == nombre:
-                valor = resto.strip().strip('"\'')
-    return valor
 
 
 def enlace_seguro(url):
@@ -89,12 +77,12 @@ class Lugares:
         self.enabled = bool(clave and tope > 0 and self.registro)
 
     @classmethod
-    def from_env(cls, directorio, env=ROOT / '.env'):
+    def from_env(cls, directorio, env=ENV):
         try:
-            tope = int(leer_variable('PRECIO_ENTORNO_LUGARES_TOPE_MES', env) or TOPE_MES)
+            tope = int(variable('PRECIO_ENTORNO_LUGARES_TOPE_MES', env) or TOPE_MES)
         except ValueError:
             tope = 0
-        return cls(leer_variable('GOOGLE_MAPS_API_KEY', env), max(tope, 0),
+        return cls(variable('GOOGLE_MAPS_API_KEY', env), max(tope, 0),
                    Path(directorio) / 'lugares-consumo.sqlite3')
 
     def _reservar(self):

@@ -5,8 +5,10 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from precio_entorno import salud
+from precio_entorno import make_escenarios
 from precio_entorno.make_escenarios import NAMES
 
 from ficticios import WEBHOOK_MAKE
@@ -74,6 +76,29 @@ class MakeTests(unittest.TestCase):
         # El caso D1: solo errores de token, ninguna corrida buena en el registro.
         only_errors = [{'eventType': 'EXECUTION_END', 'status': 3, 'timestamp': '2026-12-07T16:11:23.739Z'}]
         self.assertIn('en las últimas 1 entradas', salud.check_alert_runs(only_errors, now)[0])
+
+    def test_blueprints_published_in_make_must_match_the_generator(self):
+        hook = {'id': 1, 'url': WEBHOOK_MAKE}
+        found = {NAMES['busquedas']: {'id': 10}, NAMES['alertas']: {'id': 20}}
+        live = {10: make_escenarios.generated('busquedas', hook, 'equipo@example.com'),
+                20: make_escenarios.generated('alertas', hook, 'equipo@example.com')}
+        live[20]['flow'][2]['mapper'] = {'actorId': 'otro'}
+        with patch.object(make_escenarios, 'find_hook', return_value=hook), \
+                patch.object(make_escenarios, 'published', side_effect=live.get), \
+                patch.dict('os.environ', {'MAKE_EQUIPO_EMAIL': 'equipo@example.com'}):
+            problems = salud.check_blueprints(found)
+        self.assertEqual(len(problems), 1)
+        self.assertIn(f"«{NAMES['alertas']}» no coincide con make_escenarios.py en los módulos 3", problems[0])
+        self.assertIn('actualizar-alertas', problems[0])
+        with patch.object(make_escenarios, 'find_hook', return_value=hook), \
+                patch('precio_entorno.ajustes.variable', return_value=''):
+            self.assertIn('falta MAKE_EQUIPO_EMAIL', salud.check_blueprints(found)[0])
+
+    def test_github_actions_skips_the_local_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            missing = Path(temp) / 'no-existe.jsonl'
+            self.assertTrue(salud.check(NOW, history=missing, make=lambda: []))  # sin historial: la captura no corrió
+            self.assertEqual(salud.check(NOW, history=None, make=lambda: ['de Make']), ['de Make'])
 
 
 class NotifyTests(unittest.TestCase):

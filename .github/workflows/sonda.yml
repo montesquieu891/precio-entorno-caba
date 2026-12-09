@@ -1,0 +1,26 @@
+# Sonda de Vercel cada seis horas: arranque en frío ≤ 5 s y respuesta en caliente ≤ 0,5 s (docs/PERFORMANCE.md).
+# Los límites viven en precio_entorno/sonda.py. Si uno se pasa, el workflow falla y GitHub avisa por correo.
+# No usa secretos: solo hace GET a rutas públicas del modo demostración.
+name: Sonda de Vercel
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Tiempos de respuesta
+        run: python -m precio_entorno.sonda

@@ -49,7 +49,7 @@ class ParseInputTests(unittest.TestCase):
         schema = json.loads((ROOT / '.actor/input_schema.json').read_text(encoding='utf-8'))
         defaults = {name: p['default'] for name, p in schema['properties'].items() if 'default' in p}
         flow = make_escenarios.alerts_blueprint('https://ficticio.make.com/marcador', 'equipo@ficticio.invalid')['flow']
-        body = next(m['mapper'][f'inputBody{make_escenarios.ACTOR}'] for m in flow if m['module'] == 'apify:runActorNew')
+        body = next(m['mapper'][f'inputBody{make_escenarios.ACTOR_ID}'] for m in flow if m['module'] == 'apify:runActorNew')
         # Una fila de la planilla tal como la agrega el escenario de búsquedas (id como texto).
         row = ('{"id":"7","operacion":"venta","barrio":"Caballito","presupuesto":110000,"moneda":"USD",'
                '"superficie":40,"ambientes":2,"ambientesOMas":false}')

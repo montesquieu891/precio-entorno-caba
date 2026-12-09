@@ -25,6 +25,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from precio_entorno.ajustes import guardar, variable
+from precio_entorno.apify_alertas import ACTOR_ID
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://us2.make.com/api/v2'
 TEAM = 1056449
@@ -32,7 +35,6 @@ SPREADSHEET = '1CMyNpexq3e1xblk5GH7Mvs7D_Z85l1nIUZNKyH-dFtk'
 # Sin tildes: Make no lee bien un nombre de pestaña con caracteres no ASCII en el rango.
 SHEET_SEARCHES, SHEET_RUNS, SHEET_ALERTS = 'Busquedas', 'Corridas', 'Untitled'
 CONN = {'google': 12194946, 'gmail': 12209245, 'apify': 12235451}
-ACTOR = '3wcrJJOBg9qg00cHl'
 OLD_SCENARIO = 6946933
 HOOK_NAME = 'precio-entorno-busquedas'
 NAMES = {'busquedas': 'Precio y Entorno CABA - Búsquedas', 'alertas': 'Precio y Entorno CABA - Alertas con Apify'}
@@ -46,19 +48,10 @@ LETTER = {name: chr(ord('A') + i) for i, name in enumerate(SEARCH_COLUMNS)}
 NOW = '{{formatDate(now; "YYYY-MM-DD HH:mm"; "America/Argentina/Buenos_Aires")}}'
 
 
-def env_value(name):
-    env = ROOT / '.env'
-    for line in env.read_text(encoding='utf-8-sig').splitlines() if env.is_file() else ():
-        key, sep, value = line.strip().partition('=')
-        if sep and key.strip() == name:
-            return value.strip().strip('"\'')
-    return None
-
-
 def call(method, path, params=None, body=None):
-    token = env_value('MAKE_API_TOKEN')
+    token = variable('MAKE_API_TOKEN')
     if not token:
-        raise SystemExit('Falta MAKE_API_TOKEN en el .env.')
+        raise SystemExit('Falta MAKE_API_TOKEN en el entorno o en el .env.')
     url = f'{BASE}/{path}' + ('?' + urlencode(params) if params else '')
     request = Request(url, data=json.dumps(body).encode() if body is not None else None, method=method,
                       headers={'Authorization': f'Token {token}', 'Content-Type': 'application/json'})
@@ -260,8 +253,8 @@ def alerts_blueprint(unsubscribe_url, team_email, max_listings=100):
         module(2, 'util:TextAggregator', 1, {'value': criteria_json(1)}, 300,
                parameters={'feeder': 1, 'rowSeparator': 'other', 'otherRowSeparator': ','}),
         # Sin búsquedas activas el agregador sale vacío y el input no es JSON válido: no se corre nada.
-        module(3, 'apify:runActorNew', 1, {'actorId': ACTOR, 'runSync': True, 'actor_search_type': 'user',
-                                           f'inputBody{ACTOR}': actor_input},
+        module(3, 'apify:runActorNew', 1, {'actorId': ACTOR_ID, 'runSync': True, 'actor_search_type': 'user',
+                                           f'inputBody{ACTOR_ID}': actor_input},
                600, parameters={'__IMTCONN__': CONN['apify']}, filter_=HAS_SEARCHES),
         {'id': 11, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
          'metadata': {'designer': {'x': 900, 'y': 0}}, 'routes': [{'flow': run_log}, {'flow': emails}]},
@@ -288,12 +281,48 @@ def scenarios():
     return {s['name']: s for s in call('GET', 'scenarios', {'teamId': TEAM, 'pg[limit]': 100})['scenarios']}
 
 
+def find_hook():
+    """El webhook de búsquedas, o None si todavía no existe. Solo lee."""
+    return next((item for item in call('GET', 'hooks', {'teamId': TEAM})['hooks'] if item['name'] == HOOK_NAME), None)
+
+
 def hook():
-    for item in call('GET', 'hooks', {'teamId': TEAM})['hooks']:
-        if item['name'] == HOOK_NAME:
-            return item
-    return call('POST', 'hooks', body={'name': HOOK_NAME, 'teamId': TEAM, 'typeName': 'gateway-webhook',
+    return find_hook() or call('POST', 'hooks', body={'name': HOOK_NAME, 'teamId': TEAM, 'typeName': 'gateway-webhook',
                                        'method': False, 'headers': False, 'stringify': False})['hook']
+
+
+def generated(key, target, team_email):
+    """Blueprint que este archivo publica para `key` ('busquedas' o 'alertas'), con el webhook `target`."""
+    if key == 'busquedas':
+        return searches_blueprint(target['id'], target['url'], team_email)
+    return alerts_blueprint(target['url'], team_email)
+
+
+def published(scenario_id):
+    return call('GET', f'scenarios/{scenario_id}/blueprint')['response']['blueprint']
+
+
+def _children(item):
+    routes = sum((route['flow'] for route in item.get('routes') or []), [])
+    return routes + list(item.get('onerror') or [])
+
+
+def modules(flow):
+    """Todos los módulos de un flujo, incluidos los de las rutas y los manejadores de error, en orden."""
+    pending = list(reversed(flow))
+    while pending:
+        item = pending.pop()
+        yield item
+        pending.extend(reversed(_children(item)))
+
+
+def drift(live, expected):
+    """IDs de los módulos que cambian entre dos blueprints: tipo, mapeo o filtro (lo que decide qué hace la corrida).
+    Se ignoran la posición en el lienzo y los metadatos que Make agrega al guardar."""
+    def summary(bp):
+        return {m['id']: (m['module'], m.get('mapper'), m.get('filter')) for m in modules(bp['flow'])}
+    a, b = summary(live), summary(expected)
+    return sorted(i for i in a.keys() | b.keys() if a.get(i) != b.get(i))
 
 
 def execution_logs(scenario_id, limit=50):
@@ -317,7 +346,7 @@ def replace_blueprint(key, bp):
     scenario = scenarios().get(NAMES[key])
     if not scenario:
         raise SystemExit(f'No existe el escenario «{NAMES[key]}»: crealo con «crear».')
-    current = call('GET', f"scenarios/{scenario['id']}/blueprint").get('response', {}).get('blueprint')
+    current = published(scenario['id'])
     backup = ROOT / 'data/local' / f"make-{key}-{datetime.now():%Y%m%d-%H%M}.json"
     backup.parent.mkdir(parents=True, exist_ok=True)
     backup.write_text(json.dumps(current, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -325,17 +354,10 @@ def replace_blueprint(key, bp):
     print(scenario['id'], NAMES[key], f'actualizado. Blueprint anterior en {backup.relative_to(ROOT)}.')
 
 
-def save_env(name, value):
-    env = ROOT / '.env'
-    lines = env.read_text(encoding='utf-8-sig').splitlines() if env.is_file() else []
-    lines = [l for l in lines if l.strip().partition('=')[0].strip() != name] + [f'{name}={value}']
-    env.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-
-
 def required_team_email():
-    team_email = env_value('MAKE_EQUIPO_EMAIL')
+    team_email = variable('MAKE_EQUIPO_EMAIL')
     if not team_email:
-        raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el .env: el mail del equipo para avisos de fallo.')
+        raise SystemExit('Falta MAKE_EQUIPO_EMAIL en el entorno o en el .env: el mail del equipo para avisos de fallo.')
     return team_email
 
 
@@ -363,22 +385,21 @@ def main():
         team_email = required_team_email()
         existing = scenarios()
         target = hook()
-        save_env('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
+        guardar('MAKE_BUSQUEDAS_WEBHOOK_URL', target['url'])
         if NAMES['busquedas'] not in existing:
-            existing[NAMES['busquedas']] = create_scenario(searches_blueprint(target['id'], target['url'], team_email),
+            existing[NAMES['busquedas']] = create_scenario(generated('busquedas', target, team_email),
                                                            {'type': 'immediately'})
         if NAMES['alertas'] not in existing:
             existing[NAMES['alertas']] = create_scenario(
-                alerts_blueprint(target['url'], team_email), {'type': 'indefinitely', 'interval': EVERY_TWO_DAYS})
+                generated('alertas', target, team_email), {'type': 'indefinitely', 'interval': EVERY_TWO_DAYS})
         for key in ('busquedas', 'alertas'):
             print(existing[NAMES[key]]['id'], NAMES[key])
         print('MAKE_BUSQUEDAS_WEBHOOK_URL quedó en el .env.')
     elif args.accion == 'actualizar-busquedas':
-        target = hook()
-        replace_blueprint('busquedas', searches_blueprint(target['id'], target['url'], required_team_email()))
+        replace_blueprint('busquedas', generated('busquedas', hook(), required_team_email()))
         print('Altas con confirmación, bajas y avisos de salud al equipo.')
     elif args.accion == 'actualizar-alertas':
-        replace_blueprint('alertas', alerts_blueprint(hook()['url'], required_team_email()))
+        replace_blueprint('alertas', generated('alertas', hook(), required_team_email()))
         print('Sin correo cuando la corrida no trae avisos. La programación y el estado activo no cambian.')
     else:
         for name, s in scenarios().items():

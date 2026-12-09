@@ -11,6 +11,8 @@ Cola única de deuda técnica de Lüga para los recorridos sobre el código. Lo 
 | **D3.** RE/MAX responde 403 en todas las capturas desde el 23/11: las corridas quedan `parcial` | `inmobiliarias.py`, adaptador `remax` | Integración | Medio: falta una fuente de las cuatro | S–M | 2 | Abierto (ver auditoría, «RE/MAX, H1.2 y H1.8») |
 | **D4.** El producto da 5/8 en PatternTree: C2 (202 datos fijos o archivos intermedios), C3 (23 funciones de `web/app.js`; `renderLeyenda` es O(n³)) y C4 (`.fit` fuera del Actor). La entrega da 8/8. | `web/app.js`, herramientas y análisis en `precio_entorno/` | Estructura | Bajo para la nota; medio para el mantenimiento | L | 3 | Abierto: fases 2 a 4 |
 | **D5.** Una búsqueda guardada en Vercel vive solo mientras dure la instancia: se copia a `/tmp` y se pierde al reciclarse. El correo no depende de eso porque va por Make. | `vercel_app.writable_bases` | Diseño / datos | Medio con usuarios reales: la lista «mis búsquedas» se vacía | M | 2 | Fijado como está (`test_vercel_app.py`); se trata en la fase 6 |
+| **D6.** La duración y el costo del Actor de alertas no tienen alerta automática: se miden a mano con la API de Apify | `salud.py`; PERFORMANCE.md | Observabilidad | Bajo: el máximo medido (572 s, USD 0,004) está dentro del límite | S | 3 | Anotado en la fase 8. Hace falta el token de Apify de la cuenta 4 como secreto de Actions. |
+| **D7.** `run_pilot.apify_tokens` todavía lee el `.env` por su cuenta | `run_pilot.py` | Conocimiento duplicado | Bajo: es otro formato (varias cuentas, líneas `apify_api_` sueltas) y no corre en Actions | S | 3 | Anotado en la fase 8. El resto usa `ajustes.variable`. |
 
 ### D1: causas y arreglo (8/12/2026)
 
@@ -60,13 +62,27 @@ Fase 4 (refactoring-patterns, 8/12/2026): puntaje 7/10 al entrar y 8/10 al salir
 | Bucles anidados (C3 del producto) | 22 funciones de `web/app.js` | Aplanar con funciones o mapas | anotado: deuda decidida en la entrevista |
 | Ramas que parecen inalcanzables | `ITEMS_LEYENDA`: el texto «sin cargar» o «ninguna» de cada capa (una capa vacía ya sale antes en `leyendaCapa`) | Remove Dead Code, como cambio de comportamiento aparte | anotado, baja |
 
+Fase 8 (pragmatic-programmer, 9/12/2026): 5/7 al entrar y 6/7 al salir. Fallaba «cada regla en un solo lugar». Sigue sin aplicar la pregunta del aprendizaje semanal.
+
+| Smell | Location | Refactoring | Status |
+|---|---|---|---|
+| Conocimiento duplicado que ya se había separado: el formato del `.env` en tres lectores, y el de Make no miraba el entorno (bloqueaba `salud.py` en Actions) | `lugares.py`, `make_webhook.py`, `make_escenarios.py` | Una sola lectura en `ajustes.py`, con el entorno primero | hecho (`33a6d5b`) |
+| Constante repetida | El ID del Actor de alertas en `apify_alertas.py` y en `make_escenarios.py` | `make_escenarios` importa `ACTOR_ID` | hecho (`7bec1a6`) |
+| Valor derivado escrito a mano | Las 72 h de `salud.py` frente a la frecuencia de 48 h de Make | `EVERY_TWO_DAYS` más `ALERT_GRACE_HOURS` | hecho (`7bec1a6`) |
+| Dos fuentes del mismo escenario sin comparación | El blueprint publicado en Make y el que genera `make_escenarios.py` | `drift()` y `salud.check_blueprints`, todos los días | hecho (`5f38fe8`) |
+| Lector propio del `.env` con otro formato | `run_pilot.apify_tokens` | — | anotado (D7) |
+
 ## Sprout / Wrap Register
 
 Sin entradas. La fase 1 solo agregó pruebas y no tocó código de producción.
 
 ## Debt Budget & Broken-Windows Policy
 
-Se define en la fase 8.
+Decidido en la fase 8 (9/12/2026):
+- Cada PR arregla lo chico (esfuerzo S) que encuentra roto en lo que toca. Lo que no es chico entra al Debt Ledger con riesgo y prioridad, en el mismo PR.
+- Ningún TODO en el código sin su fila en el ledger. Al 9/12 no hay ninguno.
+- Al cerrar cada fase del recorrido se revisa la cola: se cierra lo resuelto y se reordena lo demás.
+- Un aviso de `salud.yml` o de `sonda.yml` se atiende antes que la deuda nueva: o se arregla, o entra al ledger con la causa.
 
 ## Adopted Conventions
 
@@ -75,3 +91,6 @@ Se define en la fase 8.
 - Una regla de negocio tiene su fuente en `contrato.py`. El resto la deriva o, si no puede importarla (la web), una prueba la compara (fase 3).
 - Una función que solo reenvía sus argumentos se elimina, salvo en `servidor/rutas/`, donde declara el contrato HTTP (fase 3).
 - El comentario de interfaz de un módulo dice qué esconde y cuándo se renueva lo que guarda (fase 3).
+- La configuración se lee solo con `ajustes.variable`: primero el entorno, después el `.env`. Así el mismo código corre en la PC y en GitHub Actions (fase 8).
+- Un límite de rendimiento vive en el código que lo controla (`sonda.py`, `salud.py`), y PERFORMANCE.md lo cita (fase 8).
+- Lo que está publicado en Make sale de `make_escenarios.py`: no se edita a mano en Make. `salud.py` lo compara todos los días (fase 8).

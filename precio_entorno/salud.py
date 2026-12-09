@@ -4,8 +4,12 @@ Revisa:
 1. el historial de `actualizar` (`data/local/actualizaciones.jsonl`): que cada operación haya corrido sin error en
    los últimos días, que ningún sitio lleve varias corridas seguidas detenido y cuántos avisos quedan sin ver;
 2. en Make, que los escenarios de búsquedas y de alertas estén activos y válidos (el de alertas estuvo apagado tres
-   semanas sin que nadie lo notara), y que el de alertas haya terminado bien hace menos de 72 horas: una corrida que
-   falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo.
+   semanas sin que nadie lo notara), que el de alertas haya terminado bien en su frecuencia más un día (hoy, 72 h):
+   una corrida que falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo; y que lo
+   publicado en Make coincida con lo que genera `make_escenarios.py`.
+
+Con `--sin-historial` saltea el punto 1: así corre en GitHub Actions, con MAKE_API_TOKEN y MAKE_EQUIPO_EMAIL como
+secretos (`.github/workflows/salud.yml`).
 
 Con `--avisar` manda el resultado al equipo por el webhook de búsquedas (ruta `salud` del escenario de Make, que lo
 reenvía a MAKE_EQUIPO_EMAIL). Escribe cuando la lista de problemas cambia, la recuerda cada 7 días mientras siga
@@ -31,7 +35,7 @@ MAX_DAYS = 3  # sin una corrida que termine (ok o parcial) en este plazo, se avi
 STOPPED_RUNS = 2  # un sitio detenido en esta cantidad de corridas seguidas se avisa
 MAX_STALE_PCT = 50  # más de esta proporción de avisos vigentes sin ver hace 21 días
 REMIND_DAYS = 7  # mientras los problemas sigan iguales, se recuerdan cada tantos días
-MAX_ALERT_HOURS = 72  # el escenario de alertas corre cada 48 h: sin una corrida buena en este plazo, se avisa
+ALERT_GRACE_HOURS = 24  # margen sobre la frecuencia del escenario de alertas antes de avisar que no terminó bien
 MAKE_SUCCESS = 1  # estado de una ejecución que terminó bien en el registro de Make (3 es error)
 
 
@@ -114,18 +118,38 @@ def check_make(scenarios):
 
 
 def check_alert_runs(logs, now):
-    """`logs`: registro del escenario de alertas en Make. Sin una ejecución buena en MAX_ALERT_HOURS: problema.
+    """`logs`: registro del escenario de alertas en Make. Sin una ejecución buena en su frecuencia (48 h) más
+    ALERT_GRACE_HOURS: problema.
 
     Cubre lo que el correo de la corrida no ve: esa ruta solo corre si Make llegó al Actor."""
-    from precio_entorno.make_escenarios import NAMES
+    from precio_entorno.make_escenarios import EVERY_TWO_DAYS, NAMES
     good = [_when(log['timestamp']) for log in logs
             if log.get('eventType') == 'EXECUTION_END' and log.get('status') == MAKE_SUCCESS]
     last = max(good, default=None)
-    if last and now - last <= timedelta(hours=MAX_ALERT_HOURS):
+    if last and now - last <= timedelta(seconds=EVERY_TWO_DAYS, hours=ALERT_GRACE_HOURS):
         return []
     since = f'desde el {last:%d/%m %H:%M} UTC' if last else f'en las últimas {len(logs)} entradas de su registro'
     return [f'En Make, «{NAMES["alertas"]}» no termina bien {since}: nadie recibe alertas. '
             'Revisá el historial del escenario.']
+
+
+def check_blueprints(found):
+    """Que lo publicado en Make sea lo que genera make_escenarios.py: un cambio a mano en Make no tiene prueba."""
+    from precio_entorno.ajustes import variable
+    from precio_entorno.make_escenarios import NAMES, drift, find_hook, generated, published
+    team_email, target = variable('MAKE_EQUIPO_EMAIL'), find_hook()
+    if not team_email or not target:
+        return ['No se pudo comparar Make con make_escenarios.py: '
+                + ('falta MAKE_EQUIPO_EMAIL.' if not team_email else 'no existe el webhook de búsquedas.')]
+    problems = []
+    for key in ('busquedas', 'alertas'):
+        scenario = found.get(NAMES[key])
+        changed = scenario and drift(published(scenario['id']), generated(key, target, team_email))
+        if changed:
+            problems.append(f'En Make, «{NAMES[key]}» no coincide con make_escenarios.py en los módulos '
+                            f'{", ".join(map(str, changed))}: o se editó a mano en Make, o falta publicar con '
+                            f'«python -m precio_entorno.make_escenarios actualizar-{key}».')
+    return problems
 
 
 def make_problems(now=None):
@@ -136,7 +160,7 @@ def make_problems(now=None):
         alerts = found.get(NAMES['alertas'])
         if alerts and alerts.get('isActive') and not alerts.get('isinvalid'):
             problems += check_alert_runs(execution_logs(alerts['id']), now or datetime.now(timezone.utc))
-        return problems
+        return problems + check_blueprints(found)
     except (SystemExit, OSError, ValueError, KeyError) as error:
         return [f'No se pudo consultar Make: {error}']
 
@@ -166,8 +190,9 @@ def should_send(problems, state, now):
 
 
 def check(now=None, history=HISTORY, make=make_problems):
+    """`history=None` saltea la captura local: en GitHub Actions no está el historial de esta PC."""
     now = now or datetime.now(timezone.utc)
-    return check_runs(read_history(history), now) + make()
+    return (check_runs(read_history(history), now) if history else []) + make()
 
 
 def notify(problems, now, url, state_path=STATE, **send_options):
@@ -189,9 +214,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--avisar', action='store_true', help='Manda el resultado al equipo por Make')
     parser.add_argument('--sin-make', action='store_true', help='No consulta el estado de los escenarios de Make')
+    parser.add_argument('--sin-historial', action='store_true',
+                        help='No revisa la captura local (para GitHub Actions, que no tiene data/local)')
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
-    problems = check(now, make=(lambda: []) if args.sin_make else make_problems)
+    problems = check(now, history=None if args.sin_historial else HISTORY,
+                     make=(lambda: []) if args.sin_make else make_problems)
     print(f'{now:%Y-%m-%d %H:%M} UTC · ' + (f'{len(problems)} problemas:' if problems else 'sin problemas'))
     for problem in problems:
         print(f'- {problem}')

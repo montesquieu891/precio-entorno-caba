@@ -2,7 +2,7 @@
 
 Estado de la resiliencia de Lüga ante sus dependencias externas. Lo arma la fase 7 de la revisión de arquitectura (`docs/ARCHITECTURE-OPTIMIZATION-PLAN.md`). Los encabezados quedan en inglés porque la skill los usa para ubicarse; el contenido va en español.
 
-**Puntaje (release-it, 8/12/2026): de 2/8 a 3/8.**
+**Puntaje (release-it, 8/12/2026): de 2/8 a 3/8.** Fase 8 (9/12/2026): pasa a 4/8 cuando `salud.yml` corra con sus secretos, porque los health checks ya no dependen de la PC.
 - Pasan: timeouts en toda llamada saliente; despliegue sin corte (Vercel, y el Actor toma `latest`); bulkheads en los caminos de alertas (sitio, operación y, desde la fase 7, correo por búsqueda).
 - Fallan: circuit breaker con medio abierto (el de Make no se cierra solo), health checks que no dependan de la PC, correlación entre web, Make y Actor, prueba de carga y práctica de fallas.
 
@@ -30,12 +30,13 @@ Estado de la resiliencia de Lüga ante sus dependencias externas. Lo arma la fas
 - `salud.py` (después de cada captura y los lunes con el radar), con aviso al equipo por Make:
   - historial de `actualizar`: corrida que termine bien en 3 días, sitios detenidos, avisos sin ver;
   - escenarios de Make activos y válidos;
-  - **desde la fase 7:** el escenario de alertas terminó bien hace menos de 72 h.
+  - **desde la fase 7:** el escenario de alertas terminó bien hace menos de 72 h (desde la fase 8, la frecuencia de Make más un día);
+  - **desde la fase 8:** los blueprints publicados en Make coinciden con `make_escenarios.py` (tipo, mapeo y filtro de cada módulo).
 - Correo al equipo cuando el Actor de alertas no termina en `SUCCEEDED`, y **desde la fase 7** cuando no sale el correo de una búsqueda.
 - Registro de cada corrida (estado, mensaje, ID y costo) en la hoja «Corridas».
-- [ ] `salud.py` corre solo con la PC prendida: con la PC apagada, nadie mira. Llevarlo a un workflow programado de GitHub Actions con el token de Make como secreto. (Usuario carga el secreto, Claude el workflow; media.)
+- [x] `salud.py` corría solo con la PC prendida. Desde la fase 8 también corre todos los días en GitHub Actions (`salud.yml`, `--sin-historial`). Falta que el usuario cargue `MAKE_API_TOKEN` y `MAKE_EQUIPO_EMAIL` como secretos: hasta entonces el workflow falla y avisa.
 - [ ] Sin correlación entre el alta en la web, la fila de Sheets y la corrida del Actor más allá del ID de búsqueda. Suficiente con esta carga. (Baja.)
-- [ ] Sin métricas RED de la web en producción: las latencias de PERFORMANCE.md se miden a mano con `curl`. (Fase 8; baja.)
+- [x] Duración de la web en producción: `sonda.yml` mide cada 6 h el arranque en frío y la respuesta en caliente contra sus límites. Es una alerta por síntoma, no RED completo: tasa y errores por ruta siguen sin medirse, y con esta carga alcanza (fase 8).
 
 ## Deploy vs Release
 
