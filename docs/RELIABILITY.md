@@ -34,7 +34,7 @@ Estado de la resiliencia de Lüga ante sus dependencias externas. Lo arma la fas
   - **desde la fase 8:** los blueprints publicados en Make coinciden con `make_escenarios.py` (tipo, mapeo y filtro de cada módulo).
 - Correo al equipo cuando el Actor de alertas no termina en `SUCCEEDED`, y **desde la fase 7** cuando no sale el correo de una búsqueda.
 - Registro de cada corrida (estado, mensaje, ID y costo) en la hoja «Corridas».
-- [x] `salud.py` corría solo con la PC prendida. Desde la fase 8 también corre todos los días en GitHub Actions (`salud.yml`, `--sin-historial`). Falta que el usuario cargue `MAKE_API_TOKEN` y `MAKE_EQUIPO_EMAIL` como secretos: hasta entonces el workflow falla y avisa.
+- [x] `salud.py` corría solo con la PC prendida. Desde la fase 8 también corre todos los días en GitHub Actions (`salud.yml`, `--sin-historial`). Falta que el usuario cargue `MAKE_API_TOKEN`, `MAKE_EQUIPO_EMAIL` y, desde la fase 5, `APIFY_ALERTAS_TOKEN` como secretos: hasta entonces el workflow falla y avisa.
 - [ ] Sin correlación entre el alta en la web, la fila de Sheets y la corrida del Actor más allá del ID de búsqueda. Suficiente con esta carga. (Baja.)
 - [x] Duración de la web en producción: `sonda.yml` mide cada 6 h el arranque en frío y la respuesta en caliente contra sus límites. Es una alerta por síntoma, no RED completo: tasa y errores por ruta siguen sin medirse, y con esta carga alcanza (fase 8).
 

@@ -42,7 +42,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 | 2 | clean-architecture | done | ARCHITECTURE.md | 2026-12-08 |
 | 3 | software-design-philosophy | done | TECH-DEBT.md | 2026-12-08 |
 | 4 | refactoring-patterns | done | TECH-DEBT.md, TESTING.md | 2026-12-08 |
-| 5 | system-design | pending | PERFORMANCE.md, ARCHITECTURE.md | |
+| 5 | system-design | done | PERFORMANCE.md, ARCHITECTURE.md, TECH-DEBT.md | 2026-12-09 |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, PERFORMANCE.md | |
 | 7 | release-it | done | RELIABILITY.md | 2026-12-08 |
 | 8 | pragmatic-programmer | done | PERFORMANCE.md, TECH-DEBT.md, TESTING.md, RELIABILITY.md | 2026-12-09 |
@@ -74,6 +74,8 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-09 | 8 | Los límites de tiempo son alertas programadas (`sonda.yml` cada 6 h y `salud.yml` diario), no gates que bloqueen PRs. | La CI no tiene las bases reales ni las capas; con la demo, una prueba de tiempos no detecta nada. |
 | 2026-12-09 | 8 | Se arregla el conocimiento duplicado: una sola lectura del `.env`, el ID del Actor en un lugar, las 72 h derivadas de la frecuencia de Make y la comparación diaria de los blueprints. Política de deuda: cada PR arregla lo chico o lo anota. Puntaje de 5/7 a 6/7. | El lector del `.env` de Make no miraba el entorno: era lo que impedía correr `salud.py` en Actions. |
 | 2026-12-09 | 8 | El sitio de Vercel es público también en modo real desde el 8/12, por decisión del usuario. Se corrigió `despliegue-vercel.md`. | La auditoría lo encontró abierto y el documento decía lo contrario. |
+| 2026-12-09 | 5 | Modelo de capacidad en PERFORMANCE.md. El primer cuello de botella son los créditos de Make Free, con unas 30 búsquedas; hay un tope fijo de 200; la web no limita en ningún escenario. Se agregan tres alarmas a `salud.py` al 80 % de cada tope (créditos, duración y búsquedas). Lo de 100 y 1.000 búsquedas solo se documenta. Puntaje de 5 a 9/10. | Las preguntas que fallaban eran requisitos, estimación y estrategia de datos. La redundancia (Make, Gmail y una sola cuenta) queda aceptada. |
+| 2026-12-09 | 5 | El límite de duración de la corrida de alertas baja de 10 min a 240 s. Una corrida que pasa los 300 s pierde sus alertas: queda como TECH-DEBT D8. | Make espera al Actor en modo sincrónico, y Apify corta esa espera a los 300 s. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
@@ -90,4 +92,6 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [x] `salud.py` en un workflow programado de GitHub Actions (`salud.yml`, 9/12/2026).
 - [ ] Cargar `MAKE_API_TOKEN` y `MAKE_EQUIPO_EMAIL` como secretos del repositorio y correr «Salud de Make» a mano una vez (usuario; alta: sin ellos, el workflow falla todos los días).
 - [x] Fase 8 (pragmatic-programmer): duplicados corregidos, alertas programadas, política de deuda y convenciones (9/12/2026).
-- [ ] Fases 5 (system-design) y 6 (ddia-systems): pendientes. Hoy no hay dolor de velocidad medido. La 6 trae D5 (búsquedas guardadas en `/tmp`), que importa cuando haya usuarios reales (usuario).
+- [x] Fase 5 (system-design): modelo de capacidad, alarmas de créditos, duración y búsquedas en `salud.py`, y tope de 200 con una sola fuente (9/12/2026).
+- [ ] Cargar el secreto `APIFY_ALERTAS_TOKEN` (el token de la cuenta 4 de Apify) para que `salud.yml` cuente las búsquedas activas (usuario; sin él, el workflow avisa que falta).
+- [ ] Fase 6 (ddia-systems): pendiente. Trae D5 (búsquedas guardadas en `/tmp`) y el almacén de búsquedas cuando se acerque el tope de 200 (usuario).
