@@ -128,9 +128,16 @@ def floor_number(text):
 # ---------------------------------------------------------------- Cliente educado
 
 class PoliteClient:
-    def __init__(self, fetch=None, pause_s=DEFAULT_PAUSE_S, max_requests=2000, sleep=time.sleep):
+    """Pide páginas con pausa por host, respeta robots.txt y se detiene ante un bloqueo, un tope de pedidos o un plazo.
+
+    `deadline` es un instante de `time.monotonic()`: desde ahí cada pedido se corta con `Blocked`, igual que un
+    sitio que bloquea. Quien lo usa puede cambiarlo entre capturas (None, sin plazo).
+    """
+
+    def __init__(self, fetch=None, pause_s=DEFAULT_PAUSE_S, max_requests=2000, sleep=time.sleep, deadline=None):
         self._fetch = fetch or self._scrapling_fetch
         self.pause_s, self.max_requests, self._sleep = pause_s, max_requests, sleep
+        self.deadline = deadline
         self._last, self._robots = {}, {}
         self.log = Counter()
 
@@ -173,6 +180,8 @@ class PoliteClient:
         return self._robots[host].allowed(url)
 
     def get(self, url, params=None):
+        if self.deadline is not None and time.monotonic() >= self.deadline:
+            raise Blocked('Se terminó el plazo de la corrida: lo que falta se captura en la próxima.')
         if self.log['pedidos'] >= self.max_requests:
             raise Blocked(f'Se alcanzó el tope de {self.max_requests} pedidos.')
         if not self.allowed(url):

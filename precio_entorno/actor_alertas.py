@@ -16,12 +16,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, key, parse_listings
-from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, listing_ids, run_capture
+from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, PoliteClient, listing_ids, run_capture
 from precio_entorno.alertas import ALERT_FIELDS, group
 from precio_entorno.matching import matches
 
 OFFICIAL = frozenset(BARRIOS.values())
 MAX_SEARCHES = 200
+# Plazo de captura, contado desde que arranca el Actor. Make espera la corrida 300 s como mucho: si no termina
+# antes, no lee el dataset y esas alertas se pierden (TECH-DEBT D8). Con el plazo, el sitio que no llegó queda
+# «detenido» y sus avisos no se marcan vistos: salen en la corrida siguiente. Deja margen para un pedido en curso
+# (hasta 60 s con su reintento) y para publicar; `salud.MAX_RUN_S` (240 s) avisa si igual se acerca al corte.
+CAPTURE_BUDGET_S = 180
 MAX_LISTINGS_PER_SITE = 200
 
 
@@ -106,8 +111,12 @@ def _alert(listing, search):
     return {k: alert[k] for k in ALERT_FIELDS}
 
 
-def run(config, seen, client=None, echo=print, workdir=None, now=None):
+def run(config, seen, client=None, echo=print, workdir=None, now=None, deadline=None):
     """Corre una vez. `seen` es {operación: lista de IDs ya vistos o None si nunca corrió}.
+
+    `deadline` (un instante de `time.monotonic()`) corta la captura de las operaciones que ya tienen línea de
+    base. La primera corrida de una operación no tiene plazo: no alerta, así que no hay nada que perder, y
+    cortarla dejaría avisos viejos sin marcar que la corrida siguiente tomaría por nuevos.
 
     Devuelve los ítems del dataset (uno por búsqueda con avisos nuevos), el estado nuevo
     de IDs vistos por operación y un resumen de la corrida. Un sitio bloqueado no frena la
@@ -119,12 +128,13 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None):
     summary = {'fecha': now, 'estado': 'ok', 'error': None, 'busquedas': len(searches),
                'busquedas_con_avisos': 0, 'alertas': 0, 'operaciones': {}}
     items, new_seen = [], {}
+    client = client or PoliteClient()
     with tempfile.TemporaryDirectory() as temp:
         base = Path(workdir or temp)
         operations = sorted({s['operation'] for s in searches})
         for operation in operations:
             op, seen_ids, fresh = _capture_operation(operation, seen.get(operation), config, base / operation,
-                                                     client, echo)
+                                                     client, echo, deadline)
             summary['operaciones'][operation] = op
             if 'error' in op:
                 summary['estado'], summary['error'] = 'error', op['error']
@@ -141,7 +151,7 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None):
     return items, new_seen, summary
 
 
-def _capture_operation(operation, previous, config, folder, client, echo):
+def _capture_operation(operation, previous, config, folder, client, echo, deadline=None):
     """Captura y valida los avisos de una operación. `previous` son sus IDs ya vistos, o None si nunca corrió.
 
     Devuelve (op, vistos, nuevos): `op` es el resumen de la operación; `vistos`, los IDs que quedan vistos;
@@ -150,6 +160,7 @@ def _capture_operation(operation, previous, config, folder, client, echo):
     """
     known = frozenset(previous or ())
     op = {'linea_base': previous is None and not config['alert_first']}
+    client.deadline = None if op['linea_base'] else deadline
     try:
         raw, log = run_capture(config['sites'], config['max_listings'], folder, client=client,
                                known=known, echo=echo, operation=operation)
