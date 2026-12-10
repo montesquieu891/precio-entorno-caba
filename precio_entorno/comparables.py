@@ -17,6 +17,8 @@ Criterios (en este orden):
 Con menos de `MINIMO` avisos parecidos no se informa posición.
 """
 
+from bisect import bisect_left, bisect_right
+from itertools import chain
 from statistics import median, quantiles
 
 MINIMO = 8
@@ -98,9 +100,53 @@ def comparar(aviso, pool):
     }
 
 
+def _rango(areas, posiciones, bajo, alto):
+    return posiciones[bisect_left(areas, bajo):bisect_right(areas, alto)]
+
+
+def _ordenar(filas):
+    """(superficies, posiciones) ordenadas por superficie, para buscar un rango con bisect."""
+    filas.sort()
+    return [area for area, _ in filas], [pos for _, pos in filas]
+
+
+class _Vecinos:
+    """Avisos de un barrio y moneda, ordenados por superficie dentro de cada cantidad de ambientes.
+
+    `cerca(aviso)` devuelve, en el orden original, los avisos que pueden pasar el filtro de ambientes y
+    superficie de `_parecidos`: un superconjunto de lo que este acepta, que sigue aplicando todos los criterios.
+    Así cada aviso no recorre el barrio entero (la ruta de avisos de un barrio era O(n²)). El orden original se
+    mantiene porque decide cuál de dos posibles copias se cuenta.
+    """
+
+    def __init__(self, pool):
+        self.pool = pool
+        grupos = {}
+        for pos, item in enumerate(pool):
+            if item.get('covered_area') and item.get('price'):
+                grupos.setdefault(item['rooms'], []).append((item['covered_area'], pos))
+        self.grupos = {rooms: _ordenar(filas) for rooms, filas in grupos.items()}
+
+    def cerca(self, aviso):
+        area, rooms = aviso.get('covered_area'), aviso.get('rooms')
+        if not area:
+            return []
+        margen = TOLERANCIA_SUPERFICIE * area * (1 + 1e-9)  # un poco más ancho: el filtro exacto lo hace _parecidos
+        posiciones = chain.from_iterable(_rango(areas, pos, area - margen, area + margen)
+                                         for k, (areas, pos) in self.grupos.items()
+                                         if abs(k - rooms) <= TOLERANCIA_AMBIENTES)
+        return [self.pool[p] for p in sorted(posiciones)]
+
+
+def _grupo(item):
+    return item['neighborhood'], item.get('currency') or 'USD'
+
+
 def comparar_todos(avisos, listings):
     """{id: comparación} para `avisos`, usando como referencia todos los `listings` de su barrio y moneda."""
     grupos = {}
     for item in listings:
-        grupos.setdefault((item['neighborhood'], item.get('currency') or 'USD'), []).append(item)
-    return {a['id']: comparar(a, grupos.get((a['neighborhood'], a.get('currency') or 'USD'), [])) for a in avisos}
+        grupos.setdefault(_grupo(item), []).append(item)
+    vecinos = {clave: _Vecinos(pool) for clave, pool in grupos.items()}
+    nadie = _Vecinos([])
+    return {a['id']: comparar(a, vecinos.get(_grupo(a), nadie).cerca(a)) for a in avisos}

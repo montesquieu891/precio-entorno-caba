@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from precio_entorno import entorno
 from precio_entorno.api import create_app
 from precio_entorno.store import Store
-from precio_entorno.ubicacion import APROXIMADA, PUBLICADA, quality
+from precio_entorno.ubicacion import APROXIMADA, PUBLICADA, qualities, quality
 
 try:
     from test_entorno import CABALLITO, build_sources
@@ -43,6 +43,14 @@ class QualityTests(unittest.TestCase):
         # El centro del hueco queda a unos 220 m del borde del hueco: fuera del barrio, pero cerca.
         self.assertEqual(quality(-58.445, -34.615, with_hole), APROXIMADA)
         self.assertEqual(quality(-58.4495, -34.6195, with_hole), PUBLICADA)
+
+    def test_many_points_at_once_match_one_by_one(self):
+        points = [(-58.445, -34.615), (None, -34.615), (-58.445, north_of(300)), (-58.445, None),
+                  (-58.445, north_of(2000)), (-58.445, north_of(100))]
+        self.assertEqual(qualities(points, SQUARE), [quality(lon, lat, SQUARE) for lon, lat in points])
+        self.assertEqual(qualities(points, SQUARE), [PUBLICADA, None, APROXIMADA, None, None, PUBLICADA])
+        self.assertEqual(qualities([(None, None)], SQUARE), [None])
+        self.assertEqual(qualities([], SQUARE), [])
 
 
 class ApiPointTests(unittest.TestCase):
