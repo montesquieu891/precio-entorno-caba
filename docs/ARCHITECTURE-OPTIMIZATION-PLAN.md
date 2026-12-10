@@ -102,5 +102,5 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [x] Reconstruir el Actor de alertas en la cuenta 4 (`python -m precio_entorno.apify_alertas subir --account 4`) para que entre en vigor el plazo de 180 s (10/12/2026: build 0.1.9, SUCCEEDED).
 - [x] Desplegar en Vercel (`python scripts/preparar_vercel.py --desplegar`) para que «mis búsquedas» pase al navegador y el paquete deje de llevar las búsquedas locales (10/12/2026: verificado en vivo).
 - [x] Cierre del recorrido (10/12/2026): lista de salida revisada y lista de avisos de un barrio optimizada. Lo abierto quedó en TECH-DEBT.md (D3, D4, D6, D7, D8) y en RELIABILITY.md (recortar los vistos).
-- [ ] Desplegar el cierre en Vercel y medir el peor caso de la lista de avisos en producción (usuario da el OK).
+- [x] Desplegar el cierre en Vercel y medir el peor caso de la lista de avisos en producción (10/12/2026: de 0,78 a 0,40 s, dentro del límite de 0,5 s).
 - [ ] Cerrar el PR #60, que sigue abierto (usuario).
