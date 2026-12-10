@@ -6,9 +6,19 @@ de lo que se publica para inmuebles parecidos. La métrica de negocio del proyec
 por revisión) se mide con el protocolo de `docs/validacion-inmobiliaria.md`; este módulo da la lista
 priorizada y su resumen, no los minutos.
 
-Solo se marca una diferencia cuando supera el umbral (20 %), del orden del error relativo del modelo:
-el 70 % de los avisos de prueba quedó dentro de ±20 %. Es una referencia de publicación, no una
-tasación, un precio de cierre ni una oportunidad garantizada.
+**Qué error importa.** Quien recibe la alerta es la persona que busca vivienda, y el error peor es la
+*falsa ganga*: avisar algo que no está por debajo de lo que se publica para inmuebles parecidos. Por eso,
+cuando el artefacto trae calibración, «debajo de la referencia» exige dos cosas:
+1. que el aviso esté al menos 20 % por debajo (relevancia práctica), y
+2. que su p-valor conformal sobreviva a Benjamini–Hochberg en la tanda con FDR ≤ 10 %.
+
+El p-valor compara el residuo log(precio / referencia) del aviso con los residuos fuera de pliegue
+del entrenamiento (de su fuente, si hay suficientes): es la proporción de avisos «normales» que
+quedaron igual o más abajo. Con BH, de cada 10 avisos marcados se espera a lo sumo 1 que no sea una
+anomalía de precio. Controla «precio anómalo dado lo observable», no «ganga real»: una anomalía puede
+ser un defecto que el aviso no dice. Sin calibración (artefactos viejos) queda solo el umbral del 20 %.
+
+Es una referencia de publicación, no una tasación, un precio de cierre ni una oportunidad garantizada.
 """
 
 import numpy as np
@@ -18,13 +28,43 @@ import pandas as pd
 SHEETS = ('resumen', 'barrios', 'ambientes', 'fuentes', 'distribucion', 'correlaciones')
 PREDICTIONS_SHEET = 'predicciones'
 THRESHOLD = 0.20
+FDR = 0.10
 BASIC_NUMERIC = ('covered_area', 'total_area_m2', 'rooms', 'latitude', 'longitude')
 LABELS = ('debajo de la referencia', 'cerca de la referencia', 'encima de la referencia', 'sin lectura')
 NOTE = ('Referencia de publicación de venta en USD, no tasación ni precio de cierre. '
         'Delitos registrados como contexto aparte; no entran al modelo.')
 
 
-def compare_with_reference(clean, predictions, threshold=THRESHOLD):
+def conformal_p(residual, sources, calibration):
+    """p-valor conformal de cola inferior: (1 + #{residuos de calibración ≤ r}) / (n + 1).
+
+    Usa los residuos de la fuente del aviso si el artefacto los trae; si no, los globales.
+    """
+    residual = np.asarray(residual, dtype=float)
+    sources = np.asarray(sources, dtype=object)
+    p = np.full(len(residual), np.nan)
+    for source in pd.unique(sources):
+        cal = np.asarray(calibration['por_fuente'].get(source, calibration['global']))
+        rows = (sources == source) & np.isfinite(residual)
+        p[rows] = (1 + np.searchsorted(cal, residual[rows], side='right')) / (len(cal) + 1)
+    return p
+
+
+def benjamini_hochberg(p, q=FDR):
+    """Rechazos de Benjamini–Hochberg con tasa de falsos descubrimientos ≤ q (los NaN no cuentan)."""
+    p = np.asarray(p, dtype=float)
+    reject = np.zeros(len(p), dtype=bool)
+    valid = np.flatnonzero(np.isfinite(p))
+    if len(valid) == 0:
+        return reject
+    order = valid[np.argsort(p[valid], kind='stable')]
+    passed = np.flatnonzero(p[order] <= q * np.arange(1, len(order) + 1) / len(order))
+    if len(passed):
+        reject[order[:passed[-1] + 1]] = True
+    return reject
+
+
+def compare_with_reference(clean, predictions, threshold=THRESHOLD, calibration=None, fdr=FDR):
     """Une cada referencia con su aviso y la compara con el USD/m² publicado."""
     columns = [c for c in ('ambientes', 'superficie_cubierta_m2', 'precio', 'precio_m2_usd', 'url') if c in clean]
     table = predictions.rename(columns={'neighborhood': 'barrio'}).join(
@@ -32,18 +72,26 @@ def compare_with_reference(clean, predictions, threshold=THRESHOLD):
     for c in ('precio_m2_usd', 'precio', 'url'):
         if c not in table:
             table[c] = np.nan
+    published = pd.to_numeric(table['precio_m2_usd'], errors='coerce')
+    residual = np.log(published / table['referencia_publicacion_usd_m2'])
     table['referencia_publicacion_usd_m2'] = table['referencia_publicacion_usd_m2'].round(0)
     table['referencia_publicacion_usd'] = table['referencia_publicacion_usd'].round(-3)
-    ratio = pd.to_numeric(table['precio_m2_usd'], errors='coerce') / table['referencia_publicacion_usd_m2'] - 1
+    ratio = published / table['referencia_publicacion_usd_m2'] - 1
     # La lectura sale del porcentaje que se muestra, para que −20,0 % nunca quede como «cerca».
     table['diferencia_pct'] = diff = (ratio * 100).round(1)
     readable = diff.notna() & ~table['barrio_no_visto'].astype(bool)
+    below = diff <= -threshold * 100
+    if calibration is not None:
+        p = conformal_p(residual.where(readable), table['id'].astype(str).str.split(':').str[0], calibration)
+        table['p_valor_conformal'] = np.round(p, 4)
+        below &= benjamini_hochberg(p, fdr)
     table['lectura'] = np.select(
-        [~readable, diff <= -threshold * 100, diff >= threshold * 100],
+        [~readable, below, diff >= threshold * 100],
         [LABELS[3], LABELS[0], LABELS[2]], default=LABELS[1])
     order = ['id', 'barrio', 'ambientes', 'superficie_cubierta_m2', 'precio', 'precio_m2_usd',
              'referencia_publicacion_usd_m2', 'referencia_publicacion_usd', 'diferencia_pct', 'lectura',
-             'barrio_no_visto', 'variables_numericas_faltantes', 'modelo_version', 'fecha_prediccion_utc', 'url']
+             'p_valor_conformal', 'barrio_no_visto', 'en_entrenamiento', 'variables_numericas_faltantes',
+             'modelo_version', 'fecha_prediccion_utc', 'url']
     # Primero lo que conviene revisar: los avisos más por debajo de su referencia.
     rank = table['lectura'].map({label: i for i, label in enumerate(LABELS)})
     return (table.assign(_rank=rank).sort_values(['_rank', 'diferencia_pct'])
@@ -61,19 +109,22 @@ def summary(table, bundle, skipped=0):
     enrichment = len([c for c in bundle['numeric'] if c not in BASIC_NUMERIC])
     basic_only = bool(enrichment) and float(table['variables_numericas_faltantes'].median()) >= enrichment
     counts = table['lectura'].value_counts()
-    mae = report.get('modelo_prueba', {}).get('mae')
-    basic_mae = report.get('prueba_solo_campos_importador', {}).get('mae')
+    # Artefactos del protocolo único informan el MAE de la CV anidada; los anteriores, el de su prueba 80/20.
+    mae = report.get('mae_procedimiento_cv', report.get('modelo_prueba', {}).get('mae'))
+    basic_mae = report.get('mae_campos_basicos_cv', report.get('prueba_solo_campos_importador', {}).get('mae'))
+    baseline_mae = report.get('mae_referencia_cv', report.get('baseline_prueba', {}).get('mae', 0))
     return {
         'avisos_estimados': int(len(table)),
         'fuera_por_moneda': int(skipped),
         **{label.replace(' de la referencia', '').replace(' ', '_'): int(counts.get(label, 0)) for label in LABELS},
         'pct_a_revisar_primero': round(100 * counts.get(LABELS[0], 0) / len(table), 1) if len(table) else 0.0,
         'umbral_pct': round(THRESHOLD * 100),
+        'fdr_objetivo': FDR if 'p_valor_conformal' in table and table['p_valor_conformal'].notna().any() else None,
         'modelo_version': bundle.get('version', 'sin_version'),
         'solo_campos_basicos': basic_only,
         'mae_aplicable_usd_m2': round(basic_mae if basic_only and basic_mae else mae, 1) if mae else None,
         'mae_modelo_prueba_usd_m2': round(mae, 1) if mae else None,
-        'mae_baseline_prueba_usd_m2': round(report.get('baseline_prueba', {}).get('mae', 0), 1) or None,
+        'mae_baseline_prueba_usd_m2': round(baseline_mae, 1) or None,
         'nota': NOTE,
     }
 

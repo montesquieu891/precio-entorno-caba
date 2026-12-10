@@ -36,7 +36,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from entrenamiento.modelo import amenities, duplicate_groups, load_osm
+from actores.analytics.src.entorno import with_poi
+from entrenamiento.modelo import OSM_GROUPS, available, duplicate_groups, load_osm
 from precio_entorno.descripcion import PRICE_FIELDS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,32 +75,50 @@ def read_store(path):
         return pd.read_sql_query(QUERY, db)
 
 
+def read_capture(folder):
+    """Carpeta de captura de venta → carpeta, si fue programada, barridos completos por sitio e IDs leídos."""
+    avisos = folder / 'avisos.json'
+    if not avisos.exists():
+        return None
+    sweeps = folder / 'vistos.json'
+    complete = ({site: bool(v.get('barrido_completo')) for site, v in
+                 json.loads(sweeps.read_text(encoding='utf-8')).items()} if sweeps.exists() else {})
+    ids = [r.get('listing_id') or r.get('id') for r in json.loads(avisos.read_text(encoding='utf-8'))]
+    return {'carpeta': folder.name[len('inmobiliarias-'):], 'programada': bool(SCHEDULED.match(folder.name)),
+            'barridos': complete, 'id': ids}
+
+
 def capture_origins(raw):
-    """{id: origen} según la primera carpeta de captura de venta en la que aparece cada aviso."""
-    folders = []
-    for folder in sorted(Path(raw).glob('inmobiliarias-2*')):
-        avisos = folder / 'avisos.json'
-        if not avisos.exists():
-            continue
-        match = SCHEDULED.match(folder.name)
-        sweeps = folder / 'vistos.json'
-        complete = ({site: bool(v.get('barrido_completo')) for site, v in
-                     json.loads(sweeps.read_text(encoding='utf-8')).items()} if sweeps.exists() else {})
-        ids = [r.get('listing_id') or r.get('id') for r in json.loads(avisos.read_text(encoding='utf-8'))]
-        folders.append((folder.name[len('inmobiliarias-'):], match, complete, ids))
-    first_day = {}
-    for name, _, _, ids in folders:
-        for site in {i.split(':', 1)[0] for i in ids if i}:
-            first_day.setdefault(site, name[:8])
-    origins = {}
-    for name, match, complete, ids in folders:  # orden cronológico por nombre
-        for listing_id in ids:
-            if not listing_id or listing_id in origins:
-                continue
-            site = listing_id.split(':', 1)[0]
-            scheduled = bool(match) and name[:8] > first_day[site] and not complete.get(site, False)
-            origins[listing_id] = 'incremental' if scheduled else 'stock'
-    return origins
+    """{id: origen} según la primera carpeta de captura de venta en la que aparece cada aviso.
+
+    `incremental` si esa carpeta es una corrida programada posterior al primer día de la fuente y no
+    fue un barrido completo; si no, `stock`.
+    """
+    captures = [c for c in map(read_capture, sorted(Path(raw).glob('inmobiliarias-2*'))) if c]
+    if not captures:
+        return {}
+    rows = pd.DataFrame(captures).explode('id').dropna(subset=['id']).reset_index(drop=True)
+    rows['sitio'] = rows['id'].str.split(':', n=1).str[0]
+    rows['dia'] = rows['carpeta'].str[:8]
+    first_day = rows.groupby('sitio')['dia'].transform('min')
+    swept = np.array([b.get(site, False) for b, site in zip(rows['barridos'], rows['sitio'])], dtype=bool)
+    scheduled = rows['programada'].astype(bool) & (rows['dia'] > first_day) & ~swept
+    rows['origen'] = np.where(scheduled, 'incremental', 'stock')
+    first = rows.drop_duplicates('id', keep='first')  # las carpetas van en orden cronológico
+    return dict(zip(first['id'], first['origen']))
+
+
+def poi_references(points):
+    """Puntos de interés por variable de entorno, en el formato que guarda el artefacto del modelo.
+
+    Un grupo con alguna categoría faltante o truncada queda afuera (sin dato), igual que `modelo.amenities`.
+    """
+    refs = {}
+    for name, (kind, files) in OSM_GROUPS.items():
+        found = available(points, files)
+        if len(found) == len(files):
+            refs[name] = (kind, np.vstack(found))
+    return refs
 
 
 def load_error_flags(df):
@@ -136,7 +155,7 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS):
     zero = df['agency'].eq('zonaprop') & df['age_years'].eq(0) & ~df['new_build'].eq(1)
     df['edad_cero_no_informada'] = zero
     df.loc[zero, 'age_years'] = np.nan
-    df = amenities(df, points)
+    df = with_poi(df.assign(**dict.fromkeys(OSM_GROUPS, np.nan)), poi_references(points))
     flags = load_error_flags(df)
     df = pd.concat([df, flags], axis=1)
     df['entrena'] = ~df['error_de_carga']

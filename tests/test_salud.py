@@ -21,6 +21,28 @@ def run(operation, days_ago, estado='ok', sitios=None, **extra):
             'sitios': sitios or {'century21': 'completo'}, '_cuando': NOW - timedelta(days=days_ago), **extra}
 
 
+class ModelCycleTests(unittest.TestCase):
+    def check(self, entry, published_version='v1'):
+        with tempfile.TemporaryDirectory() as tmp:
+            cycle, published = Path(tmp) / 'ciclo.json', Path(tmp) / 'evaluacion.json'
+            if entry is not None:
+                cycle.write_text(json.dumps(entry), encoding='utf-8')
+            published.write_text(json.dumps({'version': published_version}), encoding='utf-8')
+            return salud.check_model(cycle, published)
+
+    def test_no_cycle_or_quiet_cycle_has_no_problems(self):
+        self.assertEqual(self.check(None), [])
+        self.assertEqual(self.check({'estado': 'rechazado', 'campeon': 'v1',
+                                     'comparacion': {'deriva': {'sesgo_mediano_campeon': -40}}}), [])
+
+    def test_failed_cycle_pending_candidate_and_biased_model(self):
+        self.assertIn('falló', self.check({'estado': 'error', 'error': 'sin avisos'})[0])
+        self.assertIn('candidato (v2)', self.check({'estado': 'candidato', 'candidato': 'v2'})[0])
+        self.assertEqual(self.check({'estado': 'candidato', 'candidato': 'v2'}, published_version='v2'), [])
+        biased = {'estado': 'rechazado', 'campeon': 'v1', 'comparacion': {'deriva': {'sesgo_mediano_campeon': -186}}}
+        self.assertIn('-186 USD/m²', self.check(biased)[0])
+
+
 class RunsTests(unittest.TestCase):
     def test_healthy_history_has_no_problems(self):
         entries = [run('venta', 1, frescura={'porcentaje_sin_ver': 42.4, 'dias': 21}), run('alquiler', 1)]
@@ -124,7 +146,7 @@ class MakeTests(unittest.TestCase):
     def test_github_actions_skips_the_local_history(self):
         with tempfile.TemporaryDirectory() as temp:
             missing = Path(temp) / 'no-existe.jsonl'
-            self.assertTrue(salud.check(NOW, history=missing, make=lambda: []))  # sin historial: la captura no corrió
+            self.assertTrue(salud.check(NOW, history=missing, make=lambda: [], cycle=missing))  # sin historial: la captura no corrió
             self.assertEqual(salud.check(NOW, history=None, make=lambda: ['de Make']), ['de Make'])
 
 

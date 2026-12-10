@@ -75,9 +75,27 @@ def validate(df, target=False):
         raise ValueError('El modelo admite únicamente venta.')
 
 
+# Variables que se derivan de otras columnas del aviso; se calculan igual al entrenar y al predecir.
+DERIVED = {'ratio_cubierta': ('covered_area', 'total_area_m2')}
+
+
+def derived(df, names):
+    """Agrega las variables derivadas pedidas que el frame no trae (cociente; NaN si falta un término)."""
+    missing = [n for n in names if n in DERIVED and n not in df]
+    if not missing:
+        return df
+    out = df.copy()
+    empty = pd.Series(np.nan, index=out.index)
+    for name in missing:
+        top, bottom = DERIVED[name]
+        den = pd.to_numeric(out.get(bottom, empty), errors='coerce')
+        out[name] = pd.to_numeric(out.get(top, empty), errors='coerce') / den.where(den > 0)
+    return out
+
+
 def inputs(df, numeric, categorical):
     """Matriz de variables en el orden del modelo. Las opcionales ausentes quedan en NaN."""
-    out = df.reindex(columns=numeric + categorical).copy()
+    out = derived(df, numeric).reindex(columns=numeric + categorical).copy()
     for c in numeric:
         out[c] = pd.to_numeric(out[c], errors='coerce')
         if np.isinf(out[c]).any():

@@ -43,7 +43,7 @@ def references(content, _filename, _etl_report):
     clean = entrada.read_clean(content)
     bundle = inferencia.load()
     predictions, skipped = inferencia.predict_clean(clean, bundle)
-    table = negocio.compare_with_reference(clean, predictions)
+    table = negocio.compare_with_reference(clean, predictions, calibration=bundle.get('calibracion'))
     summary = negocio.summary(table, bundle, skipped)
     return {
         'pipeline': {},

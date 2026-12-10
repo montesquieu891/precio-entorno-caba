@@ -1,6 +1,6 @@
 """Publica, sube, construye y prueba el Actor «precio-entorno-analytics» por la API de Apify, sin el CLI.
 
-    python -m precio_entorno.apify_analytics empaquetar
+    python -m precio_entorno.apify_analytics empaquetar                     # o --candidato <versión> del ciclo
     python -m precio_entorno.apify_analytics exportar --destino ../luga-actor-analytics
     python -m precio_entorno.apify_analytics subir --account 2
     python -m precio_entorno.apify_analytics probar --account 2
@@ -210,9 +210,13 @@ def main():
     parser.add_argument('--account', type=int, help='Cuenta de Apify según el orden del .env')
     parser.add_argument('--salida', type=Path, default=ROOT / 'data/processed/pipeline-apify')
     parser.add_argument('--destino', type=Path, help='Carpeta del repositorio de entrega (exportar)')
+    parser.add_argument('--candidato', help='Versión aprobada de data/processed/inferencia/candidatos/ (empaquetar)')
     args = parser.parse_args()
     if args.accion == 'empaquetar':
-        for path in package():
+        model_dir = MODEL_DIR / 'candidatos' / args.candidato if args.candidato else MODEL_DIR
+        if not model_dir.is_dir():
+            raise SystemExit(f'No existe el candidato {model_dir}: corré `python -m entrenamiento.ciclo`.')
+        for path in package(model_dir):
             print(f'Publicado: {path.relative_to(ROOT).as_posix()}')
         return
     if args.accion == 'exportar':
