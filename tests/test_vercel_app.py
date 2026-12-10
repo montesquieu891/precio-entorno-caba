@@ -1,11 +1,12 @@
 """Caracterización del arranque en Vercel (`vercel_app`).
 
 Fija lo que hace hoy cada instancia al arrancar: copia a /tmp las bases que todavía no están ahí, sin pisar
-las que ya copió, y arma la aplicación sin documentación. Una búsqueda guardada vive en esa copia mientras
-dure la instancia.
+las que ya copió, y arma la aplicación sin documentación y con las búsquedas guardadas en el navegador
+(TECH-DEBT D5): la copia de la instancia no guarda búsquedas de nadie.
 """
 
 import importlib
+import importlib.util
 import os
 import sys
 import tempfile
@@ -14,6 +15,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+
+from precio_entorno.store import Store
 
 
 def importar_vercel_app(tmp):
@@ -58,6 +61,25 @@ class WritableBasesTests(unittest.TestCase):
         self.assertEqual((ruta, list(destino.iterdir())), (destino / 'real.sqlite3', []))
 
 
+class PaqueteTests(unittest.TestCase):
+    def test_el_paquete_no_lleva_las_busquedas_de_quien_despliega(self):
+        spec = importlib.util.spec_from_file_location('preparar_vercel', ROOT / 'scripts/preparar_vercel.py')
+        preparar = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(preparar)
+        with tempfile.TemporaryDirectory() as temp:
+            origen, salida = Path(temp) / 'repo', Path(temp) / 'paquete'
+            for name in preparar.BASES:
+                store = Store(origen / 'data/local' / name)
+                store.ingest([{'id': 'a', 'neighborhood': 'Caballito', 'price': 100_000, 'covered_area': 45,
+                               'rooms': 2, 'captured_at': '2026-12-01T12:00:00+00:00'}])
+                store.save_search('Caballito', 150_000, 40, 2)
+            with patch.object(preparar, 'ROOT', origen), patch.object(preparar, 'DATA', {}):
+                preparar.copy_data(salida)
+            for name in preparar.BASES:
+                copia = Store(salida / 'data/local' / name)
+                self.assertEqual((len(copia.listings()), copia.searches(), copia.alerts()), (1, [], []))
+
+
 class ArranqueTests(unittest.TestCase):
     def test_la_app_publicada_no_sirve_documentacion_y_responde_estado(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -67,7 +89,7 @@ class ArranqueTests(unittest.TestCase):
             cliente = TestClient(modulo.app)
             self.assertEqual(cliente.get('/api/docs').status_code, 404)
             self.assertEqual(cliente.get('/api/openapi.json').status_code, 404)
-            self.assertEqual(cliente.get('/api/estado').status_code, 200)
+            self.assertEqual(cliente.get('/api/estado').json()['busquedas'], 'navegador')
             self.assertTrue((tmp / 'demo.sqlite3').exists())
 
 

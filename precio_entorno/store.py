@@ -302,6 +302,20 @@ class Store:
                 ORDER BY a.search_id, l.id
             """)]
 
+    def entries(self):
+        """Todos los avisos, también los que ya no están publicados, con `entered_at`: la última vez que entraron
+        con un precio nuevo (la primera captura o un cambio de precio). Es lo que mira una alerta guardada en el
+        navegador: encaja si entró después de crearla, igual que `ingest` genera las alertas de la base."""
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute("""
+                SELECT l.*, d.url, COALESCE(d.currency, 'USD') AS currency, d.expenses, p.entered_at
+                FROM listings l
+                JOIN (SELECT listing_id, MAX(seen_at) AS entered_at FROM listing_prices GROUP BY listing_id) p
+                    ON p.listing_id = l.id
+                LEFT JOIN listing_details d ON d.listing_id = l.id
+                ORDER BY l.id
+            """)]
+
     def replace_crimes(self, events, filename, digest):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")

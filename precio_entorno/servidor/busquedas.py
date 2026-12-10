@@ -1,4 +1,10 @@
-"""Preferencias en texto libre y búsquedas guardadas, con el alta por correo que se manda a Make."""
+"""Preferencias en texto libre y búsquedas guardadas, con el alta por correo que se manda a Make.
+
+Las búsquedas se guardan en la base del servidor (uso local) o en el navegador de cada persona (la web publicada,
+`Contexto.busquedas_en_navegador`). En el segundo caso el servidor no guarda nada: recibe las búsquedas y devuelve
+los avisos que entraron después de crear cada una. Las alertas por correo no dependen de ninguno de los dos: su
+fuente es la hoja «Búsquedas» de Make.
+"""
 
 import re
 import secrets
@@ -7,12 +13,14 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 from functools import partial
+from itertools import chain
 from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from .. import make_webhook, preferencias
+from ..matching import matches
 
 EMAIL = re.compile(r'[^@\s<>"]+@[^@\s<>"]+\.[A-Za-z]{2,}')
 # Altas con correo: cada una manda un mail de confirmación y gasta operaciones de Make.
@@ -20,6 +28,7 @@ ALTAS_POR_IP, ALTAS_POR_INSTANCIA, VENTANA_S = 5, 30, 3600
 # Una sola espera corta: la persona está mirando el botón. Si Make no responde, se le pide que pruebe más tarde.
 WEBHOOK_TIMEOUT_S = 8
 MAXIMO = 10**9  # Tope de presupuesto y superficie: por encima, SQLite no guarda el entero.
+GUARDADAS_POR_PEDIDO = 50  # Búsquedas que un navegador puede mandar juntas para ver sus avisos.
 
 
 class Limite:
@@ -59,18 +68,31 @@ def client_ip(request):
     return request.client.host if request.client else 'desconocida'
 
 
-class SearchIn(BaseModel):
+class Criterios(BaseModel):
     barrio: str
     presupuesto: int = Field(ge=1, le=MAXIMO)
     superficie: int = Field(ge=1, le=MAXIMO)
     ambientes: int = Field(ge=1, le=20)
     moneda: str = 'USD'
+    ambientes_o_mas: bool = False
+
+
+class SearchIn(Criterios):
     # Opcional: aviso por correo. El mail se reenvía a Make y no se guarda en la base local.
     email: str | None = Field(default=None, max_length=254)
     consentimiento: bool = False
-    ambientes_o_mas: bool = False
     # Nivel pago elegido en «Precios» para anotarse en la primera tanda. Solo viaja con el alta por mail.
     interes: Literal['buscar', 'acompanado'] | None = None
+
+
+class GuardadaIn(Criterios):
+    """Una búsqueda que guarda el navegador: su identificador y cuándo se creó."""
+    id: str = Field(min_length=1, max_length=40)
+    desde: datetime
+
+
+class GuardadasIn(BaseModel):
+    busquedas: list[GuardadaIn] = Field(max_length=GUARDADAS_POR_PEDIDO)
 
 
 class PreferenciasIn(BaseModel):
@@ -96,15 +118,22 @@ def alert_out(a, modo):
             'enlace': a.get('url') if modo == 'real' else None}
 
 
+def server_store(ctx, modo, operacion):
+    """La base donde el servidor guarda búsquedas. La web publicada no tiene: las guarda cada navegador."""
+    if ctx.busquedas_en_navegador:
+        raise HTTPException(404, 'Acá las alertas se guardan en tu navegador, no en el servidor.')
+    return ctx.bases.store(modo, operacion)
+
+
 def searches(ctx, modo, operacion):
-    store = ctx.bases.store(modo, operacion)
+    store = server_store(ctx, modo, operacion)
     return {'busquedas': [search_out(s) for s in store.searches()],
             'alertas': [alert_out(a, modo) for a in store.alerts()]}
 
 
 def delete_search(ctx, busqueda_id, modo, operacion):
     # El alta por correo vive en Make: se da de baja con el enlace de cada correo, no desde acá.
-    if not ctx.bases.store(modo, operacion).delete_search(busqueda_id):
+    if not server_store(ctx, modo, operacion).delete_search(busqueda_id):
         raise HTTPException(404, 'Esa alerta ya no existe. Puede que la hayas quitado en otra pestaña.')
     return {'quitada': True}
 
@@ -146,6 +175,38 @@ def save_search(ctx, search, modo, operacion, ip='desconocida'):
     if email:
         check_email(email, modo, search.consentimiento)
         check_rate(ctx, ip)
-    created = ctx.bases.store(modo, operacion).save_search(
+    # En la web publicada la búsqueda la guarda el navegador, que también reconoce las repetidas.
+    created = ctx.busquedas_en_navegador or ctx.bases.store(modo, operacion).save_search(
         search.barrio, search.presupuesto, search.superficie, search.ambientes, search.moneda, search.ambientes_o_mas)
     return {'creada': created, 'correo': send_subscription(ctx, search, email, operacion) if email else None}
+
+
+def moment(value):
+    """Un instante en el formato de las capturas (UTC, sin fracción de segundo). Sin zona horaria, se toma UTC."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def browser_search_out(b):
+    return {'id': b.id, 'barrio': b.barrio, 'presupuesto': b.presupuesto, 'superficie': b.superficie,
+            'ambientes': b.ambientes, 'moneda': b.moneda, 'ambientes_o_mas': b.ambientes_o_mas}
+
+
+def entered_for(busqueda, entries, modo):
+    """Avisos que entraron (primera captura o precio nuevo) después de crear la búsqueda y le encajan."""
+    desde = moment(busqueda.desde)
+    return [alert_out({**e, 'search_id': busqueda.id}, modo) for e in entries
+            if (e['entered_at'] or '') >= desde and e['neighborhood'] == busqueda.barrio
+            and matches(e, busqueda.presupuesto, busqueda.superficie, busqueda.ambientes, busqueda.moneda,
+                        busqueda.ambientes_o_mas)]
+
+
+def browser_matches(ctx, pedido, modo, operacion):
+    """Lo mismo que `searches`, para las búsquedas que guarda el navegador. No guarda nada."""
+    for busqueda in pedido.busquedas:
+        ctx.check_barrio(busqueda.barrio)
+        ctx.check_currency(operacion, busqueda.moneda)
+    entries = ctx.bases.read(ctx.bases.store(modo, operacion), 'entries')
+    return {'busquedas': [browser_search_out(b) for b in pedido.busquedas],
+            'alertas': list(chain.from_iterable(entered_for(b, entries, modo) for b in pedido.busquedas))}
