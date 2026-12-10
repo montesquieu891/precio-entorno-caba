@@ -3799,8 +3799,15 @@ function agregarBusquedaLocal(lista, busqueda, ahora = new Date()) {
 
 // Lo que se manda a /api/busquedas/coincidencias: las del modo y la operación, las más nuevas primero si son muchas.
 function busquedasParaPedir(lista, modo, operacion) {
-  return lista.filter((b) => b.modo === modo && b.operacion === operacion).slice(-GUARDADAS_POR_PEDIDO)
-    .map(({ modo: _m, operacion: _o, ...busqueda }) => busqueda);
+  return busquedasDelContexto(lista, modo, operacion).map(sinContexto);
+}
+
+function busquedasDelContexto(lista, modo, operacion) {
+  return lista.filter((b) => b.modo === modo && b.operacion === operacion).slice(-GUARDADAS_POR_PEDIDO);
+}
+
+function sinContexto({ modo: _m, operacion: _o, ...busqueda }) {
+  return busqueda;
 }
 
 function guardarEnNavegador() {
