@@ -91,6 +91,10 @@ def copy_data(out):
             sys.exit(f'Falta {source}. Importá primero el catálogo real.')
         with sqlite3.connect(source) as src, sqlite3.connect(out / 'data/local' / name) as dst:
             src.backup(dst)
+            # Las búsquedas y alertas locales son de quien despliega: la web publicada guarda las de cada persona
+            # en su navegador y no debe mostrar estas.
+            dst.execute('DELETE FROM alerts')
+            dst.execute('DELETE FROM searches')
         dst.close()
         src.close()
 

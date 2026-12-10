@@ -1,9 +1,10 @@
 """Entrada de la interfaz web en Vercel (`[tool.vercel] entrypoint`).
 
 En Vercel el disco es de solo lectura salvo /tmp. Al arrancar, cada instancia copia las bases reales a /tmp y
-las abre desde ahí; la demo se crea también en /tmp. Una búsqueda guardada en Vercel dura lo que dura la
-instancia: la base que cuenta sigue siendo la local, que actualiza `actualizar.py`. El alta con mail se manda
-a Make igual que en local, así que el aviso por correo no depende de esa copia.
+las abre desde ahí; la demo se crea también en /tmp. Esas copias son de solo lectura para la web: la base que
+cuenta sigue siendo la local, que actualiza `actualizar.py`. Las búsquedas guardadas viven en el navegador de cada
+persona (`busquedas_en_navegador`), porque una instancia la comparten todos los visitantes y se recicla sola. El
+alta con mail se manda a Make igual que en local: la hoja «Búsquedas» es la fuente de los correos.
 
 La carpeta que se despliega la arma `scripts/preparar_vercel.py`.
 """
@@ -31,4 +32,5 @@ def writable_bases(source=ROOT / 'data/local', target=TMP):
     return target / 'real.sqlite3'
 
 
-app = create_app(documentacion=False, demo_path=TMP / 'demo.sqlite3', real_path=writable_bases())
+app = create_app(documentacion=False, demo_path=TMP / 'demo.sqlite3', real_path=writable_bases(),
+                 busquedas_en_navegador=True)

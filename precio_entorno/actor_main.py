@@ -7,10 +7,11 @@ resumen y termina en FAILED, para que Make tome la ruta de error.
 """
 
 import asyncio
+import time
 
 from apify import Actor
 
-from precio_entorno.actor_alertas import parse_input, publish, run
+from precio_entorno.actor_alertas import CAPTURE_BUDGET_S, parse_input, publish, run
 from precio_entorno.inmobiliarias import PoliteClient
 
 SEEN_STORE = 'precio-entorno-vistos'
@@ -18,6 +19,7 @@ SEEN_STORE = 'precio-entorno-vistos'
 
 async def main():
     async with Actor:
+        deadline = time.monotonic() + CAPTURE_BUDGET_S
         try:
             config = parse_input(await Actor.get_input() or {})
         except ValueError as error:
@@ -30,7 +32,7 @@ async def main():
             record = await store.get_value(f'vistos-{operation}')
             seen[operation] = record['ids'] if record else None
         items, new_seen, summary = await asyncio.to_thread(
-            run, config, seen, PoliteClient(), lambda line: Actor.log.info(line))
+            run, config, seen, PoliteClient(), lambda line: Actor.log.info(line), deadline=deadline)
         # Primero se publica y después se marcan los vistos: un fallo entre los dos pasos repite la alerta, no la pierde.
         await publish(Actor.push_data, lambda operation, record: store.set_value(f'vistos-{operation}', record),
                       items, new_seen, summary['fecha'])

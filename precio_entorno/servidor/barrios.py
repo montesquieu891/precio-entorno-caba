@@ -42,6 +42,8 @@ def state(ctx, modo, operacion):
     return {
         'modo': modo, 'operacion': operacion, 'monedas': CURRENCIES[operacion],
         'interpretar_preferencias': ctx.interprete.enabled,
+        # Dónde guarda la web las búsquedas: en la base del servidor (local) o en el navegador (la web publicada).
+        'busquedas': 'navegador' if ctx.busquedas_en_navegador else 'servidor',
         # «Dónde comer» usa datos de Google: solo con datos reales y clave configurada.
         'lugares': modo == 'real' and ctx.lugares.enabled,
         'catalogo': listings[0].get('source') if listings and listings[0].get('source') else None,

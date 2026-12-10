@@ -31,10 +31,13 @@ class Contexto:
 
     `subscriptions_url` es el webhook de altas de Make; por defecto se lee MAKE_BUSQUEDAS_WEBHOOK_URL.
     `lugares` consulta Google Places para «Dónde comer»; por defecto se configura con GOOGLE_MAPS_API_KEY.
+    Con `busquedas_en_navegador` (la web publicada, abierta a cualquiera) el servidor no guarda búsquedas: cada
+    persona las guarda en su navegador y el servidor solo calcula qué avisos les encajan (TECH-DEBT D5).
     """
 
     def __init__(self, demo_path=None, real_path=None, entorno_dir=None, raw_dir=None, web_dir=None,
-                 subscriptions_url=..., post=None, radar_dir=None, interprete=None, lugares=None):
+                 subscriptions_url=..., post=None, radar_dir=None, interprete=None, lugares=None,
+                 busquedas_en_navegador=False):
         self.capas = Capas(entorno_dir or ROOT / 'data/processed/entorno')
         self.bases = Bases(demo_path, real_path)
         # El índice de delitos armado se guarda solo con los CSV de siempre; con otra carpeta (las pruebas), no.
@@ -43,6 +46,7 @@ class Contexto:
         self.web_dir = Path(web_dir or ROOT / 'web')
         self.radar_dir = Path(radar_dir or radar.RADAR_DIR)
         self.subscriptions_url, self.post = subscriptions_url, post
+        self.busquedas_en_navegador = busquedas_en_navegador
         self.interprete = interprete if interprete is not None else preferencias.Interprete.from_env(ROOT / 'data/local')
         self.lugares = lugares if lugares is not None else lugares_google.Lugares.from_env(ROOT / 'data/local')
         self.versions = {}  # archivo → (mtime_ns, tamaño, hash corto); se recalcula si el archivo cambia

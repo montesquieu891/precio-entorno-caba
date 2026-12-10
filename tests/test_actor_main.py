@@ -8,9 +8,12 @@ pruebas; acá solo se mira la orquestación con el SDK.
 import asyncio
 import importlib
 import sys
+import time
 import types
 import unittest
 from unittest.mock import patch
+
+from precio_entorno import actor_alertas
 
 ENTRADA = {'autorizacionConfirmada': True, 'busquedas': [
     {'id': 1, 'operacion': 'venta', 'barrio': 'Caballito', 'presupuesto': 110000},
@@ -79,8 +82,8 @@ class ActorMainTests(unittest.TestCase):
     def correr(self, actor, resultado):
         llamadas = []
 
-        def run(config, seen, client, log):
-            llamadas.append((config, seen))
+        def run(config, seen, client, log, deadline):
+            llamadas.append((config, seen, deadline - time.monotonic()))
             return resultado
         with patch.object(actor_main, 'Actor', actor), patch.object(actor_main, 'run', run):
             asyncio.run(actor_main.main())
@@ -102,6 +105,8 @@ class ActorMainTests(unittest.TestCase):
         llamadas = self.correr(actor, (items, nuevos, resumen()))
         # Una operación sin registro previo llega como None: es la primera corrida (línea de base).
         self.assertEqual(llamadas[0][1], {'alquiler': None, 'venta': ['a:1']})
+        # El plazo de captura se cuenta desde que arranca el Actor.
+        self.assertTrue(0 < llamadas[0][2] <= actor_alertas.CAPTURE_BUDGET_S)
         self.assertEqual(actor.registro, [
             ('abrir almacén', 'precio-entorno-vistos'),
             ('leer', 'vistos-alquiler'), ('leer', 'vistos-venta'),

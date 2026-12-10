@@ -3759,6 +3759,70 @@ function actualizarAlerta() {
   boton.disabled = conMail && !acepta;
 }
 
+// Alertas guardadas en el navegador. La web publicada (`busquedas: 'navegador'` en /api/estado) no guarda búsquedas en
+// el servidor: una instancia la comparten todos los visitantes y se recicla sola (TECH-DEBT D5). Cada alerta lleva
+// su modo, su operación y `desde`: los avisos que ya estaban cuando se creó no cuentan. El servidor solo calcula los
+// avisos que encajan. El correo no depende de esto: lo manda Make desde su propia hoja.
+const CLAVE_BUSQUEDAS = 'precio-entorno-busquedas';
+const GUARDADAS_POR_PEDIDO = 50; // lo que acepta /api/busquedas/coincidencias de una vez
+const FILTROS_ALERTA = ['modo', 'operacion', 'barrio', 'presupuesto', 'superficie', 'ambientes', 'moneda', 'ambientes_o_mas'];
+
+function busquedasEnNavegador() {
+  return estado.info?.busquedas === 'navegador';
+}
+
+function leerBusquedasLocales() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CLAVE_BUSQUEDAS));
+    return Array.isArray(lista) ? lista : [];
+  } catch { return []; }
+}
+
+function escribirBusquedasLocales(lista) {
+  try {
+    localStorage.setItem(CLAVE_BUSQUEDAS, JSON.stringify(lista));
+  } catch {
+    throw new Error('Este navegador no deja guardar datos (por ejemplo, en una ventana privada).');
+  }
+}
+
+function mismosFiltros(a, b) {
+  return FILTROS_ALERTA.every((clave) => a[clave] === b[clave]);
+}
+
+// Devuelve la lista con la búsqueda agregada y si era nueva. Una repetida (mismos filtros, modo y operación) no se suma.
+function agregarBusquedaLocal(lista, busqueda, ahora = new Date()) {
+  if (lista.some((b) => mismosFiltros(b, busqueda))) return { lista, creada: false };
+  const id = `${ahora.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  return { lista: [...lista, { ...busqueda, id, desde: ahora.toISOString() }], creada: true };
+}
+
+// Lo que se manda a /api/busquedas/coincidencias: las del modo y la operación, las más nuevas primero si son muchas.
+function busquedasParaPedir(lista, modo, operacion) {
+  return lista.filter((b) => b.modo === modo && b.operacion === operacion).slice(-GUARDADAS_POR_PEDIDO)
+    .map(({ modo: _m, operacion: _o, ...busqueda }) => busqueda);
+}
+
+function guardarEnNavegador() {
+  const { lista, creada } = agregarBusquedaLocal(leerBusquedasLocales(), {
+    modo: estado.modo, operacion: estado.operacion, barrio: estado.seleccionado, presupuesto: estado.presupuesto,
+    superficie: estado.superficie, ambientes: estado.ambientes, moneda: estado.moneda,
+    ambientes_o_mas: Boolean(estado.ambientesOMas),
+  });
+  if (creada) escribirBusquedasLocales(lista);
+  return creada;
+}
+
+function cargarAlertas() {
+  const params = new URLSearchParams({ modo: estado.modo, operacion: estado.operacion });
+  if (!busquedasEnNavegador()) return api(`/api/busquedas?${params}`);
+  const busquedas = busquedasParaPedir(leerBusquedasLocales(), estado.modo, estado.operacion);
+  if (!busquedas.length) return Promise.resolve({ busquedas: [], alertas: [] });
+  return api(`/api/busquedas/coincidencias?${params}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ busquedas }),
+  });
+}
+
 async function crearAlerta(boton) {
   if (boton.disabled || boton.getAttribute('aria-busy') === 'true') return;
   const salida = $('#estado-alerta');
@@ -3789,7 +3853,7 @@ async function crearAlerta(boton) {
   salida.className = 'estado';
   salida.textContent = '';
   try {
-    const { creada, correo } = await api(`/api/busquedas?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`, {
+    const respuesta = await api(`/api/busquedas?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ barrio: estado.seleccionado, presupuesto: estado.presupuesto,
@@ -3797,6 +3861,8 @@ async function crearAlerta(boton) {
         ambientes_o_mas: estado.ambientesOMas,
         ...(email ? { email, consentimiento } : {}), ...(interes ? { interes } : {}) }),
     });
+    const { correo } = respuesta;
+    const creada = busquedasEnNavegador() ? guardarEnNavegador() : respuesta.creada;
     const barrio = esc(estado.seleccionado);
     const anotado = interes && correo && correo.enviado
       ? ` Quedaste anotado en la primera tanda de «${esc(nivelInteres().nombre)}»: te escribimos cuando abra.` : '';
@@ -3850,7 +3916,8 @@ function quitarBusqueda(boton) {
     Quitaste la alerta de ${esc(boton.dataset.nombre)}.
     <button class="boton-texto" type="button" data-deshacer-quitar="${esc(id)}">Deshacer</button></td></tr>`);
   document.querySelector(`[data-deshacer-quitar="${CSS.escape(id)}"]`).focus();
-  quitando.set(id, { modo: estado.modo, operacion: estado.operacion, timer: setTimeout(() => confirmarQuitar(id), QUITAR_MS) });
+  quitando.set(id, { modo: estado.modo, operacion: estado.operacion, navegador: busquedasEnNavegador(),
+    timer: setTimeout(() => confirmarQuitar(id), QUITAR_MS) });
 }
 
 function deshacerQuitar(id) {
@@ -3868,15 +3935,21 @@ async function confirmarQuitar(id, alSalir = false) {
   if (!pendiente) return;
   clearTimeout(pendiente.timer);
   quitando.delete(id);
+  if (pendiente.navegador) {
+    try {
+      escribirBusquedasLocales(leerBusquedasLocales().filter((b) => b.id !== id));
+    } catch { /* sin almacenamiento no había nada guardado */ }
+    marcarQuitada(id);
+    return;
+  }
   const ruta = `/api/busquedas/${encodeURIComponent(id)}?${new URLSearchParams({ modo: pendiente.modo, operacion: pendiente.operacion })}`;
   if (alSalir) { fetch(ruta, { method: 'DELETE', keepalive: true }); return; }
   const respuesta = await fetch(ruta, { method: 'DELETE' }).catch(() => null);
-  const aviso = document.querySelector(`[data-quitada="${CSS.escape(id)}"] td`);
   if (respuesta?.ok || respuesta?.status === 404) { // 404: ya la habían quitado, por ejemplo en otra pestaña
-    filasDeBusqueda(id).forEach((tr) => tr.remove());
-    if (aviso) aviso.textContent = 'Alerta quitada.';
+    marcarQuitada(id);
     return;
   }
+  const aviso = document.querySelector(`[data-quitada="${CSS.escape(id)}"] td`);
   // No se pudo: la alerta vuelve a su lugar, con su botón «Quitar» para intentar otra vez.
   filasDeBusqueda(id).forEach((tr) => { tr.hidden = false; });
   if (aviso) {
@@ -3886,14 +3959,21 @@ async function confirmarQuitar(id, alSalir = false) {
   }
 }
 
+function marcarQuitada(id) {
+  filasDeBusqueda(id).forEach((tr) => tr.remove());
+  const aviso = document.querySelector(`[data-quitada="${CSS.escape(id)}"] td`);
+  if (aviso) aviso.textContent = 'Alerta quitada.';
+}
+
 async function abrirAlertas() {
   const dialogo = $('#dialogo-alertas');
   const contenido = $('#alertas-contenido');
   contenido.innerHTML = '<p class="nota">Cargando…</p>';
   if (!dialogo.open) dialogo.showModal();
   try {
-    const { busquedas, alertas } = await api(`/api/busquedas?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`);
-    const contexto = `${estado.operacion === 'venta' ? 'Compra' : 'Alquiler'} con ${estado.modo === 'demo' ? 'datos de ejemplo' : 'datos reales'}.`;
+    const { busquedas, alertas } = await cargarAlertas();
+    const contexto = `${estado.operacion === 'venta' ? 'Compra' : 'Alquiler'} con ${estado.modo === 'demo' ? 'datos de ejemplo' : 'datos reales'}.`
+      + (busquedasEnNavegador() ? ' Tus alertas se guardan en este navegador: en otro dispositivo no aparecen.' : '');
     if (!busquedas.length) {
       contenido.innerHTML = `<p class="nota">${contexto} Todavía no creaste alertas. Elegí un barrio y tocá Crear alerta.</p>`;
       return;
@@ -3901,14 +3981,14 @@ async function abrirAlertas() {
     contenido.innerHTML = `<p class="nota">${contexto}</p>
       <h3>Alertas creadas</h3>
       <table class="tabla"><thead><tr><th>Barrio</th><th>Hasta</th><th>Desde</th><th>Ambientes</th><th><span hidden>Quitar</span></th></tr></thead><tbody>
-      ${busquedas.map((b) => `<tr data-busqueda="${b.id}"><td>${esc(b.barrio)}</td><td>${dinero(b.presupuesto, b.moneda)}</td>
+      ${busquedas.map((b) => `<tr data-busqueda="${esc(b.id)}"><td>${esc(b.barrio)}</td><td>${dinero(b.presupuesto, b.moneda)}</td>
         <td>${b.superficie} m²</td><td>${b.ambientes}${b.ambientes_o_mas ? ' o más' : ''}</td>
-        <td><button class="boton-texto" type="button" data-quitar-busqueda="${b.id}" data-nombre="${esc(b.barrio)}"
+        <td><button class="boton-texto" type="button" data-quitar-busqueda="${esc(b.id)}" data-nombre="${esc(b.barrio)}"
           aria-label="Quitar la alerta de ${esc(b.barrio)}">Quitar</button></td></tr>`).join('')}</tbody></table>
       ${estado.modo === 'real' ? '<p class="fuente">Quitar una alerta no da de baja los correos: para eso está el enlace que trae cada correo.</p>' : ''}
       <h3>Avisos nuevos que encajan</h3>
       ${alertas.length ? `<table class="tabla"><thead><tr><th>Barrio</th><th>Precio publicado</th><th>Cubierta</th><th>Amb.</th><th></th></tr></thead><tbody>
-      ${alertas.map((a) => `<tr data-busqueda="${a.busqueda}"><td>${esc(a.barrio)}</td><td>${dinero(a.precio, a.moneda)}</td><td>${a.superficie} m²</td>
+      ${alertas.map((a) => `<tr data-busqueda="${esc(a.busqueda)}"><td>${esc(a.barrio)}</td><td>${dinero(a.precio, a.moneda)}</td><td>${a.superficie} m²</td>
         <td>${a.ambientes}</td><td>${{ baja: 'Ya no está publicado', reservado: 'Reservado' }[a.estado]
           ?? (a.enlace ? `<a href="${esc(a.enlace)}" target="_blank" rel="noopener">Ver aviso</a>` : 'Ejemplo')}</td></tr>`).join('')}
       </tbody></table>` : '<p class="nota">Todavía no entró ningún aviso nuevo que encaje. Los avisos que ya estaban cuando creaste la alerta no cuentan.</p>'}`;

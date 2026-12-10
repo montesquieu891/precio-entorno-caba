@@ -382,6 +382,54 @@ class ApiTests(unittest.TestCase):
             demo = client.get('/api/estado').json()
             self.assertIsNone(demo['vigencia'])
 
+    def test_published_web_keeps_searches_in_the_browser(self):
+        # TECH-DEBT D5: la web publicada la comparten todos los visitantes de una instancia. El servidor no guarda ni
+        # muestra búsquedas; recibe las del navegador y devuelve los avisos que entraron después de crear cada una.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            store = Store(root / 'real.sqlite3')
+            base = {'neighborhood': 'Caballito', 'price': 100_000, 'covered_area': 45, 'rooms': 2,
+                    'url': 'https://example.invalid/x', 'currency': 'USD', 'total_area_m2': None,
+                    'latitude': None, 'longitude': None, 'location_accuracy_m': None}
+            store.ingest([dict(base, id='antes', captured_at='2026-12-01T12:00:00+00:00'),
+                          dict(base, id='despues', captured_at='2026-12-05T12:00:00+00:00'),
+                          dict(base, id='caro', price=300_000, captured_at='2026-12-05T12:00:00+00:00'),
+                          dict(base, id='otro-barrio', neighborhood='Boedo', captured_at='2026-12-05T12:00:00+00:00')],
+                         source='prueba')
+            store.save_search('Caballito', 150_000, 40, 2)  # la de quien despliega: no se muestra
+            # Bajó de precio después de crear la búsqueda: entra de nuevo, como en las alertas de la base.
+            store.ingest([dict(base, id='antes', price=95_000, captured_at='2026-12-06T12:00:00+00:00')], source='prueba')
+            client = TestClient(create_app(real_path=store.path, demo_path=root / 'demo.sqlite3',
+                                           entorno_dir=Path(self.temp.name) / 'entorno', busquedas_en_navegador=True))
+            real = {'modo': 'real'}
+            self.assertEqual(client.get('/api/estado', params=real).json()['busquedas'], 'navegador')
+            self.assertEqual(client.get('/api/busquedas', params=real).status_code, 404)
+            self.assertEqual(client.delete('/api/busquedas/1', params=real).status_code, 404)
+            alta = {'barrio': 'Caballito', 'presupuesto': 120_000, 'superficie': 40, 'ambientes': 2}
+            self.assertEqual(client.post('/api/busquedas', params=real, json=alta).json(), {'creada': True, 'correo': None})
+            self.assertEqual(len(store.searches()), 1)  # no se guardó en la base
+
+            guardada = dict(alta, id='k1', desde='2026-12-03T00:00:00Z')
+            result = client.post('/api/busquedas/coincidencias', params=real, json={'busquedas': [guardada]}).json()
+            self.assertEqual(result['busquedas'], [{'id': 'k1', 'barrio': 'Caballito', 'presupuesto': 120_000,
+                                                    'superficie': 40, 'ambientes': 2, 'moneda': 'USD',
+                                                    'ambientes_o_mas': False}])
+            self.assertEqual([(a['busqueda'], a['id'], a['precio']) for a in result['alertas']],
+                             [('k1', 'antes', 95_000), ('k1', 'despues', 100_000)])
+            self.assertEqual(result['alertas'][0]['enlace'], 'https://example.invalid/x')
+            tarde = dict(guardada, desde='2026-12-07T00:00:00-03:00')
+            self.assertEqual(client.post('/api/busquedas/coincidencias', params=real,
+                                         json={'busquedas': [tarde]}).json()['alertas'], [])
+            invalid = {'barrio': dict(guardada, barrio='Narnia'), 'moneda': dict(guardada, moneda='EUR')}
+            for name, search in invalid.items():
+                with self.subTest(name):
+                    response = client.post('/api/busquedas/coincidencias', params=real, json={'busquedas': [search]})
+                    self.assertIn(response.status_code, (404, 422))
+            too_many = {'busquedas': [dict(guardada, id=str(i)) for i in range(51)]}
+            self.assertEqual(client.post('/api/busquedas/coincidencias', params=real, json=too_many).status_code, 422)
+        local = self.client.get('/api/estado').json()
+        self.assertEqual(local['busquedas'], 'servidor')
+
     def test_listings_carry_traits_age_and_optional_proximity(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

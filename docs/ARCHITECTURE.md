@@ -67,14 +67,20 @@ No se cubrió en esta pasada.
 
 ## Data & Storage Decisions
 
-Lo de la fase 5 (9/12/2026). El modelo de datos completo queda para la fase 6; ver arquitectura.md §5.
+Fases 5 y 6 (9 y 10/12/2026). Cada dato tiene una sola fuente de verdad, la que se escribe. Todo lo demás son copias o datos derivados que se pueden volver a armar desde esa fuente. Para el modelo de tablas, ver arquitectura.md §5.
 
-| Dato | Dónde vive | Escala hasta | Después |
-|---|---|---|---|
-| Avisos, comparables y capas | SQLite de solo lectura, copiado a `/tmp` en cada instancia de Vercel (unos 60 MB) | Holgado: lecturas de 5 a 75 ms; solo crece con la captura, no con usuarios | Sin cambios previstos |
-| Búsquedas con alerta por correo | Hoja «Búsquedas» de Google Sheets, que leen Make y el Actor | 200 búsquedas activas: el mismo tope en la búsqueda de Sheets y en `actor_alertas.MAX_SEARCHES` (una sola fuente). `salud.py` avisa con 160 | Una base con escritura (fase 6) y el envío de correos fuera de Make (PERFORMANCE.md, Capacity Model) |
-| Búsquedas de «mis búsquedas» en la web | SQLite en `/tmp` de la instancia | Se pierden al reciclarse la instancia (TECH-DEBT D5) | Fase 6 |
-| IDs de avisos ya vistos | Almacén con nombre del Actor en Apify, uno por operación | Crece con los avisos, no con las búsquedas | Sin cambios previstos |
+| Dato | Fuente de verdad (quién escribe) | Copias y derivados | Escala hasta | Después |
+|---|---|---|---|---|
+| Avisos, comparables y capas | SQLite local (`data/local/real*.sqlite3`). Escriben `actualizar.py` y Streamlit | Copia de solo lectura en cada instancia de Vercel (`/tmp`, unos 60 MB), armada por `preparar_vercel.py` sin las búsquedas locales | Holgado: lecturas de 5 a 75 ms; crece con la captura, no con los usuarios | Sin cambios previstos |
+| Búsquedas con alerta por correo | Hoja «Búsquedas» de Make: alta `pendiente`, confirmación `si`, baja `no` | Entrada del Actor en cada corrida (solo criterios, sin mail) | 200 activas: un resguardo propio, el mismo número en Sheets y en `actor_alertas.MAX_SEARCHES`. Sheets soporta cientos de miles de filas y leerla cuesta 1 crédito sin importar cuántas filas devuelva. `salud.py` avisa con 160 | Sheets sigue siendo la fuente. El 200 se sube al pasar a Make Core, después de confirmar cuántas filas devuelve como máximo la búsqueda de Sheets en Make. Rediseño recién con unas 1.000 búsquedas y el correo fuera de Make (PERFORMANCE.md, Capacity Model) |
+| «Mis búsquedas» en la web publicada | `localStorage` de cada navegador (`precio-entorno-busquedas`), con `desde` | Avisos que encajan: los calcula el servidor en cada pedido (`POST /api/busquedas/coincidencias`) y no se guardan | Una persona, un navegador; hasta 50 por pedido | Sin cambios previstos. En otro dispositivo no aparecen: lo dice el diálogo |
+| «Mis búsquedas» en local | SQLite local, tablas `searches` y `alerts` | Las alertas las genera `Store.ingest` en cada captura | Una persona | Sin cambios previstos |
+| IDs de avisos ya vistos | Almacén con nombre del Actor en Apify, uno por operación. Se escribe **después** de publicar el dataset | — | Crece con los avisos, no con las búsquedas (245 IDs el 10/12) | Recortar los vistos viejos (RELIABILITY.md) |
+
+**Consistencia entre las piezas:**
+- **Web y Make no comparten el ID de una búsqueda.** El alta con mail se escribe dos veces, en el navegador (o en SQLite) y en la hoja de Make, sin una transacción que las una. Es a propósito: quitar una alerta en la web no da de baja los correos, y la web lo dice. La baja va por el enlace de cada correo, que es lo único que conoce el ID de Make.
+- **Alertas «al menos una vez».** El Actor publica antes de marcar vistos. Si un paso falla entre los dos, la alerta se repite y no se pierde. Desde la fase 6, el Actor tampoco pierde alertas cuando tarda: corta la captura a los 180 s y lo que no llegó a capturar sale en la corrida siguiente (TECH-DEBT D8).
+- **La copia de Vercel no se escribe.** Antes era una copia que se escribía por instancia, sin juntar nada después (D5). Ahora la web publicada no escribe en ella.
 
 ## Decision Log
 
@@ -85,6 +91,9 @@ Lo de la fase 5 (9/12/2026). El modelo de datos completo queda para la fase 6; v
 | 2026-12-08 | Ningún proveedor se envuelve detrás de una interfaz propia en esta pasada | Make, Apify y scrapling ya están en un módulo cada uno; una interfaz no agrega nada con un solo uso | Un puerto `Notificador` para Make |
 | 2026-12-08 | Un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados | Es la causa raíz de D1 | Revisarlo a mano en cada PR |
 | 2026-12-08 | `Contexto` se parte en tres recursos (`Capas`, `Bases`, `Delitos`) en `servidor/recursos.py` | Una caché compartida cuyas claves leían otros módulos; cada recurso tiene su propia regla de renovación | Dejarlo entero y solo documentarlo |
+| 2026-12-10 | En la web publicada, «mis búsquedas» se guarda en el navegador y el servidor solo calcula los avisos que encajan | Una instancia de Vercel la comparten todos los visitantes: cualquiera veía y podía borrar las búsquedas de otros, y la lista se vaciaba al reciclarse (D5) | Una base gratis externa (Turso, Supabase o Neon): suma otra cuenta, otra credencial y otro punto de integración, y obliga a identificar a cada persona |
+| 2026-12-10 | La hoja «Búsquedas» de Make sigue siendo la fuente de las alertas por correo. El tope de 200 se sube con Make Core | El almacén no es el cuello de botella: los créditos y los correos llegan antes | Pasar ya a una base: no resuelve un límite real y suma un proveedor |
+| 2026-12-10 | El Actor de alertas tiene un plazo de captura de 180 s; la línea de base no tiene plazo | Make deja de esperar a los 300 s y las alertas de esa corrida se perdían (D8). Con el plazo se demoran una corrida | Un acuse de Make (+1 crédito por corrida y un cambio de escenario); correr el Actor sin esperarlo (necesita un tercer escenario activo y Make Free permite 2) |
 | 2026-12-09 | Capacidad: se vigila con alarmas al 80 % de cada tope y no se rediseña antes de tener usuarios | El primer tope (Make Free) llega con unas 30 búsquedas y hoy hay 2; el rediseño para 1.000 cambia Make, Sheets y el correo | Preparar ahora el envío de correos en un solo paso, sin activarlo |
 | 2026-12-09 | El tope de 200 búsquedas tiene una sola fuente: `actor_alertas.MAX_SEARCHES`, que usa también el blueprint de Make | Era el mismo número escrito en dos archivos (el patrón de D1), y pasarlo en uno solo dejaba búsquedas sin alertas en silencio | Una prueba que compare los dos números |
 | 2026-12-08 | V1 se acepta: el producto importa la inferencia desde `actores/analytics/src` | Es la única fuente del modelo, el artefacto tiene que vivir ahí (C5) y el módulo es estable | Mover la inferencia al paquete: arriesga C5 y la nota 8/8 del Actor de analytics |

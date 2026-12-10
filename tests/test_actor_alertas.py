@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -126,6 +127,40 @@ class RunTests(unittest.TestCase):
         self.assertEqual(summary['estado'], 'parcial')
         self.assertEqual(summary['operaciones']['venta']['sitios']['bloqueada'], 'detenido: HTTP 403')
         self.assertEqual([i['avisos'] for i in items], [['ficticia:1']])
+
+    def test_deadline_delays_the_unfinished_site_instead_of_losing_its_alerts(self):
+        listings = [('1', 'Caballito', 100000, 2)]
+
+        def slow(client, captured_at, max_listings, known=frozenset()):
+            client.get('https://lenta.invalid/avisos')
+            return site([('2', 'Almagro', 150000, 3)])(client, captured_at, max_listings, known)
+
+        sites = {'ficticia': site(listings), 'lenta': slow}
+        with patch.dict(inmobiliarias.SITES, sites, clear=True), \
+                patch('precio_entorno.actor_alertas.DEFAULT_SITES', tuple(sites)):
+            config = parse_input({'busquedas': SEARCHES, 'autorizacionConfirmada': True, 'sitios': list(sites)})
+            vencido = time.monotonic() - 1
+            items, seen, summary = run(config, {'venta': []}, client=self.client, echo=lambda line: None,
+                                       deadline=vencido)
+            self.assertEqual(summary['estado'], 'parcial')
+            self.assertTrue(summary['operaciones']['venta']['sitios']['lenta'].startswith('detenido: Se terminó'))
+            self.assertEqual(seen, {'venta': ['ficticia:1']})  # lo de la lenta no queda visto
+
+            items, seen, summary = run(config, seen, client=self.client, echo=lambda line: None)
+        self.assertEqual([i['avisos'] for i in items], [['ficticia:2']])  # llega en la corrida siguiente
+        self.assertIsNone(self.client.deadline)
+
+    def test_the_baseline_run_has_no_deadline(self):
+        def asks(client, captured_at, max_listings, known=frozenset()):
+            client.get('https://lenta.invalid/avisos')
+            return site([('1', 'Caballito', 100000, 2)])(client, captured_at, max_listings, known)
+
+        with patch.dict(inmobiliarias.SITES, {'lenta': asks}, clear=True), \
+                patch('precio_entorno.actor_alertas.DEFAULT_SITES', ('lenta',)):
+            config = parse_input({'busquedas': SEARCHES, 'autorizacionConfirmada': True, 'sitios': ['lenta']})
+            _, seen, summary = run(config, {}, client=self.client, echo=lambda line: None,
+                                   deadline=time.monotonic() - 1)
+        self.assertEqual((summary['estado'], seen), ('ok', {'venta': ['ficticia:1']}))
 
     def test_unexpected_failure_is_reported_and_seen_state_untouched(self):
         with patch('precio_entorno.actor_alertas.parse_listings', side_effect=OSError('disco lleno')):
