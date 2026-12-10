@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from .. import cercania, concentracion, entorno
+from .. import cercania, comparables, concentracion, entorno
 from ..bases import REAL_BASE, demo_base, open_store
 from ..store import freshness
 
@@ -80,6 +80,7 @@ class Bases:
         self._stores = {}  # (modo, operación, rutas) → Store ya abierto
         self._reads = {}   # (base, método) → (firma del archivo, resultado)
         self._fresh = {}   # base → (lectura de avisos, vigencia calculada sobre ella)
+        self._compared = {}  # base → (avisos vigentes, {id: comparación} de los que ya se pidieron)
 
     def store(self, mode, operation):
         paths = (self.demo_path or demo_base(), self.real_path or REAL_BASE)
@@ -120,6 +121,19 @@ class Bases:
         hit = self._fresh.get(str(store.path))
         if hit is None or hit[0] is not rows:  # se recalcula cuando la lectura de la base se renueva
             hit = self._fresh[str(store.path)] = (rows, freshness(rows))
+        return hit[1]
+
+    def comparisons(self, store, mode, avisos, own):
+        """{id: comparación} de `avisos` con los parecidos de `own`, los vigentes de su barrio (ver `comparables`).
+        No depende del filtro del pedido: cada aviso se compara una vez y se guarda hasta que se renueva la vigencia.
+        Así el filtro más amplio de Palermo (unos 500 avisos, ~350 ms) se calcula una sola vez por instancia."""
+        rows = self.freshness(store, mode)['avisos']
+        hit = self._compared.get(str(store.path))
+        if hit is None or hit[0] is not rows:
+            hit = self._compared[str(store.path)] = (rows, {})
+        missing = [a for a in avisos if a['id'] not in hit[1]]
+        if missing:
+            hit[1].update(comparables.comparar_todos(missing, own))
         return hit[1]
 
 

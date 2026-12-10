@@ -1,0 +1,5010 @@
+{
+ "argenprop:10": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 1 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 1,
+  "posicion": null
+ },
+ "argenprop:101": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "argenprop:102": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -44,
+  "mediana_m2": 2830,
+  "n": 9,
+  "p25_m2": 2152,
+  "p75_m2": 3013,
+  "posicion": "debajo",
+  "precio_m2": 1584,
+  "sin_antiguedad": false
+ },
+ "argenprop:107": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 10,
+  "mediana_m2": 3475061,
+  "n": 9,
+  "p25_m2": 2639489,
+  "p75_m2": 3684622,
+  "posicion": "arriba",
+  "precio_m2": 3826884,
+  "sin_antiguedad": false
+ },
+ "argenprop:109": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -36,
+  "mediana_m2": 2385,
+  "n": 41,
+  "p25_m2": 1917,
+  "p75_m2": 2925,
+  "posicion": "debajo",
+  "precio_m2": 1537,
+  "sin_antiguedad": false
+ },
+ "argenprop:11": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 45,
+  "mediana_m2": 2316,
+  "n": 13,
+  "p25_m2": 1723,
+  "p75_m2": 3016,
+  "posicion": "arriba",
+  "precio_m2": 3347,
+  "sin_antiguedad": false
+ },
+ "argenprop:111": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 23,
+  "mediana_m2": 2451,
+  "n": 16,
+  "p25_m2": 2073,
+  "p75_m2": 3019,
+  "posicion": "dentro",
+  "precio_m2": 3009,
+  "sin_antiguedad": false
+ },
+ "argenprop:122": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 36,
+  "mediana_m2": 2135,
+  "n": 39,
+  "p25_m2": 1772,
+  "p75_m2": 2838,
+  "posicion": "arriba",
+  "precio_m2": 2909,
+  "sin_antiguedad": false
+ },
+ "argenprop:124": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 1 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 1,
+  "posicion": null
+ },
+ "argenprop:129": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 32,
+  "mediana_m2": 2608,
+  "n": 49,
+  "p25_m2": 1956,
+  "p75_m2": 2982,
+  "posicion": "arriba",
+  "precio_m2": 3442,
+  "sin_antiguedad": false
+ },
+ "argenprop:134": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 25,
+  "mediana_m2": 2590,
+  "n": 53,
+  "p25_m2": 1750,
+  "p75_m2": 2962,
+  "posicion": "arriba",
+  "precio_m2": 3246,
+  "sin_antiguedad": false
+ },
+ "argenprop:138": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 33,
+  "mediana_m2": 2392,
+  "n": 22,
+  "p25_m2": 1978,
+  "p75_m2": 2728,
+  "posicion": "arriba",
+  "precio_m2": 3184,
+  "sin_antiguedad": true
+ },
+ "argenprop:139": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 22,
+  "mediana_m2": 2776,
+  "n": 9,
+  "p25_m2": 2135,
+  "p75_m2": 2845,
+  "posicion": "arriba",
+  "precio_m2": 3399,
+  "sin_antiguedad": false
+ },
+ "argenprop:141": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -41,
+  "mediana_m2": 2819,
+  "n": 13,
+  "p25_m2": 1990,
+  "p75_m2": 3417,
+  "posicion": "debajo",
+  "precio_m2": 1670,
+  "sin_antiguedad": false
+ },
+ "argenprop:142": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "argenprop:147": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -17,
+  "mediana_m2": 2152,
+  "n": 41,
+  "p25_m2": 1714,
+  "p75_m2": 2909,
+  "posicion": "dentro",
+  "precio_m2": 1791,
+  "sin_antiguedad": false
+ },
+ "argenprop:148": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 18,
+  "mediana_m2": 2571,
+  "n": 37,
+  "p25_m2": 1956,
+  "p75_m2": 2823,
+  "posicion": "arriba",
+  "precio_m2": 3042,
+  "sin_antiguedad": true
+ },
+ "argenprop:155": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 2392,
+  "n": 22,
+  "p25_m2": 1978,
+  "p75_m2": 2935,
+  "posicion": "dentro",
+  "precio_m2": 2603,
+  "sin_antiguedad": true
+ },
+ "argenprop:158": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2542,
+  "n": 19,
+  "p25_m2": 1819,
+  "p75_m2": 2867,
+  "posicion": "debajo",
+  "precio_m2": 1640,
+  "sin_antiguedad": false
+ },
+ "argenprop:160": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 2613,
+  "n": 11,
+  "p25_m2": 2019,
+  "p75_m2": 2997,
+  "posicion": "arriba",
+  "precio_m2": 3016,
+  "sin_antiguedad": false
+ },
+ "argenprop:161": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "argenprop:163": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -31,
+  "mediana_m2": 2631,
+  "n": 16,
+  "p25_m2": 2109,
+  "p75_m2": 3001,
+  "posicion": "debajo",
+  "precio_m2": 1807,
+  "sin_antiguedad": false
+ },
+ "argenprop:164": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "argenprop:167": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 26,
+  "mediana_m2": 2644,
+  "n": 32,
+  "p25_m2": 1915,
+  "p75_m2": 2967,
+  "posicion": "arriba",
+  "precio_m2": 3342,
+  "sin_antiguedad": false
+ },
+ "argenprop:168": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -36,
+  "mediana_m2": 2685,
+  "n": 9,
+  "p25_m2": 1990,
+  "p75_m2": 3417,
+  "posicion": "debajo",
+  "precio_m2": 1731,
+  "sin_antiguedad": false
+ },
+ "argenprop:174": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2483,
+  "n": 23,
+  "p25_m2": 1796,
+  "p75_m2": 2726,
+  "posicion": "debajo",
+  "precio_m2": 1739,
+  "sin_antiguedad": false
+ },
+ "argenprop:18": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 7 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 7,
+  "posicion": null
+ },
+ "argenprop:180": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -1,
+  "mediana_m2": 2542,
+  "n": 19,
+  "p25_m2": 1796,
+  "p75_m2": 2867,
+  "posicion": "dentro",
+  "precio_m2": 2519,
+  "sin_antiguedad": true
+ },
+ "argenprop:181": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -25,
+  "mediana_m2": 2830,
+  "n": 9,
+  "p25_m2": 2152,
+  "p75_m2": 3013,
+  "posicion": "debajo",
+  "precio_m2": 2135,
+  "sin_antiguedad": false
+ },
+ "argenprop:184": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -24,
+  "mediana_m2": 3334,
+  "n": 9,
+  "p25_m2": 2162,
+  "p75_m2": 3428,
+  "posicion": "dentro",
+  "precio_m2": 2530,
+  "sin_antiguedad": false
+ },
+ "argenprop:185": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -29,
+  "mediana_m2": 2542,
+  "n": 19,
+  "p25_m2": 1811,
+  "p75_m2": 2867,
+  "posicion": "debajo",
+  "precio_m2": 1804,
+  "sin_antiguedad": false
+ },
+ "argenprop:189": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 10,
+  "mediana_m2": 2372,
+  "n": 35,
+  "p25_m2": 1917,
+  "p75_m2": 2957,
+  "posicion": "dentro",
+  "precio_m2": 2613,
+  "sin_antiguedad": true
+ },
+ "argenprop:190": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -5,
+  "mediana_m2": 2152,
+  "n": 43,
+  "p25_m2": 1732,
+  "p75_m2": 3028,
+  "posicion": "dentro",
+  "precio_m2": 2047,
+  "sin_antiguedad": false
+ },
+ "argenprop:193": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "argenprop:194": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 29,
+  "mediana_m2": 2685,
+  "n": 13,
+  "p25_m2": 1731,
+  "p75_m2": 3408,
+  "posicion": "arriba",
+  "precio_m2": 3467,
+  "sin_antiguedad": false
+ },
+ "argenprop:196": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:198": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:199": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 2776,
+  "n": 9,
+  "p25_m2": 2135,
+  "p75_m2": 2845,
+  "posicion": "arriba",
+  "precio_m2": 3013,
+  "sin_antiguedad": false
+ },
+ "argenprop:205": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -12,
+  "mediana_m2": 2385,
+  "n": 43,
+  "p25_m2": 1917,
+  "p75_m2": 2929,
+  "posicion": "dentro",
+  "precio_m2": 2089,
+  "sin_antiguedad": false
+ },
+ "argenprop:212": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -26,
+  "mediana_m2": 2449,
+  "n": 41,
+  "p25_m2": 1917,
+  "p75_m2": 2939,
+  "posicion": "debajo",
+  "precio_m2": 1811,
+  "sin_antiguedad": false
+ },
+ "argenprop:215": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 32,
+  "mediana_m2": 2446,
+  "n": 25,
+  "p25_m2": 1992,
+  "p75_m2": 2835,
+  "posicion": "arriba",
+  "precio_m2": 3224,
+  "sin_antiguedad": false
+ },
+ "argenprop:223": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:225": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 39,
+  "mediana_m2": 2505,
+  "n": 50,
+  "p25_m2": 1751,
+  "p75_m2": 3005,
+  "posicion": "arriba",
+  "precio_m2": 3477,
+  "sin_antiguedad": false
+ },
+ "argenprop:226": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -36,
+  "mediana_m2": 2803,
+  "n": 8,
+  "p25_m2": 2148,
+  "p75_m2": 2887,
+  "posicion": "debajo",
+  "precio_m2": 1803,
+  "sin_antiguedad": false
+ },
+ "argenprop:233": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "argenprop:237": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 2323,
+  "n": 24,
+  "p25_m2": 1777,
+  "p75_m2": 2809,
+  "posicion": "dentro",
+  "precio_m2": 2542,
+  "sin_antiguedad": false
+ },
+ "argenprop:24": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 23,
+  "mediana_m2": 2505,
+  "n": 50,
+  "p25_m2": 1751,
+  "p75_m2": 3005,
+  "posicion": "arriba",
+  "precio_m2": 3092,
+  "sin_antiguedad": false
+ },
+ "argenprop:240": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -52,
+  "mediana_m2": 3345,
+  "n": 8,
+  "p25_m2": 2438,
+  "p75_m2": 3436,
+  "posicion": "debajo",
+  "precio_m2": 1613,
+  "sin_antiguedad": false
+ },
+ "argenprop:241": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "argenprop:246": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "argenprop:253": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 38,
+  "mediana_m2": 2199,
+  "n": 14,
+  "p25_m2": 1972,
+  "p75_m2": 2868,
+  "posicion": "arriba",
+  "precio_m2": 3031,
+  "sin_antiguedad": true
+ },
+ "argenprop:264": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 21,
+  "mediana_m2": 2613,
+  "n": 11,
+  "p25_m2": 2019,
+  "p75_m2": 2918,
+  "posicion": "arriba",
+  "precio_m2": 3174,
+  "sin_antiguedad": false
+ },
+ "argenprop:265": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "argenprop:277": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 25,
+  "mediana_m2": 2451,
+  "n": 16,
+  "p25_m2": 2073,
+  "p75_m2": 3004,
+  "posicion": "arriba",
+  "precio_m2": 3067,
+  "sin_antiguedad": true
+ },
+ "argenprop:28": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 58,
+  "mediana_m2": 2125,
+  "n": 44,
+  "p25_m2": 1712,
+  "p75_m2": 2909,
+  "posicion": "arriba",
+  "precio_m2": 3368,
+  "sin_antiguedad": true
+ },
+ "argenprop:280": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 57,
+  "mediana_m2": 2152,
+  "n": 47,
+  "p25_m2": 1732,
+  "p75_m2": 2946,
+  "posicion": "arriba",
+  "precio_m2": 3385,
+  "sin_antiguedad": false
+ },
+ "argenprop:283": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -24,
+  "mediana_m2": 2830,
+  "n": 9,
+  "p25_m2": 2135,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2152,
+  "sin_antiguedad": false
+ },
+ "argenprop:288": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2344,
+  "n": 44,
+  "p25_m2": 1917,
+  "p75_m2": 2939,
+  "posicion": "debajo",
+  "precio_m2": 1886,
+  "sin_antiguedad": true
+ },
+ "argenprop:307": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2478,
+  "n": 41,
+  "p25_m2": 1963,
+  "p75_m2": 3174,
+  "posicion": "debajo",
+  "precio_m2": 1613,
+  "sin_antiguedad": false
+ },
+ "argenprop:309": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 40,
+  "mediana_m2": 2128,
+  "n": 8,
+  "p25_m2": 1853,
+  "p75_m2": 2955,
+  "posicion": "arriba",
+  "precio_m2": 2983,
+  "sin_antiguedad": true
+ },
+ "argenprop:312": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -28,
+  "mediana_m2": 3539994,
+  "n": 10,
+  "p25_m2": 2712332,
+  "p75_m2": 3715851,
+  "posicion": "debajo",
+  "precio_m2": 2556767,
+  "sin_antiguedad": true
+ },
+ "argenprop:318": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 12,
+  "mediana_m2": 2403,
+  "n": 24,
+  "p25_m2": 1803,
+  "p75_m2": 2836,
+  "posicion": "dentro",
+  "precio_m2": 2694,
+  "sin_antiguedad": false
+ },
+ "argenprop:34": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -2,
+  "mediana_m2": 2162,
+  "n": 41,
+  "p25_m2": 1791,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2116,
+  "sin_antiguedad": false
+ },
+ "argenprop:35": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 33,
+  "mediana_m2": 2350,
+  "n": 58,
+  "p25_m2": 1738,
+  "p75_m2": 2896,
+  "posicion": "arriba",
+  "precio_m2": 3123,
+  "sin_antiguedad": false
+ },
+ "argenprop:4": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:49": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 46,
+  "mediana_m2": 2372,
+  "n": 35,
+  "p25_m2": 1917,
+  "p75_m2": 2932,
+  "posicion": "arriba",
+  "precio_m2": 3461,
+  "sin_antiguedad": false
+ },
+ "argenprop:50": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 21,
+  "mediana_m2": 2608,
+  "n": 51,
+  "p25_m2": 1820,
+  "p75_m2": 3013,
+  "posicion": "arriba",
+  "precio_m2": 3166,
+  "sin_antiguedad": false
+ },
+ "argenprop:57": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -32,
+  "mediana_m2": 2536,
+  "n": 30,
+  "p25_m2": 2112,
+  "p75_m2": 3289,
+  "posicion": "debajo",
+  "precio_m2": 1716,
+  "sin_antiguedad": true
+ },
+ "argenprop:58": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -36,
+  "mediana_m2": 2385,
+  "n": 35,
+  "p25_m2": 1927,
+  "p75_m2": 2957,
+  "posicion": "debajo",
+  "precio_m2": 1535,
+  "sin_antiguedad": false
+ },
+ "argenprop:69": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -4,
+  "mediana_m2": 2672,
+  "n": 28,
+  "p25_m2": 1821,
+  "p75_m2": 2984,
+  "posicion": "dentro",
+  "precio_m2": 2571,
+  "sin_antiguedad": false
+ },
+ "argenprop:7": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:70": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:73": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -21,
+  "mediana_m2": 2647,
+  "n": 33,
+  "p25_m2": 1956,
+  "p75_m2": 2982,
+  "posicion": "dentro",
+  "precio_m2": 2085,
+  "sin_antiguedad": false
+ },
+ "argenprop:75": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 64,
+  "mediana_m2": 2125,
+  "n": 44,
+  "p25_m2": 1712,
+  "p75_m2": 2909,
+  "posicion": "arriba",
+  "precio_m2": 3488,
+  "sin_antiguedad": false
+ },
+ "argenprop:76": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -27,
+  "mediana_m2": 2526,
+  "n": 10,
+  "p25_m2": 1772,
+  "p75_m2": 3014,
+  "posicion": "dentro",
+  "precio_m2": 1833,
+  "sin_antiguedad": false
+ },
+ "argenprop:78": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 12,
+  "mediana_m2": 2446,
+  "n": 21,
+  "p25_m2": 1992,
+  "p75_m2": 2835,
+  "posicion": "dentro",
+  "precio_m2": 2731,
+  "sin_antiguedad": false
+ },
+ "argenprop:8": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:80": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "argenprop:84": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -25,
+  "mediana_m2": 2922,
+  "n": 9,
+  "p25_m2": 1869,
+  "p75_m2": 3053,
+  "posicion": "dentro",
+  "precio_m2": 2196,
+  "sin_antiguedad": true
+ },
+ "argenprop:88": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -44,
+  "mediana_m2": 2720,
+  "n": 10,
+  "p25_m2": 2416,
+  "p75_m2": 3135,
+  "posicion": "debajo",
+  "precio_m2": 1536,
+  "sin_antiguedad": false
+ },
+ "argenprop:89": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -32,
+  "mediana_m2": 2647,
+  "n": 49,
+  "p25_m2": 1942,
+  "p75_m2": 2991,
+  "posicion": "debajo",
+  "precio_m2": 1787,
+  "sin_antiguedad": false
+ },
+ "argenprop:91": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 31,
+  "mediana_m2": 2594,
+  "n": 18,
+  "p25_m2": 2077,
+  "p75_m2": 2968,
+  "posicion": "arriba",
+  "precio_m2": 3394,
+  "sin_antiguedad": true
+ },
+ "argenprop:94": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 31,
+  "mediana_m2": 2452,
+  "n": 24,
+  "p25_m2": 2109,
+  "p75_m2": 2857,
+  "posicion": "arriba",
+  "precio_m2": 3216,
+  "sin_antiguedad": true
+ },
+ "argenprop:96": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -36,
+  "mediana_m2": 2413,
+  "n": 16,
+  "p25_m2": 2073,
+  "p75_m2": 3023,
+  "posicion": "debajo",
+  "precio_m2": 1542,
+  "sin_antiguedad": false
+ },
+ "argenprop:copia11": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2260,
+  "n": 47,
+  "p25_m2": 1732,
+  "p75_m2": 2997,
+  "posicion": "dentro",
+  "precio_m2": 1810,
+  "sin_antiguedad": false
+ },
+ "argenprop:copia14": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 25,
+  "mediana_m2": 2351,
+  "n": 29,
+  "p25_m2": 1894,
+  "p75_m2": 3042,
+  "posicion": "dentro",
+  "precio_m2": 2932,
+  "sin_antiguedad": false
+ },
+ "argenprop:copia20": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 19,
+  "mediana_m2": 2478,
+  "n": 39,
+  "p25_m2": 1849,
+  "p75_m2": 3182,
+  "posicion": "dentro",
+  "precio_m2": 2939,
+  "sin_antiguedad": true
+ },
+ "argenprop:copia26": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "argenprop:copia3": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 1,
+  "mediana_m2": 2351,
+  "n": 44,
+  "p25_m2": 1911,
+  "p75_m2": 2934,
+  "posicion": "dentro",
+  "precio_m2": 2373,
+  "sin_antiguedad": true
+ },
+ "argenprop:copia30": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 33,
+  "mediana_m2": 2530,
+  "n": 9,
+  "p25_m2": 2162,
+  "p75_m2": 3428,
+  "posicion": "dentro",
+  "precio_m2": 3356,
+  "sin_antiguedad": false
+ },
+ "argenprop:copia34": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 21,
+  "mediana_m2": 2478,
+  "n": 21,
+  "p25_m2": 1990,
+  "p75_m2": 3341,
+  "posicion": "dentro",
+  "precio_m2": 3010,
+  "sin_antiguedad": false
+ },
+ "argenprop:copia37": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -40,
+  "mediana_m2": 2721,
+  "n": 9,
+  "p25_m2": 2204,
+  "p75_m2": 2931,
+  "posicion": "debajo",
+  "precio_m2": 1629,
+  "sin_antiguedad": false
+ },
+ "argenprop:copia8": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 1 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 1,
+  "posicion": null
+ },
+ "century21:103": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -28,
+  "mediana_m2": 3644774,
+  "n": 8,
+  "p25_m2": 3339011,
+  "p75_m2": 3742983,
+  "posicion": "debajo",
+  "precio_m2": 2639489,
+  "sin_antiguedad": false
+ },
+ "century21:106": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 13,
+  "mediana_m2": 2392,
+  "n": 22,
+  "p25_m2": 1978,
+  "p75_m2": 2935,
+  "posicion": "dentro",
+  "precio_m2": 2709,
+  "sin_antiguedad": true
+ },
+ "century21:114": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -44,
+  "mediana_m2": 2668,
+  "n": 34,
+  "p25_m2": 2135,
+  "p75_m2": 2954,
+  "posicion": "debajo",
+  "precio_m2": 1501,
+  "sin_antiguedad": false
+ },
+ "century21:116": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 0,
+  "mediana_m2": 2457,
+  "n": 21,
+  "p25_m2": 1992,
+  "p75_m2": 2835,
+  "posicion": "dentro",
+  "precio_m2": 2446,
+  "sin_antiguedad": false
+ },
+ "century21:117": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 4,
+  "mediana_m2": 2148,
+  "n": 14,
+  "p25_m2": 1970,
+  "p75_m2": 2868,
+  "posicion": "dentro",
+  "precio_m2": 2236,
+  "sin_antiguedad": false
+ },
+ "century21:123": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "century21:125": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -10,
+  "mediana_m2": 2457,
+  "n": 21,
+  "p25_m2": 2125,
+  "p75_m2": 2849,
+  "posicion": "dentro",
+  "precio_m2": 2205,
+  "sin_antiguedad": true
+ },
+ "century21:126": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 26,
+  "mediana_m2": 2343,
+  "n": 12,
+  "p25_m2": 1686,
+  "p75_m2": 2696,
+  "posicion": "arriba",
+  "precio_m2": 2941,
+  "sin_antiguedad": false
+ },
+ "century21:127": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 62,
+  "mediana_m2": 2152,
+  "n": 41,
+  "p25_m2": 1791,
+  "p75_m2": 2909,
+  "posicion": "arriba",
+  "precio_m2": 3477,
+  "sin_antiguedad": false
+ },
+ "century21:128": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -41,
+  "mediana_m2": 2616,
+  "n": 35,
+  "p25_m2": 1849,
+  "p75_m2": 3001,
+  "posicion": "debajo",
+  "precio_m2": 1536,
+  "sin_antiguedad": false
+ },
+ "century21:13": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 21,
+  "mediana_m2": 2478,
+  "n": 21,
+  "p25_m2": 1990,
+  "p75_m2": 3341,
+  "posicion": "dentro",
+  "precio_m2": 3010,
+  "sin_antiguedad": false
+ },
+ "century21:130": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 35,
+  "mediana_m2": 2576,
+  "n": 10,
+  "p25_m2": 2209,
+  "p75_m2": 3351,
+  "posicion": "arriba",
+  "precio_m2": 3472,
+  "sin_antiguedad": false
+ },
+ "century21:131": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "century21:136": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 2 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 2,
+  "posicion": null
+ },
+ "century21:14": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 1,
+  "mediana_m2": 2361,
+  "n": 36,
+  "p25_m2": 1888,
+  "p75_m2": 2902,
+  "posicion": "dentro",
+  "precio_m2": 2385,
+  "sin_antiguedad": false
+ },
+ "century21:140": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 16,
+  "mediana_m2": 2438,
+  "n": 24,
+  "p25_m2": 1975,
+  "p75_m2": 2834,
+  "posicion": "arriba",
+  "precio_m2": 2835,
+  "sin_antiguedad": false
+ },
+ "century21:143": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 7 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 7,
+  "posicion": null
+ },
+ "century21:146": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -38,
+  "mediana_m2": 2768,
+  "n": 18,
+  "p25_m2": 2125,
+  "p75_m2": 3036,
+  "posicion": "debajo",
+  "precio_m2": 1708,
+  "sin_antiguedad": true
+ },
+ "century21:15": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -29,
+  "mediana_m2": 2457,
+  "n": 20,
+  "p25_m2": 2125,
+  "p75_m2": 2839,
+  "posicion": "debajo",
+  "precio_m2": 1749,
+  "sin_antiguedad": true
+ },
+ "century21:150": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 26,
+  "mediana_m2": 2392,
+  "n": 22,
+  "p25_m2": 1978,
+  "p75_m2": 2728,
+  "posicion": "arriba",
+  "precio_m2": 3003,
+  "sin_antiguedad": false
+ },
+ "century21:152": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "century21:16": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "century21:166": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 2464,
+  "n": 8,
+  "p25_m2": 2052,
+  "p75_m2": 2876,
+  "posicion": "dentro",
+  "precio_m2": 2845,
+  "sin_antiguedad": false
+ },
+ "century21:169": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 2590,
+  "n": 53,
+  "p25_m2": 1787,
+  "p75_m2": 3092,
+  "posicion": "dentro",
+  "precio_m2": 2982,
+  "sin_antiguedad": false
+ },
+ "century21:176": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 13,
+  "mediana_m2": 2473,
+  "n": 26,
+  "p25_m2": 1860,
+  "p75_m2": 2931,
+  "posicion": "dentro",
+  "precio_m2": 2801,
+  "sin_antiguedad": true
+ },
+ "century21:179": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -21,
+  "mediana_m2": 2592,
+  "n": 48,
+  "p25_m2": 1752,
+  "p75_m2": 3021,
+  "posicion": "dentro",
+  "precio_m2": 2043,
+  "sin_antiguedad": false
+ },
+ "century21:183": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 6 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 6,
+  "posicion": null
+ },
+ "century21:188": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -19,
+  "mediana_m2": 2457,
+  "n": 20,
+  "p25_m2": 2125,
+  "p75_m2": 2839,
+  "posicion": "debajo",
+  "precio_m2": 1992,
+  "sin_antiguedad": false
+ },
+ "century21:192": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -45,
+  "mediana_m2": 2750,
+  "n": 10,
+  "p25_m2": 2327,
+  "p75_m2": 2910,
+  "posicion": "debajo",
+  "precio_m2": 1521,
+  "sin_antiguedad": false
+ },
+ "century21:195": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -34,
+  "mediana_m2": 2594,
+  "n": 18,
+  "p25_m2": 2295,
+  "p75_m2": 2785,
+  "posicion": "debajo",
+  "precio_m2": 1713,
+  "sin_antiguedad": false
+ },
+ "century21:208": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 39,
+  "mediana_m2": 2196,
+  "n": 9,
+  "p25_m2": 1869,
+  "p75_m2": 2983,
+  "posicion": "arriba",
+  "precio_m2": 3053,
+  "sin_antiguedad": true
+ },
+ "century21:209": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 34,
+  "mediana_m2": 2351,
+  "n": 30,
+  "p25_m2": 1904,
+  "p75_m2": 2964,
+  "posicion": "arriba",
+  "precio_m2": 3154,
+  "sin_antiguedad": false
+ },
+ "century21:21": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -31,
+  "mediana_m2": 2542,
+  "n": 19,
+  "p25_m2": 1819,
+  "p75_m2": 2867,
+  "posicion": "debajo",
+  "precio_m2": 1746,
+  "sin_antiguedad": true
+ },
+ "century21:213": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "century21:216": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 3,
+  "mediana_m2": 2531,
+  "n": 38,
+  "p25_m2": 1798,
+  "p75_m2": 2977,
+  "posicion": "dentro",
+  "precio_m2": 2608,
+  "sin_antiguedad": true
+ },
+ "century21:227": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -2,
+  "mediana_m2": 2838,
+  "n": 10,
+  "p25_m2": 2139,
+  "p75_m2": 3026,
+  "posicion": "dentro",
+  "precio_m2": 2776,
+  "sin_antiguedad": false
+ },
+ "century21:232": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2590,
+  "n": 53,
+  "p25_m2": 1753,
+  "p75_m2": 3044,
+  "posicion": "debajo",
+  "precio_m2": 1684,
+  "sin_antiguedad": false
+ },
+ "century21:245": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "century21:257": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 25,
+  "mediana_m2": 2435,
+  "n": 32,
+  "p25_m2": 1800,
+  "p75_m2": 3064,
+  "posicion": "dentro",
+  "precio_m2": 3042,
+  "sin_antiguedad": true
+ },
+ "century21:26": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 35,
+  "mediana_m2": 2526,
+  "n": 12,
+  "p25_m2": 1782,
+  "p75_m2": 2817,
+  "posicion": "arriba",
+  "precio_m2": 3401,
+  "sin_antiguedad": false
+ },
+ "century21:260": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 6 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 6,
+  "posicion": null
+ },
+ "century21:266": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -9,
+  "mediana_m2": 2735,
+  "n": 26,
+  "p25_m2": 1970,
+  "p75_m2": 3155,
+  "posicion": "dentro",
+  "precio_m2": 2478,
+  "sin_antiguedad": true
+ },
+ "century21:268": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 7,
+  "mediana_m2": 3475061,
+  "n": 9,
+  "p25_m2": 2639489,
+  "p75_m2": 3684622,
+  "posicion": "arriba",
+  "precio_m2": 3726261,
+  "sin_antiguedad": false
+ },
+ "century21:272": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 31,
+  "mediana_m2": 2152,
+  "n": 43,
+  "p25_m2": 1752,
+  "p75_m2": 3028,
+  "posicion": "dentro",
+  "precio_m2": 2809,
+  "sin_antiguedad": false
+ },
+ "century21:274": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "century21:275": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 18,
+  "mediana_m2": 2530,
+  "n": 35,
+  "p25_m2": 2122,
+  "p75_m2": 3098,
+  "posicion": "dentro",
+  "precio_m2": 2974,
+  "sin_antiguedad": false
+ },
+ "century21:276": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 3202961,
+  "n": 10,
+  "p25_m2": 2577448,
+  "p75_m2": 3695928,
+  "posicion": "dentro",
+  "precio_m2": 3684622,
+  "sin_antiguedad": false
+ },
+ "century21:278": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2143,
+  "n": 42,
+  "p25_m2": 1751,
+  "p75_m2": 2987,
+  "posicion": "debajo",
+  "precio_m2": 1706,
+  "sin_antiguedad": false
+ },
+ "century21:282": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 2464,
+  "n": 8,
+  "p25_m2": 2052,
+  "p75_m2": 2887,
+  "posicion": "dentro",
+  "precio_m2": 2830,
+  "sin_antiguedad": false
+ },
+ "century21:285": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 6 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 6,
+  "posicion": null
+ },
+ "century21:286": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 4,
+  "mediana_m2": 2403,
+  "n": 22,
+  "p25_m2": 1860,
+  "p75_m2": 2785,
+  "posicion": "dentro",
+  "precio_m2": 2493,
+  "sin_antiguedad": true
+ },
+ "century21:287": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -3,
+  "mediana_m2": 2379,
+  "n": 36,
+  "p25_m2": 1910,
+  "p75_m2": 2902,
+  "posicion": "dentro",
+  "precio_m2": 2313,
+  "sin_antiguedad": true
+ },
+ "century21:29": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 2 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 2,
+  "posicion": null
+ },
+ "century21:299": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -12,
+  "mediana_m2": 2621,
+  "n": 9,
+  "p25_m2": 2350,
+  "p75_m2": 3016,
+  "posicion": "debajo",
+  "precio_m2": 2316,
+  "sin_antiguedad": false
+ },
+ "century21:3": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -34,
+  "mediana_m2": 2641,
+  "n": 53,
+  "p25_m2": 1853,
+  "p75_m2": 3092,
+  "posicion": "debajo",
+  "precio_m2": 1734,
+  "sin_antiguedad": false
+ },
+ "century21:30": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 8,
+  "mediana_m2": 2519,
+  "n": 19,
+  "p25_m2": 1796,
+  "p75_m2": 2867,
+  "posicion": "dentro",
+  "precio_m2": 2720,
+  "sin_antiguedad": true
+ },
+ "century21:301": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 35,
+  "mediana_m2": 2478,
+  "n": 37,
+  "p25_m2": 1811,
+  "p75_m2": 3054,
+  "posicion": "arriba",
+  "precio_m2": 3341,
+  "sin_antiguedad": false
+ },
+ "century21:302": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 12,
+  "mediana_m2": 2333,
+  "n": 34,
+  "p25_m2": 1896,
+  "p75_m2": 2917,
+  "posicion": "dentro",
+  "precio_m2": 2621,
+  "sin_antiguedad": true
+ },
+ "century21:303": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 19,
+  "mediana_m2": 2452,
+  "n": 20,
+  "p25_m2": 2026,
+  "p75_m2": 3001,
+  "posicion": "dentro",
+  "precio_m2": 2922,
+  "sin_antiguedad": true
+ },
+ "century21:305": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -5,
+  "mediana_m2": 2152,
+  "n": 45,
+  "p25_m2": 1714,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2040,
+  "sin_antiguedad": false
+ },
+ "century21:306": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -22,
+  "mediana_m2": 2493,
+  "n": 17,
+  "p25_m2": 2282,
+  "p75_m2": 2739,
+  "posicion": "debajo",
+  "precio_m2": 1942,
+  "sin_antiguedad": true
+ },
+ "century21:308": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -11,
+  "mediana_m2": 2413,
+  "n": 16,
+  "p25_m2": 2009,
+  "p75_m2": 3023,
+  "posicion": "dentro",
+  "precio_m2": 2143,
+  "sin_antiguedad": false
+ },
+ "century21:31": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -19,
+  "mediana_m2": 2343,
+  "n": 44,
+  "p25_m2": 1886,
+  "p75_m2": 2927,
+  "posicion": "dentro",
+  "precio_m2": 1889,
+  "sin_antiguedad": false
+ },
+ "century21:311": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 37,
+  "mediana_m2": 2403,
+  "n": 24,
+  "p25_m2": 1803,
+  "p75_m2": 2754,
+  "posicion": "arriba",
+  "precio_m2": 3293,
+  "sin_antiguedad": false
+ },
+ "century21:316": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 7,
+  "mediana_m2": 2343,
+  "n": 44,
+  "p25_m2": 1892,
+  "p75_m2": 2927,
+  "posicion": "dentro",
+  "precio_m2": 2507,
+  "sin_antiguedad": false
+ },
+ "century21:317": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "century21:32": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 2446,
+  "n": 25,
+  "p25_m2": 1992,
+  "p75_m2": 2922,
+  "posicion": "dentro",
+  "precio_m2": 2805,
+  "sin_antiguedad": true
+ },
+ "century21:33": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2603,
+  "n": 21,
+  "p25_m2": 1804,
+  "p75_m2": 3003,
+  "posicion": "dentro",
+  "precio_m2": 1834,
+  "sin_antiguedad": false
+ },
+ "century21:41": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -18,
+  "mediana_m2": 2362,
+  "n": 44,
+  "p25_m2": 1911,
+  "p75_m2": 2927,
+  "posicion": "dentro",
+  "precio_m2": 1936,
+  "sin_antiguedad": false
+ },
+ "century21:45": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 2 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 2,
+  "posicion": null
+ },
+ "century21:5": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 3644774,
+  "n": 8,
+  "p25_m2": 3266168,
+  "p75_m2": 3742983,
+  "posicion": "debajo",
+  "precio_m2": 2930860,
+  "sin_antiguedad": false
+ },
+ "century21:54": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -26,
+  "mediana_m2": 2135,
+  "n": 43,
+  "p25_m2": 1732,
+  "p75_m2": 2910,
+  "posicion": "debajo",
+  "precio_m2": 1580,
+  "sin_antiguedad": true
+ },
+ "century21:55": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -7,
+  "mediana_m2": 2590,
+  "n": 53,
+  "p25_m2": 1787,
+  "p75_m2": 2962,
+  "posicion": "dentro",
+  "precio_m2": 2420,
+  "sin_antiguedad": false
+ },
+ "century21:56": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -27,
+  "mediana_m2": 2536,
+  "n": 36,
+  "p25_m2": 2133,
+  "p75_m2": 2991,
+  "posicion": "debajo",
+  "precio_m2": 1863,
+  "sin_antiguedad": false
+ },
+ "century21:79": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 3345,
+  "n": 8,
+  "p25_m2": 2438,
+  "p75_m2": 3436,
+  "posicion": "debajo",
+  "precio_m2": 2158,
+  "sin_antiguedad": false
+ },
+ "century21:81": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "century21:85": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 1,
+  "mediana_m2": 2698,
+  "n": 9,
+  "p25_m2": 1629,
+  "p75_m2": 2931,
+  "posicion": "dentro",
+  "precio_m2": 2721,
+  "sin_antiguedad": false
+ },
+ "century21:87": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 49,
+  "mediana_m2": 2280,
+  "n": 9,
+  "p25_m2": 1731,
+  "p75_m2": 3417,
+  "posicion": "dentro",
+  "precio_m2": 3408,
+  "sin_antiguedad": false
+ },
+ "century21:90": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2685,
+  "n": 21,
+  "p25_m2": 2118,
+  "p75_m2": 3341,
+  "posicion": "debajo",
+  "precio_m2": 1749,
+  "sin_antiguedad": false
+ },
+ "century21:95": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -3,
+  "mediana_m2": 2561,
+  "n": 22,
+  "p25_m2": 1791,
+  "p75_m2": 3007,
+  "posicion": "dentro",
+  "precio_m2": 2483,
+  "sin_antiguedad": false
+ },
+ "century21:97": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 2,
+  "mediana_m2": 2592,
+  "n": 52,
+  "p25_m2": 1803,
+  "p75_m2": 3100,
+  "posicion": "dentro",
+  "precio_m2": 2647,
+  "sin_antiguedad": false
+ },
+ "century21:99": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 23,
+  "mediana_m2": 2478,
+  "n": 25,
+  "p25_m2": 1963,
+  "p75_m2": 3189,
+  "posicion": "dentro",
+  "precio_m2": 3054,
+  "sin_antiguedad": false
+ },
+ "century21:copia17": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 3345,
+  "n": 8,
+  "p25_m2": 2437,
+  "p75_m2": 3436,
+  "posicion": "debajo",
+  "precio_m2": 2162,
+  "sin_antiguedad": false
+ },
+ "century21:copia18": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 29,
+  "mediana_m2": 2685,
+  "n": 13,
+  "p25_m2": 1731,
+  "p75_m2": 3408,
+  "posicion": "arriba",
+  "precio_m2": 3468,
+  "sin_antiguedad": false
+ },
+ "century21:copia21": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 40,
+  "mediana_m2": 2128,
+  "n": 8,
+  "p25_m2": 1853,
+  "p75_m2": 2955,
+  "posicion": "arriba",
+  "precio_m2": 2983,
+  "sin_antiguedad": true
+ },
+ "century21:copia23": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 5,
+  "mediana_m2": 2606,
+  "n": 32,
+  "p25_m2": 2053,
+  "p75_m2": 2969,
+  "posicion": "dentro",
+  "precio_m2": 2739,
+  "sin_antiguedad": false
+ },
+ "century21:copia35": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "century21:copia36": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2385,
+  "n": 41,
+  "p25_m2": 1917,
+  "p75_m2": 2925,
+  "posicion": "debajo",
+  "precio_m2": 1540,
+  "sin_antiguedad": false
+ },
+ "century21:copia38": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 13,
+  "mediana_m2": 2641,
+  "n": 35,
+  "p25_m2": 2020,
+  "p75_m2": 2947,
+  "posicion": "arriba",
+  "precio_m2": 2991,
+  "sin_antiguedad": false
+ },
+ "century21:copia39": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 17,
+  "mediana_m2": 2698,
+  "n": 9,
+  "p25_m2": 1629,
+  "p75_m2": 2779,
+  "posicion": "arriba",
+  "precio_m2": 3162,
+  "sin_antiguedad": false
+ },
+ "century21:copia5": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2802,
+  "n": 38,
+  "p25_m2": 2022,
+  "p75_m2": 3186,
+  "posicion": "debajo",
+  "precio_m2": 1965,
+  "sin_antiguedad": false
+ },
+ "century21:copia6": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -31,
+  "mediana_m2": 2542,
+  "n": 19,
+  "p25_m2": 1819,
+  "p75_m2": 2867,
+  "posicion": "debajo",
+  "precio_m2": 1748,
+  "sin_antiguedad": true
+ },
+ "century21:copia9": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 4,
+  "mediana_m2": 3475061,
+  "n": 9,
+  "p25_m2": 2639489,
+  "p75_m2": 3726261,
+  "posicion": "dentro",
+  "precio_m2": 3604930,
+  "sin_antiguedad": true
+ },
+ "remax:1": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 38,
+  "mediana_m2": 2313,
+  "n": 43,
+  "p25_m2": 1902,
+  "p75_m2": 2961,
+  "posicion": "arriba",
+  "precio_m2": 3189,
+  "sin_antiguedad": true
+ },
+ "remax:100": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -36,
+  "mediana_m2": 2493,
+  "n": 25,
+  "p25_m2": 1942,
+  "p75_m2": 2901,
+  "posicion": "debajo",
+  "precio_m2": 1606,
+  "sin_antiguedad": true
+ },
+ "remax:105": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 24,
+  "mediana_m2": 2280,
+  "n": 37,
+  "p25_m2": 1811,
+  "p75_m2": 2986,
+  "posicion": "dentro",
+  "precio_m2": 2833,
+  "sin_antiguedad": true
+ },
+ "remax:115": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "remax:121": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "remax:132": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -18,
+  "mediana_m2": 2617,
+  "n": 16,
+  "p25_m2": 2073,
+  "p75_m2": 3023,
+  "posicion": "dentro",
+  "precio_m2": 2149,
+  "sin_antiguedad": false
+ },
+ "remax:144": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -13,
+  "mediana_m2": 2624,
+  "n": 38,
+  "p25_m2": 1798,
+  "p75_m2": 2977,
+  "posicion": "dentro",
+  "precio_m2": 2280,
+  "sin_antiguedad": false
+ },
+ "remax:149": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 5,
+  "mediana_m2": 2606,
+  "n": 32,
+  "p25_m2": 2053,
+  "p75_m2": 2969,
+  "posicion": "dentro",
+  "precio_m2": 2737,
+  "sin_antiguedad": false
+ },
+ "remax:153": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -29,
+  "mediana_m2": 2344,
+  "n": 44,
+  "p25_m2": 1917,
+  "p75_m2": 2939,
+  "posicion": "debajo",
+  "precio_m2": 1664,
+  "sin_antiguedad": false
+ },
+ "remax:156": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "remax:157": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2152,
+  "n": 45,
+  "p25_m2": 1750,
+  "p75_m2": 3013,
+  "posicion": "debajo",
+  "precio_m2": 1501,
+  "sin_antiguedad": false
+ },
+ "remax:159": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 24,
+  "mediana_m2": 2379,
+  "n": 38,
+  "p25_m2": 1917,
+  "p75_m2": 2917,
+  "posicion": "arriba",
+  "precio_m2": 2939,
+  "sin_antiguedad": false
+ },
+ "remax:17": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -11,
+  "mediana_m2": 3004,
+  "n": 14,
+  "p25_m2": 1796,
+  "p75_m2": 3414,
+  "posicion": "dentro",
+  "precio_m2": 2685,
+  "sin_antiguedad": false
+ },
+ "remax:170": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -25,
+  "mediana_m2": 2441,
+  "n": 30,
+  "p25_m2": 2111,
+  "p75_m2": 3126,
+  "posicion": "debajo",
+  "precio_m2": 1829,
+  "sin_antiguedad": true
+ },
+ "remax:171": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 25,
+  "mediana_m2": 2351,
+  "n": 29,
+  "p25_m2": 1894,
+  "p75_m2": 3042,
+  "posicion": "dentro",
+  "precio_m2": 2932,
+  "sin_antiguedad": false
+ },
+ "remax:172": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 14,
+  "mediana_m2": 2608,
+  "n": 49,
+  "p25_m2": 1956,
+  "p75_m2": 2991,
+  "posicion": "dentro",
+  "precio_m2": 2962,
+  "sin_antiguedad": false
+ },
+ "remax:173": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 22,
+  "mediana_m2": 2361,
+  "n": 34,
+  "p25_m2": 1917,
+  "p75_m2": 2935,
+  "posicion": "dentro",
+  "precio_m2": 2890,
+  "sin_antiguedad": true
+ },
+ "remax:175": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 7,
+  "mediana_m2": 2451,
+  "n": 16,
+  "p25_m2": 2073,
+  "p75_m2": 3023,
+  "posicion": "dentro",
+  "precio_m2": 2631,
+  "sin_antiguedad": true
+ },
+ "remax:178": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 35,
+  "mediana_m2": 2260,
+  "n": 57,
+  "p25_m2": 1734,
+  "p75_m2": 2982,
+  "posicion": "arriba",
+  "precio_m2": 3044,
+  "sin_antiguedad": false
+ },
+ "remax:182": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -34,
+  "mediana_m2": 3016,
+  "n": 15,
+  "p25_m2": 2006,
+  "p75_m2": 3412,
+  "posicion": "debajo",
+  "precio_m2": 1990,
+  "sin_antiguedad": false
+ },
+ "remax:186": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 14,
+  "mediana_m2": 2449,
+  "n": 41,
+  "p25_m2": 1886,
+  "p75_m2": 3174,
+  "posicion": "dentro",
+  "precio_m2": 2784,
+  "sin_antiguedad": true
+ },
+ "remax:187": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 17,
+  "mediana_m2": 2932,
+  "n": 8,
+  "p25_m2": 2161,
+  "p75_m2": 3382,
+  "posicion": "arriba",
+  "precio_m2": 3428,
+  "sin_antiguedad": false
+ },
+ "remax:191": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "remax:2": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -7,
+  "mediana_m2": 2316,
+  "n": 31,
+  "p25_m2": 1876,
+  "p75_m2": 2892,
+  "posicion": "dentro",
+  "precio_m2": 2144,
+  "sin_antiguedad": true
+ },
+ "remax:20": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -11,
+  "mediana_m2": 2633,
+  "n": 30,
+  "p25_m2": 1945,
+  "p75_m2": 2984,
+  "posicion": "dentro",
+  "precio_m2": 2354,
+  "sin_antiguedad": true
+ },
+ "remax:200": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "remax:203": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 3,
+  "mediana_m2": 2698,
+  "n": 9,
+  "p25_m2": 1629,
+  "p75_m2": 2931,
+  "posicion": "dentro",
+  "precio_m2": 2779,
+  "sin_antiguedad": false
+ },
+ "remax:204": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -42,
+  "mediana_m2": 2720,
+  "n": 12,
+  "p25_m2": 2235,
+  "p75_m2": 3178,
+  "posicion": "debajo",
+  "precio_m2": 1587,
+  "sin_antiguedad": false
+ },
+ "remax:207": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -15,
+  "mediana_m2": 2519,
+  "n": 44,
+  "p25_m2": 1932,
+  "p75_m2": 2948,
+  "posicion": "dentro",
+  "precio_m2": 2149,
+  "sin_antiguedad": false
+ },
+ "remax:211": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -19,
+  "mediana_m2": 2641,
+  "n": 47,
+  "p25_m2": 1768,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2136,
+  "sin_antiguedad": false
+ },
+ "remax:214": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "remax:22": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -9,
+  "mediana_m2": 2199,
+  "n": 14,
+  "p25_m2": 1970,
+  "p75_m2": 2868,
+  "posicion": "dentro",
+  "precio_m2": 2000,
+  "sin_antiguedad": false
+ },
+ "remax:220": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -19,
+  "mediana_m2": 2559,
+  "n": 8,
+  "p25_m2": 1853,
+  "p75_m2": 3001,
+  "posicion": "dentro",
+  "precio_m2": 2061,
+  "sin_antiguedad": true
+ },
+ "remax:222": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "remax:224": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 16,
+  "mediana_m2": 2505,
+  "n": 48,
+  "p25_m2": 1746,
+  "p75_m2": 3056,
+  "posicion": "dentro",
+  "precio_m2": 2910,
+  "sin_antiguedad": true
+ },
+ "remax:228": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2452,
+  "n": 22,
+  "p25_m2": 2025,
+  "p75_m2": 2828,
+  "posicion": "debajo",
+  "precio_m2": 1593,
+  "sin_antiguedad": true
+ },
+ "remax:23": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 29,
+  "mediana_m2": 2221,
+  "n": 16,
+  "p25_m2": 1985,
+  "p75_m2": 2510,
+  "posicion": "arriba",
+  "precio_m2": 2874,
+  "sin_antiguedad": false
+ },
+ "remax:231": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -21,
+  "mediana_m2": 2685,
+  "n": 37,
+  "p25_m2": 1811,
+  "p75_m2": 3174,
+  "posicion": "dentro",
+  "precio_m2": 2118,
+  "sin_antiguedad": false
+ },
+ "remax:235": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -21,
+  "mediana_m2": 2157,
+  "n": 38,
+  "p25_m2": 1794,
+  "p75_m2": 2893,
+  "posicion": "debajo",
+  "precio_m2": 1714,
+  "sin_antiguedad": false
+ },
+ "remax:239": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -42,
+  "mediana_m2": 2624,
+  "n": 48,
+  "p25_m2": 2053,
+  "p75_m2": 2984,
+  "posicion": "debajo",
+  "precio_m2": 1519,
+  "sin_antiguedad": false
+ },
+ "remax:242": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2372,
+  "n": 29,
+  "p25_m2": 2100,
+  "p75_m2": 3042,
+  "posicion": "debajo",
+  "precio_m2": 1894,
+  "sin_antiguedad": false
+ },
+ "remax:243": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 27,
+  "mediana_m2": 2236,
+  "n": 17,
+  "p25_m2": 1992,
+  "p75_m2": 2667,
+  "posicion": "arriba",
+  "precio_m2": 2849,
+  "sin_antiguedad": true
+ },
+ "remax:244": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -29,
+  "mediana_m2": 2362,
+  "n": 30,
+  "p25_m2": 1977,
+  "p75_m2": 3025,
+  "posicion": "debajo",
+  "precio_m2": 1676,
+  "sin_antiguedad": true
+ },
+ "remax:247": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 2698,
+  "n": 9,
+  "p25_m2": 1629,
+  "p75_m2": 2779,
+  "posicion": "arriba",
+  "precio_m2": 2931,
+  "sin_antiguedad": false
+ },
+ "remax:25": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "remax:252": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -40,
+  "mediana_m2": 2710,
+  "n": 10,
+  "p25_m2": 1926,
+  "p75_m2": 2893,
+  "posicion": "debajo",
+  "precio_m2": 1622,
+  "sin_antiguedad": false
+ },
+ "remax:254": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -19,
+  "mediana_m2": 2721,
+  "n": 9,
+  "p25_m2": 1629,
+  "p75_m2": 2931,
+  "posicion": "dentro",
+  "precio_m2": 2204,
+  "sin_antiguedad": false
+ },
+ "remax:255": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 27,
+  "mediana_m2": 2625,
+  "n": 10,
+  "p25_m2": 2252,
+  "p75_m2": 3410,
+  "posicion": "dentro",
+  "precio_m2": 3334,
+  "sin_antiguedad": false
+ },
+ "remax:261": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "remax:263": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 10,
+  "mediana_m2": 2462,
+  "n": 10,
+  "p25_m2": 1680,
+  "p75_m2": 2893,
+  "posicion": "dentro",
+  "precio_m2": 2698,
+  "sin_antiguedad": false
+ },
+ "remax:269": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2644,
+  "n": 40,
+  "p25_m2": 1821,
+  "p75_m2": 2997,
+  "posicion": "dentro",
+  "precio_m2": 1853,
+  "sin_antiguedad": true
+ },
+ "remax:270": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2864,
+  "n": 10,
+  "p25_m2": 2094,
+  "p75_m2": 3036,
+  "posicion": "debajo",
+  "precio_m2": 1869,
+  "sin_antiguedad": false
+ },
+ "remax:271": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 37,
+  "mediana_m2": 2501,
+  "n": 18,
+  "p25_m2": 1791,
+  "p75_m2": 2699,
+  "posicion": "arriba",
+  "precio_m2": 3429,
+  "sin_antiguedad": false
+ },
+ "remax:284": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 60,
+  "mediana_m2": 2116,
+  "n": 35,
+  "p25_m2": 1734,
+  "p75_m2": 2877,
+  "posicion": "arriba",
+  "precio_m2": 3380,
+  "sin_antiguedad": false
+ },
+ "remax:289": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 17,
+  "mediana_m2": 2698,
+  "n": 9,
+  "p25_m2": 1629,
+  "p75_m2": 2779,
+  "posicion": "arriba",
+  "precio_m2": 3159,
+  "sin_antiguedad": false
+ },
+ "remax:290": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -37,
+  "mediana_m2": 2590,
+  "n": 53,
+  "p25_m2": 1753,
+  "p75_m2": 3044,
+  "posicion": "debajo",
+  "precio_m2": 1633,
+  "sin_antiguedad": false
+ },
+ "remax:295": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -17,
+  "mediana_m2": 2685,
+  "n": 37,
+  "p25_m2": 1811,
+  "p75_m2": 3174,
+  "posicion": "dentro",
+  "precio_m2": 2222,
+  "sin_antiguedad": true
+ },
+ "remax:298": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "remax:304": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 1,
+  "mediana_m2": 2627,
+  "n": 50,
+  "p25_m2": 1798,
+  "p75_m2": 3080,
+  "posicion": "dentro",
+  "precio_m2": 2641,
+  "sin_antiguedad": true
+ },
+ "remax:310": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 43,
+  "mediana_m2": 2446,
+  "n": 21,
+  "p25_m2": 1992,
+  "p75_m2": 2805,
+  "posicion": "arriba",
+  "precio_m2": 3494,
+  "sin_antiguedad": false
+ },
+ "remax:315": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 0,
+  "mediana_m2": 2594,
+  "n": 49,
+  "p25_m2": 1753,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2590,
+  "sin_antiguedad": true
+ },
+ "remax:319": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -19,
+  "mediana_m2": 2819,
+  "n": 13,
+  "p25_m2": 1731,
+  "p75_m2": 3417,
+  "posicion": "dentro",
+  "precio_m2": 2280,
+  "sin_antiguedad": false
+ },
+ "remax:36": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 34,
+  "mediana_m2": 2613,
+  "n": 11,
+  "p25_m2": 1856,
+  "p75_m2": 2918,
+  "posicion": "arriba",
+  "precio_m2": 3492,
+  "sin_antiguedad": false
+ },
+ "remax:37": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -9,
+  "mediana_m2": 2572,
+  "n": 12,
+  "p25_m2": 2161,
+  "p75_m2": 3374,
+  "posicion": "dentro",
+  "precio_m2": 2350,
+  "sin_antiguedad": false
+ },
+ "remax:40": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 27,
+  "mediana_m2": 2685,
+  "n": 13,
+  "p25_m2": 1731,
+  "p75_m2": 3408,
+  "posicion": "arriba",
+  "precio_m2": 3417,
+  "sin_antiguedad": false
+ },
+ "remax:42": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 19,
+  "mediana_m2": 2624,
+  "n": 44,
+  "p25_m2": 1746,
+  "p75_m2": 2997,
+  "posicion": "arriba",
+  "precio_m2": 3127,
+  "sin_antiguedad": false
+ },
+ "remax:43": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -23,
+  "mediana_m2": 2530,
+  "n": 18,
+  "p25_m2": 1791,
+  "p75_m2": 2728,
+  "posicion": "dentro",
+  "precio_m2": 1960,
+  "sin_antiguedad": false
+ },
+ "remax:46": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -4,
+  "mediana_m2": 3604927,
+  "n": 9,
+  "p25_m2": 2639489,
+  "p75_m2": 3726261,
+  "posicion": "dentro",
+  "precio_m2": 3475061,
+  "sin_antiguedad": false
+ },
+ "remax:47": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "remax:48": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "remax:59": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 59,
+  "mediana_m2": 2148,
+  "n": 14,
+  "p25_m2": 1970,
+  "p75_m2": 2831,
+  "posicion": "arriba",
+  "precio_m2": 3423,
+  "sin_antiguedad": true
+ },
+ "remax:60": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 3,
+  "mediana_m2": 2372,
+  "n": 45,
+  "p25_m2": 1917,
+  "p75_m2": 2939,
+  "posicion": "dentro",
+  "precio_m2": 2449,
+  "sin_antiguedad": true
+ },
+ "remax:61": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -6,
+  "mediana_m2": 2608,
+  "n": 37,
+  "p25_m2": 1956,
+  "p75_m2": 2901,
+  "posicion": "dentro",
+  "precio_m2": 2452,
+  "sin_antiguedad": false
+ },
+ "remax:63": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "remax:64": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 3475061,
+  "n": 9,
+  "p25_m2": 2639489,
+  "p75_m2": 3684622,
+  "posicion": "arriba",
+  "precio_m2": 3793150,
+  "sin_antiguedad": false
+ },
+ "remax:67": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 13,
+  "mediana_m2": 2641,
+  "n": 35,
+  "p25_m2": 2020,
+  "p75_m2": 2947,
+  "posicion": "arriba",
+  "precio_m2": 2991,
+  "sin_antiguedad": false
+ },
+ "remax:68": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 22,
+  "mediana_m2": 2316,
+  "n": 11,
+  "p25_m2": 1856,
+  "p75_m2": 3095,
+  "posicion": "dentro",
+  "precio_m2": 2819,
+  "sin_antiguedad": false
+ },
+ "remax:72": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -21,
+  "mediana_m2": 2152,
+  "n": 43,
+  "p25_m2": 1752,
+  "p75_m2": 3028,
+  "posicion": "debajo",
+  "precio_m2": 1698,
+  "sin_antiguedad": false
+ },
+ "remax:77": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -22,
+  "mediana_m2": 2527,
+  "n": 17,
+  "p25_m2": 2089,
+  "p75_m2": 3009,
+  "posicion": "debajo",
+  "precio_m2": 1962,
+  "sin_antiguedad": false
+ },
+ "remax:86": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 37,
+  "mediana_m2": 2530,
+  "n": 9,
+  "p25_m2": 2162,
+  "p75_m2": 3356,
+  "posicion": "arriba",
+  "precio_m2": 3459,
+  "sin_antiguedad": false
+ },
+ "remax:9": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -13,
+  "mediana_m2": 2452,
+  "n": 22,
+  "p25_m2": 1940,
+  "p75_m2": 2828,
+  "posicion": "dentro",
+  "precio_m2": 2125,
+  "sin_antiguedad": false
+ },
+ "remax:92": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 0,
+  "mediana_m2": 2446,
+  "n": 25,
+  "p25_m2": 1992,
+  "p75_m2": 2922,
+  "posicion": "dentro",
+  "precio_m2": 2457,
+  "sin_antiguedad": true
+ },
+ "remax:98": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 1,
+  "mediana_m2": 2351,
+  "n": 44,
+  "p25_m2": 1911,
+  "p75_m2": 2934,
+  "posicion": "dentro",
+  "precio_m2": 2372,
+  "sin_antiguedad": true
+ },
+ "remax:copia1": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -24,
+  "mediana_m2": 2830,
+  "n": 9,
+  "p25_m2": 2135,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2152,
+  "sin_antiguedad": false
+ },
+ "remax:copia10": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 62,
+  "mediana_m2": 2152,
+  "n": 41,
+  "p25_m2": 1791,
+  "p75_m2": 2909,
+  "posicion": "arriba",
+  "precio_m2": 3478,
+  "sin_antiguedad": false
+ },
+ "remax:copia12": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -13,
+  "mediana_m2": 2452,
+  "n": 22,
+  "p25_m2": 1940,
+  "p75_m2": 2828,
+  "posicion": "dentro",
+  "precio_m2": 2125,
+  "sin_antiguedad": false
+ },
+ "remax:copia15": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 8,
+  "mediana_m2": 2752,
+  "n": 16,
+  "p25_m2": 1729,
+  "p75_m2": 3364,
+  "posicion": "dentro",
+  "precio_m2": 2986,
+  "sin_antiguedad": false
+ },
+ "remax:copia16": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 0,
+  "mediana_m2": 2590,
+  "n": 49,
+  "p25_m2": 1753,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2594,
+  "sin_antiguedad": true
+ },
+ "remax:copia19": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -13,
+  "mediana_m2": 2413,
+  "n": 16,
+  "p25_m2": 2009,
+  "p75_m2": 3023,
+  "posicion": "dentro",
+  "precio_m2": 2099,
+  "sin_antiguedad": true
+ },
+ "remax:copia25": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 23,
+  "mediana_m2": 2361,
+  "n": 34,
+  "p25_m2": 1917,
+  "p75_m2": 2935,
+  "posicion": "dentro",
+  "precio_m2": 2894,
+  "sin_antiguedad": true
+ },
+ "remax:copia28": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -21,
+  "mediana_m2": 2685,
+  "n": 37,
+  "p25_m2": 1811,
+  "p75_m2": 3174,
+  "posicion": "dentro",
+  "precio_m2": 2119,
+  "sin_antiguedad": false
+ },
+ "remax:copia29": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "remax:copia31": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "remax:copia32": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -37,
+  "mediana_m2": 2590,
+  "n": 53,
+  "p25_m2": 1753,
+  "p75_m2": 3044,
+  "posicion": "debajo",
+  "precio_m2": 1633,
+  "sin_antiguedad": false
+ },
+ "zonaprop:0": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -11,
+  "mediana_m2": 2633,
+  "n": 30,
+  "p25_m2": 1945,
+  "p75_m2": 2984,
+  "posicion": "dentro",
+  "precio_m2": 2333,
+  "sin_antiguedad": false
+ },
+ "zonaprop:104": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -41,
+  "mediana_m2": 2918,
+  "n": 16,
+  "p25_m2": 2164,
+  "p75_m2": 3364,
+  "posicion": "debajo",
+  "precio_m2": 1723,
+  "sin_antiguedad": false
+ },
+ "zonaprop:108": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -6,
+  "mediana_m2": 2507,
+  "n": 31,
+  "p25_m2": 1891,
+  "p75_m2": 3098,
+  "posicion": "dentro",
+  "precio_m2": 2351,
+  "sin_antiguedad": false
+ },
+ "zonaprop:110": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 33,
+  "mediana_m2": 2519,
+  "n": 38,
+  "p25_m2": 2111,
+  "p75_m2": 2964,
+  "posicion": "arriba",
+  "precio_m2": 3349,
+  "sin_antiguedad": false
+ },
+ "zonaprop:112": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 37,
+  "mediana_m2": 2361,
+  "n": 34,
+  "p25_m2": 1917,
+  "p75_m2": 2917,
+  "posicion": "arriba",
+  "precio_m2": 3228,
+  "sin_antiguedad": false
+ },
+ "zonaprop:113": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -2,
+  "mediana_m2": 2338,
+  "n": 16,
+  "p25_m2": 2009,
+  "p75_m2": 3023,
+  "posicion": "dentro",
+  "precio_m2": 2300,
+  "sin_antiguedad": false
+ },
+ "zonaprop:118": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -8,
+  "mediana_m2": 2644,
+  "n": 48,
+  "p25_m2": 1821,
+  "p75_m2": 3004,
+  "posicion": "dentro",
+  "precio_m2": 2422,
+  "sin_antiguedad": false
+ },
+ "zonaprop:119": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -14,
+  "mediana_m2": 2668,
+  "n": 32,
+  "p25_m2": 2053,
+  "p75_m2": 2969,
+  "posicion": "dentro",
+  "precio_m2": 2282,
+  "sin_antiguedad": false
+ },
+ "zonaprop:12": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "zonaprop:120": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -1,
+  "mediana_m2": 2362,
+  "n": 30,
+  "p25_m2": 1904,
+  "p75_m2": 3025,
+  "posicion": "dentro",
+  "precio_m2": 2337,
+  "sin_antiguedad": false
+ },
+ "zonaprop:133": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -14,
+  "mediana_m2": 2506,
+  "n": 16,
+  "p25_m2": 1900,
+  "p75_m2": 2939,
+  "posicion": "dentro",
+  "precio_m2": 2162,
+  "sin_antiguedad": false
+ },
+ "zonaprop:135": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -38,
+  "mediana_m2": 2473,
+  "n": 22,
+  "p25_m2": 1945,
+  "p75_m2": 2785,
+  "posicion": "debajo",
+  "precio_m2": 1541,
+  "sin_antiguedad": false
+ },
+ "zonaprop:137": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 15,
+  "mediana_m2": 2354,
+  "n": 23,
+  "p25_m2": 1773,
+  "p75_m2": 2770,
+  "posicion": "dentro",
+  "precio_m2": 2702,
+  "sin_antiguedad": false
+ },
+ "zonaprop:145": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 5 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 5,
+  "posicion": null
+ },
+ "zonaprop:151": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": 33,
+  "mediana_m2": 2530,
+  "n": 9,
+  "p25_m2": 2162,
+  "p75_m2": 3428,
+  "posicion": "dentro",
+  "precio_m2": 3356,
+  "sin_antiguedad": false
+ },
+ "zonaprop:154": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -22,
+  "mediana_m2": 2512,
+  "n": 44,
+  "p25_m2": 1920,
+  "p75_m2": 3004,
+  "posicion": "dentro",
+  "precio_m2": 1956,
+  "sin_antiguedad": false
+ },
+ "zonaprop:162": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -16,
+  "mediana_m2": 2333,
+  "n": 16,
+  "p25_m2": 1998,
+  "p75_m2": 2712,
+  "posicion": "debajo",
+  "precio_m2": 1963,
+  "sin_antiguedad": true
+ },
+ "zonaprop:165": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "zonaprop:177": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -27,
+  "mediana_m2": 2647,
+  "n": 47,
+  "p25_m2": 1843,
+  "p75_m2": 3063,
+  "posicion": "dentro",
+  "precio_m2": 1942,
+  "sin_antiguedad": false
+ },
+ "zonaprop:19": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 0,
+  "mediana_m2": 2457,
+  "n": 21,
+  "p25_m2": 2125,
+  "p75_m2": 2849,
+  "posicion": "dentro",
+  "precio_m2": 2457,
+  "sin_antiguedad": false
+ },
+ "zonaprop:197": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 41,
+  "mediana_m2": 2379,
+  "n": 38,
+  "p25_m2": 1896,
+  "p75_m2": 2893,
+  "posicion": "arriba",
+  "precio_m2": 3358,
+  "sin_antiguedad": false
+ },
+ "zonaprop:201": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 23,
+  "mediana_m2": 2372,
+  "n": 35,
+  "p25_m2": 1917,
+  "p75_m2": 2957,
+  "posicion": "dentro",
+  "precio_m2": 2925,
+  "sin_antiguedad": false
+ },
+ "zonaprop:202": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 29,
+  "mediana_m2": 2641,
+  "n": 33,
+  "p25_m2": 1956,
+  "p75_m2": 2962,
+  "posicion": "arriba",
+  "precio_m2": 3413,
+  "sin_antiguedad": true
+ },
+ "zonaprop:206": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 29,
+  "mediana_m2": 2483,
+  "n": 19,
+  "p25_m2": 2057,
+  "p75_m2": 2867,
+  "posicion": "arriba",
+  "precio_m2": 3192,
+  "sin_antiguedad": false
+ },
+ "zonaprop:210": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "zonaprop:217": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 19,
+  "mediana_m2": 2478,
+  "n": 39,
+  "p25_m2": 1849,
+  "p75_m2": 3182,
+  "posicion": "dentro",
+  "precio_m2": 2939,
+  "sin_antiguedad": true
+ },
+ "zonaprop:218": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 32,
+  "mediana_m2": 2421,
+  "n": 54,
+  "p25_m2": 1759,
+  "p75_m2": 2926,
+  "posicion": "arriba",
+  "precio_m2": 3198,
+  "sin_antiguedad": true
+ },
+ "zonaprop:219": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 2452,
+  "n": 20,
+  "p25_m2": 2092,
+  "p75_m2": 2857,
+  "posicion": "dentro",
+  "precio_m2": 2667,
+  "sin_antiguedad": false
+ },
+ "zonaprop:221": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 6,
+  "mediana_m2": 2135,
+  "n": 45,
+  "p25_m2": 1714,
+  "p75_m2": 3013,
+  "posicion": "dentro",
+  "precio_m2": 2260,
+  "sin_antiguedad": true
+ },
+ "zonaprop:229": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 26,
+  "mediana_m2": 2451,
+  "n": 16,
+  "p25_m2": 2073,
+  "p75_m2": 3004,
+  "posicion": "arriba",
+  "precio_m2": 3082,
+  "sin_antiguedad": false
+ },
+ "zonaprop:230": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -42,
+  "mediana_m2": 2644,
+  "n": 50,
+  "p25_m2": 1875,
+  "p75_m2": 3080,
+  "posicion": "debajo",
+  "precio_m2": 1528,
+  "sin_antiguedad": false
+ },
+ "zonaprop:234": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 44,
+  "mediana_m2": 2379,
+  "n": 24,
+  "p25_m2": 1910,
+  "p75_m2": 3021,
+  "posicion": "arriba",
+  "precio_m2": 3436,
+  "sin_antiguedad": false
+ },
+ "zonaprop:236": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 4 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 4,
+  "posicion": null
+ },
+ "zonaprop:238": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -42,
+  "mediana_m2": 2617,
+  "n": 16,
+  "p25_m2": 2130,
+  "p75_m2": 3023,
+  "posicion": "debajo",
+  "precio_m2": 1518,
+  "sin_antiguedad": false
+ },
+ "zonaprop:248": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 17,
+  "mediana_m2": 2422,
+  "n": 43,
+  "p25_m2": 1742,
+  "p75_m2": 2972,
+  "posicion": "dentro",
+  "precio_m2": 2823,
+  "sin_antiguedad": true
+ },
+ "zonaprop:249": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -13,
+  "mediana_m2": 2413,
+  "n": 16,
+  "p25_m2": 2009,
+  "p75_m2": 3023,
+  "posicion": "dentro",
+  "precio_m2": 2089,
+  "sin_antiguedad": false
+ },
+ "zonaprop:250": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 4,
+  "mediana_m2": 3475061,
+  "n": 9,
+  "p25_m2": 2639489,
+  "p75_m2": 3726261,
+  "posicion": "dentro",
+  "precio_m2": 3604927,
+  "sin_antiguedad": false
+ },
+ "zonaprop:251": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -38,
+  "mediana_m2": 2608,
+  "n": 47,
+  "p25_m2": 1820,
+  "p75_m2": 3013,
+  "posicion": "debajo",
+  "precio_m2": 1626,
+  "sin_antiguedad": false
+ },
+ "zonaprop:256": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 30,
+  "mediana_m2": 2421,
+  "n": 56,
+  "p25_m2": 1731,
+  "p75_m2": 2916,
+  "posicion": "arriba",
+  "precio_m2": 3148,
+  "sin_antiguedad": true
+ },
+ "zonaprop:258": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 30,
+  "mediana_m2": 2204,
+  "n": 55,
+  "p25_m2": 1729,
+  "p75_m2": 2997,
+  "posicion": "dentro",
+  "precio_m2": 2854,
+  "sin_antiguedad": false
+ },
+ "zonaprop:259": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 14,
+  "mediana_m2": 2616,
+  "n": 31,
+  "p25_m2": 1767,
+  "p75_m2": 2962,
+  "posicion": "arriba",
+  "precio_m2": 2983,
+  "sin_antiguedad": false
+ },
+ "zonaprop:262": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 12,
+  "mediana_m2": 2344,
+  "n": 36,
+  "p25_m2": 1800,
+  "p75_m2": 3070,
+  "posicion": "dentro",
+  "precio_m2": 2634,
+  "sin_antiguedad": false
+ },
+ "zonaprop:267": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -32,
+  "mediana_m2": 2590,
+  "n": 57,
+  "p25_m2": 1734,
+  "p75_m2": 2982,
+  "posicion": "dentro",
+  "precio_m2": 1750,
+  "sin_antiguedad": false
+ },
+ "zonaprop:27": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -18,
+  "mediana_m2": 2143,
+  "n": 40,
+  "p25_m2": 1712,
+  "p75_m2": 2868,
+  "posicion": "dentro",
+  "precio_m2": 1753,
+  "sin_antiguedad": true
+ },
+ "zonaprop:273": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -22,
+  "mediana_m2": 2457,
+  "n": 21,
+  "p25_m2": 2125,
+  "p75_m2": 2835,
+  "posicion": "debajo",
+  "precio_m2": 1923,
+  "sin_antiguedad": false
+ },
+ "zonaprop:279": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -31,
+  "mediana_m2": 2507,
+  "n": 31,
+  "p25_m2": 1997,
+  "p75_m2": 3098,
+  "posicion": "debajo",
+  "precio_m2": 1727,
+  "sin_antiguedad": false
+ },
+ "zonaprop:281": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -23,
+  "mediana_m2": 2617,
+  "n": 16,
+  "p25_m2": 2130,
+  "p75_m2": 3023,
+  "posicion": "debajo",
+  "precio_m2": 2025,
+  "sin_antiguedad": false
+ },
+ "zonaprop:291": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -31,
+  "mediana_m2": 2199,
+  "n": 28,
+  "p25_m2": 1800,
+  "p75_m2": 2935,
+  "posicion": "debajo",
+  "precio_m2": 1516,
+  "sin_antiguedad": false
+ },
+ "zonaprop:292": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 9,
+  "mediana_m2": 2501,
+  "n": 22,
+  "p25_m2": 1791,
+  "p75_m2": 3007,
+  "posicion": "dentro",
+  "precio_m2": 2731,
+  "sin_antiguedad": true
+ },
+ "zonaprop:293": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 31,
+  "mediana_m2": 2280,
+  "n": 35,
+  "p25_m2": 1727,
+  "p75_m2": 2999,
+  "posicion": "dentro",
+  "precio_m2": 2986,
+  "sin_antiguedad": false
+ },
+ "zonaprop:294": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2385,
+  "n": 39,
+  "p25_m2": 1903,
+  "p75_m2": 2932,
+  "posicion": "dentro",
+  "precio_m2": 1917,
+  "sin_antiguedad": false
+ },
+ "zonaprop:296": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "zonaprop:297": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2260,
+  "n": 47,
+  "p25_m2": 1732,
+  "p75_m2": 2997,
+  "posicion": "dentro",
+  "precio_m2": 1809,
+  "sin_antiguedad": false
+ },
+ "zonaprop:300": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -38,
+  "mediana_m2": 2506,
+  "n": 12,
+  "p25_m2": 2101,
+  "p75_m2": 2913,
+  "posicion": "debajo",
+  "precio_m2": 1549,
+  "sin_antiguedad": false
+ },
+ "zonaprop:313": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "zonaprop:314": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -1,
+  "mediana_m2": 2457,
+  "n": 20,
+  "p25_m2": 2092,
+  "p75_m2": 2857,
+  "posicion": "dentro",
+  "precio_m2": 2431,
+  "sin_antiguedad": false
+ },
+ "zonaprop:38": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 20,
+  "mediana_m2": 2351,
+  "n": 29,
+  "p25_m2": 1894,
+  "p75_m2": 3042,
+  "posicion": "dentro",
+  "precio_m2": 2822,
+  "sin_antiguedad": false
+ },
+ "zonaprop:39": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2641,
+  "n": 51,
+  "p25_m2": 1897,
+  "p75_m2": 3068,
+  "posicion": "debajo",
+  "precio_m2": 1724,
+  "sin_antiguedad": true
+ },
+ "zonaprop:44": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "zonaprop:51": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 10,
+  "mediana_m2": 2385,
+  "n": 39,
+  "p25_m2": 1917,
+  "p75_m2": 2932,
+  "posicion": "dentro",
+  "precio_m2": 2616,
+  "sin_antiguedad": false
+ },
+ "zonaprop:52": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 10,
+  "mediana_m2": 2641,
+  "n": 33,
+  "p25_m2": 1956,
+  "p75_m2": 2982,
+  "posicion": "dentro",
+  "precio_m2": 2901,
+  "sin_antiguedad": false
+ },
+ "zonaprop:53": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ },
+ "zonaprop:6": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2802,
+  "n": 38,
+  "p25_m2": 2022,
+  "p75_m2": 3186,
+  "posicion": "debajo",
+  "precio_m2": 1963,
+  "sin_antiguedad": false
+ },
+ "zonaprop:62": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -11,
+  "mediana_m2": 2362,
+  "n": 30,
+  "p25_m2": 1904,
+  "p75_m2": 3025,
+  "posicion": "dentro",
+  "precio_m2": 2100,
+  "sin_antiguedad": true
+ },
+ "zonaprop:65": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2143,
+  "n": 42,
+  "p25_m2": 1751,
+  "p75_m2": 2987,
+  "posicion": "debajo",
+  "precio_m2": 1505,
+  "sin_antiguedad": false
+ },
+ "zonaprop:66": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 18,
+  "mediana_m2": 2606,
+  "n": 34,
+  "p25_m2": 1988,
+  "p75_m2": 2923,
+  "posicion": "arriba",
+  "precio_m2": 3082,
+  "sin_antiguedad": true
+ },
+ "zonaprop:71": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -16,
+  "mediana_m2": 2152,
+  "n": 43,
+  "p25_m2": 1732,
+  "p75_m2": 3028,
+  "posicion": "dentro",
+  "precio_m2": 1811,
+  "sin_antiguedad": false
+ },
+ "zonaprop:74": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "zonaprop:82": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -39,
+  "mediana_m2": 2493,
+  "n": 17,
+  "p25_m2": 2282,
+  "p75_m2": 2739,
+  "posicion": "debajo",
+  "precio_m2": 1513,
+  "sin_antiguedad": false
+ },
+ "zonaprop:83": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 44,
+  "mediana_m2": 2323,
+  "n": 24,
+  "p25_m2": 1777,
+  "p75_m2": 2723,
+  "posicion": "arriba",
+  "precio_m2": 3353,
+  "sin_antiguedad": false
+ },
+ "zonaprop:93": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -30,
+  "mediana_m2": 2542,
+  "n": 19,
+  "p25_m2": 1819,
+  "p75_m2": 2867,
+  "posicion": "debajo",
+  "precio_m2": 1787,
+  "sin_antiguedad": false
+ },
+ "zonaprop:copia0": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -35,
+  "mediana_m2": 2452,
+  "n": 22,
+  "p25_m2": 2025,
+  "p75_m2": 2828,
+  "posicion": "debajo",
+  "precio_m2": 1602,
+  "sin_antiguedad": true
+ },
+ "zonaprop:copia13": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 3,
+  "posicion": null
+ },
+ "zonaprop:copia2": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -9,
+  "mediana_m2": 2199,
+  "n": 14,
+  "p25_m2": 1970,
+  "p75_m2": 2868,
+  "posicion": "dentro",
+  "precio_m2": 2006,
+  "sin_antiguedad": false
+ },
+ "zonaprop:copia22": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "motivo": "Hay 2 avisos parecidos; hacen falta al menos 8 para comparar.",
+  "n": 2,
+  "posicion": null
+ },
+ "zonaprop:copia24": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 38,
+  "mediana_m2": 2313,
+  "n": 43,
+  "p25_m2": 1902,
+  "p75_m2": 2961,
+  "posicion": "arriba",
+  "precio_m2": 3189,
+  "sin_antiguedad": true
+ },
+ "zonaprop:copia27": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": 46,
+  "mediana_m2": 2372,
+  "n": 35,
+  "p25_m2": 1917,
+  "p75_m2": 2932,
+  "posicion": "arriba",
+  "precio_m2": 3465,
+  "sin_antiguedad": false
+ },
+ "zonaprop:copia33": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %"
+  ],
+  "diferencia_pct": -20,
+  "mediana_m2": 2385,
+  "n": 39,
+  "p25_m2": 1903,
+  "p75_m2": 2932,
+  "posicion": "dentro",
+  "precio_m2": 1917,
+  "sin_antiguedad": false
+ },
+ "zonaprop:copia4": {
+  "criterios": [
+   "mismo barrio y moneda",
+   "±1 ambiente",
+   "superficie cubierta ±25 %",
+   "antigüedad ±10 años"
+  ],
+  "diferencia_pct": -11,
+  "mediana_m2": 3004,
+  "n": 14,
+  "p25_m2": 1796,
+  "p75_m2": 3414,
+  "posicion": "dentro",
+  "precio_m2": 2685,
+  "sin_antiguedad": false
+ },
+ "zonaprop:copia7": {
+  "motivo": "El aviso no informa precio o superficie cubierta.",
+  "n": 0,
+  "posicion": null
+ }
+}

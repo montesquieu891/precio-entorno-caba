@@ -17,7 +17,7 @@ from itertools import chain
 
 import numpy as np
 
-from .entorno import inside, polygons
+from .entorno import inside_shape, polygons
 
 BORDE_M = 150
 MAX_M = 500
@@ -42,12 +42,25 @@ def distance_to_ring_m(lon, lat, ring, scale):
 
 def quality(lon, lat, geometry):
     """`publicada`, `aproximada` o None para un punto y la geometría GeoJSON de su barrio."""
-    if lon is None or lat is None or not geometry:
-        return None
+    return qualities([(lon, lat)], geometry)[0]
+
+
+def qualities(points, geometry):
+    """`quality` de varios puntos (lon, lat) contra la misma geometría. Arma cada polígono una sola vez: la lista
+    de avisos de un barrio lo hacía una vez por aviso, y era el 40 % de la ruta con unos 500 avisos."""
+    out = [None] * len(points)
+    known = [i for i, (lon, lat) in enumerate(points) if lon is not None and lat is not None]
+    if not geometry or not known:
+        return out
     shapes = polygons(geometry)
-    point = np.array([[lon, lat]], float)
-    if any(inside(point, polygon)[0] for polygon in shapes):
-        return PUBLICADA
+    hits = inside_shape(np.array([points[i] for i in known], float), shapes)
+    for i, hit in zip(known, hits):
+        out[i] = PUBLICADA if hit else _by_distance(*points[i], shapes)
+    return out
+
+
+def _by_distance(lon, lat, shapes):
+    """Calidad de un punto que cae fuera del barrio, según su distancia al límite."""
     distance = distance_to_polygons_m(lon, lat, shapes)
     if distance <= BORDE_M:
         return PUBLICADA

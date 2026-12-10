@@ -2,9 +2,9 @@
 
 Estado de la resiliencia de Lüga ante sus dependencias externas. Lo arma la fase 7 de la revisión de arquitectura (`docs/ARCHITECTURE-OPTIMIZATION-PLAN.md`). Los encabezados quedan en inglés porque la skill los usa para ubicarse; el contenido va en español.
 
-**Puntaje (release-it, 8/12/2026): de 2/8 a 3/8.** Fase 8 (9/12/2026): pasa a 4/8 cuando `salud.yml` corra con sus secretos, porque los health checks ya no dependen de la PC.
+**Puntaje (release-it, 8/12/2026): de 2/8 a 3/8.** Fase 8 (9/12/2026): **4/8 desde el 10/12**, cuando `salud.yml` corrió en verde con sus secretos: los health checks ya no dependen de la PC.
 - Pasan: timeouts en toda llamada saliente; despliegue sin corte (Vercel, y el Actor toma `latest`); bulkheads en los caminos de alertas (sitio, operación y, desde la fase 7, correo por búsqueda).
-- Fallan: circuit breaker con medio abierto (el de Make no se cierra solo), health checks que no dependan de la PC, correlación entre web, Make y Actor, prueba de carga y práctica de fallas.
+- Fallan: circuit breaker con medio abierto (el de Make no se cierra solo), correlación entre web, Make y Actor, prueba de carga y práctica de fallas.
 
 ## Integration-Point Audit
 
@@ -22,7 +22,8 @@ Estado de la resiliencia de Lüga ante sus dependencias externas. Lo arma la fas
 ## Query & Resource Findings
 
 - [ ] IDs vistos del Actor de alertas (`vistos-{operación}` en el almacén de Apify): crecen sin tope porque se guardan también los descartados. Con unos 7.000 avisos y su recambio, el registro tarda años en acercarse al límite de 9 MB. Recortar a los vistos en los últimos N meses. (Claude; baja.)
-- [ ] Timeout del Actor de alertas (900 s) por encima del límite de PERFORMANCE.md (10 min). El máximo medido fue 572 s, así que bajar el timeout a 600 s dejaría poco margen: decidir si se ajusta el límite o el timeout. (Usuario; baja.)
+- [x] Timeout del Actor de alertas (900 s) por encima del límite de PERFORMANCE.md (10 min). Resuelto en las fases 5 y 6: el límite pasó a 240 s y el Actor corta la captura a los 180 s, así que el timeout de 900 s ya no decide nada.
+- La lista de avisos de un barrio no se pagina: la acota el catálogo, no los usuarios. Se optimizó en el cierre (PERFORMANCE.md, Optimization Ledger).
 - Hoja «Alertas» y «Corridas» en Sheets: crecen una fila por alerta y por corrida. Sin acción mientras la carga sea de decenas de usuarios.
 
 ## Health Checks & Metrics
@@ -34,7 +35,7 @@ Estado de la resiliencia de Lüga ante sus dependencias externas. Lo arma la fas
   - **desde la fase 8:** los blueprints publicados en Make coinciden con `make_escenarios.py` (tipo, mapeo y filtro de cada módulo).
 - Correo al equipo cuando el Actor de alertas no termina en `SUCCEEDED`, y **desde la fase 7** cuando no sale el correo de una búsqueda.
 - Registro de cada corrida (estado, mensaje, ID y costo) en la hoja «Corridas».
-- [x] `salud.py` corría solo con la PC prendida. Desde la fase 8 también corre todos los días en GitHub Actions (`salud.yml`, `--sin-historial`). Falta que el usuario cargue `MAKE_API_TOKEN`, `MAKE_EQUIPO_EMAIL` y, desde la fase 5, `APIFY_ALERTAS_TOKEN` como secretos: hasta entonces el workflow falla y avisa.
+- [x] `salud.py` corría solo con la PC prendida. Desde la fase 8 también corre todos los días en GitHub Actions (`salud.yml`, `--sin-historial`). Los secretos `MAKE_API_TOKEN`, `MAKE_EQUIPO_EMAIL` y `APIFY_ALERTAS_TOKEN` se cargaron el 10/12/2026, y la corrida manual terminó «sin problemas».
 - [ ] Sin correlación entre el alta en la web, la fila de Sheets y la corrida del Actor más allá del ID de búsqueda. Suficiente con esta carga. (Baja.)
 - [x] Duración de la web en producción: `sonda.yml` mide cada 6 h el arranque en frío y la respuesta en caliente contra sus límites. Es una alerta por síntoma, no RED completo: tasa y errores por ruta siguen sin medirse, y con esta carga alcanza (fase 8).
 

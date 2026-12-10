@@ -6,7 +6,7 @@ from statistics import median
 
 from fastapi import HTTPException, Query
 
-from .. import cercania, comparables, descripcion, entorno, lugares as lugares_google, parecidos as barrios_parecidos
+from .. import cercania, descripcion, entorno, lugares as lugares_google, parecidos as barrios_parecidos
 from .. import ubicacion
 from ..importing import usable_pin
 from ..matching import matches
@@ -77,8 +77,8 @@ def neighborhoods(ctx, modo, operacion, pedido):
     return {'moneda': pedido.moneda, 'barrios': rows}
 
 
-def listing_out(i, modo, shape, comparacion):
-    location = ubicacion.quality(i.get('longitude'), i.get('latitude'), shape)
+def listing_out(i, modo, location, comparacion):
+    """Un aviso para la web. `location`: calidad del punto publicado (`ubicacion.qualities`)."""
     return {
         'id': i['id'], 'precio': i['price'], 'moneda': i.get('currency') or 'USD',
         'superficie': i['covered_area'], 'superficie_total': i.get('total_area_m2'), 'ambientes': i['rooms'],
@@ -116,12 +116,14 @@ def listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel):
     unknown = [name for name in capas if name not in cercania.CAPAS]
     if unknown:
         raise HTTPException(422, f"Sin distancias para la capa {unknown[0]}. Opciones: {', '.join(cercania.CAPAS)}.")
-    own = [i for i in ctx.bases.freshness(ctx.bases.store(modo, operacion), modo)['avisos'] if i['neighborhood'] == barrio]
+    store = ctx.bases.store(modo, operacion)
+    own = [i for i in ctx.bases.freshness(store, modo)['avisos'] if i['neighborhood'] == barrio]
     found = sorted((i for i in own if pedido.acepta(i)), key=lambda i: (i['price'], -i['covered_area']))
     # Referencia: todos los avisos vigentes del barrio en la moneda, no solo los que encajan con el filtro.
-    comparacion = comparables.comparar_todos(found, own)
+    comparacion = ctx.bases.comparisons(store, modo, found, own)
     shape = barrio_shape(ctx.capas.data(), barrio)
-    avisos = [listing_out(i, modo, shape, comparacion) for i in found]
+    locations = ubicacion.qualities([(i.get('longitude'), i.get('latitude')) for i in found], shape)
+    avisos = [listing_out(i, modo, location, comparacion) for i, location in zip(found, locations)]
     if not capas:
         return {'avisos': avisos}
     return {'avisos': avisos, 'cercania': add_proximity(ctx, avisos, capas, nivel)}
