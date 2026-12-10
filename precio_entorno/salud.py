@@ -6,10 +6,13 @@ Revisa:
 2. en Make, que los escenarios de búsquedas y de alertas estén activos y válidos (el de alertas estuvo apagado tres
    semanas sin que nadie lo notara), que el de alertas haya terminado bien en su frecuencia más un día (hoy, 72 h):
    una corrida que falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo; y que lo
-   publicado en Make coincida con lo que genera `make_escenarios.py`.
+   publicado en Make coincida con lo que genera `make_escenarios.py`;
+3. la capacidad (fase 5, docs/PERFORMANCE.md): que Make no pase el 80 % de sus créditos del mes, que la última
+   corrida de alertas no se acerque a los 300 s en que Apify corta la espera de Make y que las búsquedas activas no
+   se acerquen al tope de 200 que leen Make y el Actor. De la 201 en adelante quedarían sin alertas, sin error.
 
-Con `--sin-historial` saltea el punto 1: así corre en GitHub Actions, con MAKE_API_TOKEN y MAKE_EQUIPO_EMAIL como
-secretos (`.github/workflows/salud.yml`).
+Con `--sin-historial` saltea el punto 1: así corre en GitHub Actions, con MAKE_API_TOKEN, MAKE_EQUIPO_EMAIL y
+APIFY_ALERTAS_TOKEN como secretos (`.github/workflows/salud.yml`).
 
 Con `--avisar` manda el resultado al equipo por el webhook de búsquedas (ruta `salud` del escenario de Make, que lo
 reenvía a MAKE_EQUIPO_EMAIL). Escribe cuando la lista de problemas cambia, la recuerda cada 7 días mientras siga
@@ -37,6 +40,11 @@ MAX_STALE_PCT = 50  # más de esta proporción de avisos vigentes sin ver hace 2
 REMIND_DAYS = 7  # mientras los problemas sigan iguales, se recuerdan cada tantos días
 ALERT_GRACE_HOURS = 24  # margen sobre la frecuencia del escenario de alertas antes de avisar que no terminó bien
 MAKE_SUCCESS = 1  # estado de una ejecución que terminó bien en el registro de Make (3 es error)
+MAKE_CREDITS = 1000  # créditos por mes del plan Free de Make
+CAPACITY_PCT = 80  # se avisa al llegar a esta proporción de un tope
+# Make corre el Actor en modo sincrónico: Apify corta esa espera a los 300 s (el Actor sigue, marca los avisos como
+# vistos y Make nunca lee el resultado) y Make Free corta la ejecución entera a los 5 minutos.
+MAX_RUN_S = 240
 
 
 def _when(text):
@@ -152,15 +160,60 @@ def check_blueprints(found):
     return problems
 
 
+def check_credits(used):
+    """`used`: créditos de Make gastados en los últimos 30 días, sumando todos los escenarios."""
+    if used * 100 < CAPACITY_PCT * MAKE_CREDITS:
+        return []
+    return [f'Make gastó {used:.0f} de los {MAKE_CREDITS} créditos del plan Free en los últimos 30 días. Cada corrida '
+            'de alertas gasta 5 más 3 por búsqueda con avisos y 1 por aviso: pasá al plan Core o bajá la frecuencia '
+            '(docs/PERFORMANCE.md, Capacity Model).']
+
+
+def check_duration(logs):
+    """`logs`: registro del escenario de alertas. Avisa si la última ejecución terminada pasó MAX_RUN_S."""
+    ends = [log for log in logs if log.get('eventType') == 'EXECUTION_END' and log.get('duration')]
+    last = max(ends, key=lambda log: log['timestamp'], default=None)
+    if not last or last['duration'] <= MAX_RUN_S * 1000:
+        return []
+    return [f"La corrida de alertas del {_when(last['timestamp']):%d/%m %H:%M} UTC tardó {last['duration'] // 1000} s. "
+            'A los 300 s Apify corta la espera de Make y esas alertas se pierden: bajá maxAvisosPorSitio en '
+            'make_escenarios.py o revisá qué sitio se demora.']
+
+
+def check_searches(count):
+    """`count`: búsquedas que recibió la última corrida del Actor. Avisa cerca del tope que leen Make y el Actor."""
+    from precio_entorno.actor_alertas import MAX_SEARCHES
+    if count is None or count * 100 < CAPACITY_PCT * MAX_SEARCHES:
+        return []
+    return [f'Hay {count} búsquedas activas y Make y el Actor leen como máximo {MAX_SEARCHES}: las que pasen ese '
+            'número no van a recibir alertas, sin ningún error. Hay que rediseñar el circuito (docs/PERFORMANCE.md, '
+            'Capacity Model).']
+
+
+def search_problems():
+    """Cuenta las búsquedas activas en la última corrida del Actor (Make no las expone sin acceso a Sheets)."""
+    from precio_entorno.apify_alertas import last_searches, token
+    from precio_entorno.apify_analytics import Apify
+    key = token()
+    if not key:
+        return ['No se pudo contar las búsquedas activas: falta APIFY_ALERTAS_TOKEN.']
+    try:
+        return check_searches(last_searches(Apify(key)))
+    except (SystemExit, OSError, ValueError, KeyError) as error:
+        return [f'No se pudo consultar Apify: {error}']
+
+
 def make_problems(now=None):
     try:
-        from precio_entorno.make_escenarios import NAMES, execution_logs, scenarios
+        from precio_entorno.make_escenarios import NAMES, credits, execution_logs, scenarios
         found = scenarios()
         problems = check_make(found)
         alerts = found.get(NAMES['alertas'])
         if alerts and alerts.get('isActive') and not alerts.get('isinvalid'):
-            problems += check_alert_runs(execution_logs(alerts['id']), now or datetime.now(timezone.utc))
-        return problems + check_blueprints(found)
+            logs = execution_logs(alerts['id'])
+            problems += check_alert_runs(logs, now or datetime.now(timezone.utc)) + check_duration(logs)
+        problems += check_credits(sum(credits(s['id']) for s in found.values()))
+        return problems + check_blueprints(found) + search_problems()
     except (SystemExit, OSError, ValueError, KeyError) as error:
         return [f'No se pudo consultar Make: {error}']
 

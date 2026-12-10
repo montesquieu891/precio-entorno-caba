@@ -67,7 +67,14 @@ No se cubrió en esta pasada.
 
 ## Data & Storage Decisions
 
-No se cubrió en esta pasada; queda para la fase 6. Ver arquitectura.md §5.
+Lo de la fase 5 (9/12/2026). El modelo de datos completo queda para la fase 6; ver arquitectura.md §5.
+
+| Dato | Dónde vive | Escala hasta | Después |
+|---|---|---|---|
+| Avisos, comparables y capas | SQLite de solo lectura, copiado a `/tmp` en cada instancia de Vercel (unos 60 MB) | Holgado: lecturas de 5 a 75 ms; solo crece con la captura, no con usuarios | Sin cambios previstos |
+| Búsquedas con alerta por correo | Hoja «Búsquedas» de Google Sheets, que leen Make y el Actor | 200 búsquedas activas: el mismo tope en la búsqueda de Sheets y en `actor_alertas.MAX_SEARCHES` (una sola fuente). `salud.py` avisa con 160 | Una base con escritura (fase 6) y el envío de correos fuera de Make (PERFORMANCE.md, Capacity Model) |
+| Búsquedas de «mis búsquedas» en la web | SQLite en `/tmp` de la instancia | Se pierden al reciclarse la instancia (TECH-DEBT D5) | Fase 6 |
+| IDs de avisos ya vistos | Almacén con nombre del Actor en Apify, uno por operación | Crece con los avisos, no con las búsquedas | Sin cambios previstos |
 
 ## Decision Log
 
@@ -78,4 +85,6 @@ No se cubrió en esta pasada; queda para la fase 6. Ver arquitectura.md §5.
 | 2026-12-08 | Ningún proveedor se envuelve detrás de una interfaz propia en esta pasada | Make, Apify y scrapling ya están en un módulo cada uno; una interfaz no agrega nada con un solo uso | Un puerto `Notificador` para Make |
 | 2026-12-08 | Un valor que vive en dos archivos tiene una sola fuente o una prueba que compara los dos lados | Es la causa raíz de D1 | Revisarlo a mano en cada PR |
 | 2026-12-08 | `Contexto` se parte en tres recursos (`Capas`, `Bases`, `Delitos`) en `servidor/recursos.py` | Una caché compartida cuyas claves leían otros módulos; cada recurso tiene su propia regla de renovación | Dejarlo entero y solo documentarlo |
+| 2026-12-09 | Capacidad: se vigila con alarmas al 80 % de cada tope y no se rediseña antes de tener usuarios | El primer tope (Make Free) llega con unas 30 búsquedas y hoy hay 2; el rediseño para 1.000 cambia Make, Sheets y el correo | Preparar ahora el envío de correos en un solo paso, sin activarlo |
+| 2026-12-09 | El tope de 200 búsquedas tiene una sola fuente: `actor_alertas.MAX_SEARCHES`, que usa también el blueprint de Make | Era el mismo número escrito en dos archivos (el patrón de D1), y pasarlo en uno solo dejaba búsquedas sin alertas en silencio | Una prueba que compare los dos números |
 | 2026-12-08 | V1 se acepta: el producto importa la inferencia desde `actores/analytics/src` | Es la única fuente del modelo, el artefacto tiene que vivir ahí (C5) y el módulo es estable | Mover la inferencia al paquete: arriesga C5 y la nota 8/8 del Actor de analytics |

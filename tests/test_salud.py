@@ -77,6 +77,33 @@ class MakeTests(unittest.TestCase):
         only_errors = [{'eventType': 'EXECUTION_END', 'status': 3, 'timestamp': '2026-12-07T16:11:23.739Z'}]
         self.assertIn('en las últimas 1 entradas', salud.check_alert_runs(only_errors, now)[0])
 
+    def test_capacity_warns_at_80_percent_of_each_limit(self):
+        # Créditos de Make en 30 días: 94 el 9/12/2026; el plan Free da 1.000.
+        self.assertEqual(salud.check_credits(94), [])
+        self.assertEqual(salud.check_credits(799.99), [])
+        self.assertIn('800 de los 1000 créditos', salud.check_credits(800)[0])
+        # Búsquedas activas: Make y el Actor leen hasta 200.
+        self.assertEqual(salud.check_searches(None), [])
+        self.assertEqual(salud.check_searches(159), [])
+        self.assertIn('Hay 160 búsquedas activas', salud.check_searches(160)[0])
+
+    def test_alert_run_duration_stays_under_the_sync_wait(self):
+        # Duraciones en milisegundos, como las da Make. Cuenta solo la última ejecución terminada.
+        logs = [{'eventType': 'EXECUTION_END', 'status': 1, 'timestamp': '2026-12-08T18:15:08Z', 'duration': 75711},
+                {'eventType': 'MODIFY', 'timestamp': '2026-12-08T18:10:00Z'},
+                {'eventType': 'EXECUTION_END', 'status': 1, 'timestamp': '2026-12-08T18:04:00Z', 'duration': 250000}]
+        self.assertEqual(salud.check_duration(logs), [])
+        self.assertEqual(salud.check_duration([]), [])
+        slow = salud.check_duration(logs[1:])
+        self.assertIn('del 08/12 18:04 UTC tardó 250 s', slow[0])
+
+    def test_search_count_needs_the_actor_token(self):
+        with patch('precio_entorno.apify_alertas.token', return_value=None):
+            self.assertIn('falta APIFY_ALERTAS_TOKEN', salud.search_problems()[0])
+        with patch('precio_entorno.apify_alertas.token', return_value='t'), \
+                patch('precio_entorno.apify_alertas.last_searches', return_value=180):
+            self.assertIn('Hay 180 búsquedas activas', salud.search_problems()[0])
+
     def test_blueprints_published_in_make_must_match_the_generator(self):
         hook = {'id': 1, 'url': WEBHOOK_MAKE}
         found = {NAMES['busquedas']: {'id': 10}, NAMES['alertas']: {'id': 20}}
