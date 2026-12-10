@@ -1,6 +1,8 @@
 # Evaluación del modelo · Metodología
 
-Para la entrega actual, consultar la [comparación principal de cinco familias auditada](../reports/benchmark-auditado/resultados.md), su [fundamentación matemática](memoria-matematica.md) y la [matriz de experimentos](auditoria-estadistica.md). Este documento conserva las evaluaciones históricas de seis familias y de aporte del entorno; no mezclar sus cifras con otros protocolos.
+**Vigente desde el 10/12/2026:** [protocolo único y ciclo de reentrenamiento](modelo-protocolo-unico.md), con un solo MAE por modelo, la alerta contra falsas gangas y el [diccionario de variables](diccionario-modelo.md). Las cifras de abajo son históricas.
+
+Para la entrega anterior, consultar la [comparación principal de cinco familias auditada](../reports/benchmark-auditado/resultados.md), su [fundamentación matemática](memoria-matematica.md) y la [matriz de experimentos](auditoria-estadistica.md). Este documento conserva las evaluaciones históricas de seis familias y de aporte del entorno; no mezclar sus cifras con otros protocolos.
 
 Este documento responde la pregunta analítica del capstone: ¿la información sobre delitos registrados mejora la predicción del **precio publicado por m² cubierto**, frente a un modelo que solo usa características inmobiliarias y ubicación?
 

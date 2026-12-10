@@ -59,12 +59,16 @@ El detalle de cada módulo, el código del Actor y cómo publicarlo están en [P
 precio-entorno-caba/
 ├── actores/analytics/             # Actor de Apify de analytics, una carpeta cerrada
 │   ├── main.py                    # Solo orquesta: get_input → src/etapas → push_data
-│   ├── src/                       # etapas, limpieza (ETL), entrada, eda, inferencia, negocio
+│   ├── src/                       # etapas, limpieza (ETL), entrada, entorno, eda, inferencia, negocio
 │   │   ├── modelo/                # modelo.joblib y evaluacion.json ya entrenados (versionados)
 │   │   └── referencias/           # Delitos por barrio, resumidos del archivo oficial
 │   └── .actor/                    # actor.json, input_schema.json, Dockerfile, requirements.txt
 ├── entrenamiento/                 # Todo lo que ajusta modelos (.fit); nunca entra a un Actor
-│   ├── entrenar.py                # Entrena el modelo operativo y guarda el artefacto con su huella
+│   ├── dataset.py                 # Dataset desde la base: una fila por aviso, precio de primera vista
+│   ├── evaluar.py                 # Protocolo único: CV anidada agrupada y prueba hacia adelante
+│   ├── entrenar.py                # Reajusta el procedimiento y guarda el artefacto con su huella
+│   ├── ablacion.py                # Ablación por grupos de variables y variables candidatas
+│   ├── ciclo.py                   # Reentrenamiento por tirada con compuerta campeón/retador
 │   ├── modelo.py                  # Dataset del modelo y referencia por comparables
 │   ├── comparar_modelos.py        # Seis modelos con la misma partición
 │   └── benchmark_inmobiliario.py  # Benchmark auditado de cinco familias

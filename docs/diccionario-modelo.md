@@ -1,0 +1,58 @@
+# Diccionario de variables del modelo de precios publicados
+
+Datos: `data/processed/dataset-base/dataset_modelo.csv`, armado con `python -m entrenamiento.dataset` desde la base de
+venta. Tiene una fila por aviso y 7.834 avisos en USD (al 10/12/2026). El objetivo es **USD por m² cubierto de la
+primera publicación vista**. Es un precio de publicación, no un precio de cierre ni una tasación.
+
+La columna «¿Aporta?» sale de la ablación por grupos (`reports/modelo/ablacion.json`, `python -m
+entrenamiento.ablacion`). Para cada grupo se quita ese grupo y se mide el ΔMAE fuera de pliegue, con un IC del 95 %
+por bootstrap de grupos. «Sí» quiere decir que sin el grupo el error sube y que el intervalo excluye el 0.
+
+## Objetivo y claves
+
+| Columna | Tipo | Faltantes | Por qué la uso |
+|---|---|---|---|
+| `precio_m2` | número (USD/m²) | 0 % | Es lo que el modelo predice. Por m² y no en total, para comparar propiedades de distinto tamaño. Precio de la primera vista: la alerta mira avisos nuevos, y un aviso que sigue publicado semanas suele estar caro (sesgo de supervivencia). |
+| `id` | texto `fuente:id` | 0 % | Identifica el aviso. No es variable del modelo. |
+| `grupo` | texto | 0 % | Mismo inmueble publicado en varias fuentes. No es variable: hace que las copias queden del mismo lado de cada partición y que los IC remuestreen el inmueble entero. |
+| `entrena` | sí/no | 0 % | Falso si el aviso tiene un probable error de carga. Ese aviso se mide, pero no se ajusta (ver «Outliers» en `docs/modelo-protocolo-unico.md`). |
+| `origen_captura` | stock / incremental / importación | 0 % | Separa los avisos nuevos en el mercado (incremental) del stock viejo. Define la prueba hacia adelante. No es variable del modelo (ver la candidata `origen_nuevo`). |
+
+## Variables del modelo
+
+| Variable | Grupo | Tipo | Faltantes | Transformación | Por qué la uso |
+|---|---|---|---|---|---|
+| `covered_area` | estructura | m² | 0 % | ninguna | El precio por m² baja con la superficie (economías de escala en la publicación). Es la variable más fuerte dentro del barrio. |
+| `total_area_m2` | estructura | m² | 2 % | NaN si falta (el HGB lo trata nativamente) | Un balcón, una terraza o un patio suman metros que no son cubiertos. La relación cubierta/total separa esas propiedades. |
+| `rooms` | estructura | entero | 0 % | ninguna | Distribución: a igual superficie, más ambientes es otro producto. También define los comparables de la referencia. |
+| `neighborhood` | ubicación | categoría (48) | 0 % | codificación ordinal dentro del pipeline; barrio nuevo → faltante | Nivel de precio del barrio. Es la ubicación que cualquier persona entiende y la que usa la búsqueda guardada. |
+| `latitude`, `longitude` | ubicación | grados | 6 % | NaN sin pin publicado | Ubicación fina dentro del barrio: los límites de barrio no son límites de precio. La ablación muestra si repiten lo que ya dice el barrio. |
+| `dist_transporte_m` | entorno | metros | 6 % | calculada desde el pin con los puntos guardados en el artefacto | Cercanía al subte y al tren, que es el servicio que más pesa al elegir dónde vivir sin auto. |
+| `dist_parque_m` | entorno | metros | 6 % | ídem | Espacio verde cercano (plazas y parques de BA Data). |
+| `dist_hospital_m` | entorno | metros | 6 % | ídem | Acceso a salud. También alimenta el filtro «Tengo que ir seguido a un lugar». |
+| `gastronomia_500m` | entorno | conteo | 6 % | ídem | Actividad comercial del entorno: restaurantes, cafés y bares de OpenStreetMap a 500 m. |
+| `escuelas_500m` | entorno | conteo | 6 % | ídem | Escuelas a 500 m, una necesidad de las familias. |
+| `age_years` | edificio | años | 30 % | 0 de Zonaprop → NaN, salvo que la descripción diga «a estrenar» (475 avisos) | Fue la variable más fuerte dentro del barrio en el EDA (rho −0,51). Zonaprop usa 0 por defecto, y tomarlo como «a estrenar» sesgaba el efecto. |
+| `garages` | edificio | entero | 43 % | NaN si no se informa | Una cochera incluida sube el precio total. Sin ella, ese valor se carga al m². |
+| `new_build` … `rear_facing` (9) | rasgos de la descripción | 1 lo menciona / 0 no | 40 % | NaN sin texto | A estrenar, para reciclar, apto crédito, balcón, terraza, patio, amenities, luminoso, contrafrente: lo que el aviso dice y los campos estructurados no tienen. |
+| `ratio_cubierta` | estructura | cociente | 2 % | cubierta / total, calculada igual al entrenar y al predecir (`entrada.DERIVED`) | Explicita la relación que el árbol tenía que aprender cruzando dos variables. Entró por la ablación: ΔMAE −8,5 [−12,6; −4,5]. |
+
+**Qué no entra, y por qué:**
+- **Fuente del aviso (`agency`).** Estaba como control. Quitarla no cambia el error: ΔMAE −0,8 [−2,8; 1,1]. Salió
+  con la misma regla que se aplica a las candidatas. El error por fuente se sigue informando.
+- **Delitos registrados.** Con cruce por barrio no superan al placebo (`docs/modelo.md`). Se muestran como contexto,
+  con su período y unidad geográfica, pero no entran al modelo.
+- **Expensas, estado y piso.** Faltan en la mayoría de las fuentes (el piso se informa en ~1 % de los avisos).
+- **Contactos del anunciante.** Nunca se guardan.
+
+## Variables candidatas evaluadas
+
+Cada candidata entra solo si su ΔMAE tiene un intervalo que excluye el 0. Los resultados están en
+`reports/modelo/ablacion.json`.
+
+| Candidata | Definición | Por qué se probó |
+|---|---|---|
+| `m2_por_ambiente` | cubierta / ambientes | Ambientes chicos o grandes a igual superficie. ΔMAE −2,3 [−4,8; 0,2]: no entra. |
+| `origen_nuevo` | aviso incremental (nuevo en el mercado) o no | La prueba hacia adelante mostró que el modelo subestima los avisos nuevos (sesgo mediano −186 USD/m²): el precio de entrada al mercado es más alto que el del stock. ΔMAE −0,6 [−2,0; 0,9] y no corrige el sesgo: no entra. |
+
+El logaritmo del área no se probó: un árbol de decisión es invariante a transformaciones monótonas de una variable.
