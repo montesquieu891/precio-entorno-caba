@@ -45,9 +45,9 @@ Estimación de la fase 5 (9/12/2026), con los consumos medidos en Make y Apify. 
 | Tope | Valor | Qué pasa al llegar |
 |---|---|---|
 | Créditos de Make Free | 1.000 por mes | Make deja de correr los escenarios hasta el mes siguiente |
-| Espera sincrónica de Apify | 300 s | Make recibe un error y no lee el resultado. El Actor termina igual y marca los avisos como vistos, así que esas alertas se pierden (TECH-DEBT D8) |
+| Espera sincrónica de Apify | 300 s | Make recibe un error y no lee el resultado. **Desde la fase 6** el Actor corta la captura a los 180 s (`actor_alertas.CAPTURE_BUDGET_S`): el sitio que no llegó queda detenido, sus avisos no se marcan vistos y salen en la corrida siguiente. Las alertas se demoran en vez de perderse (TECH-DEBT D8). Entra en vigor cuando se reconstruye el Actor |
 | Ejecución en Make Free | 5 min | Make corta la corrida con los correos a medio mandar |
-| Búsquedas por corrida | 200 (`actor_alertas.MAX_SEARCHES`, el mismo número en la búsqueda de Sheets de Make) | Sheets devuelve las primeras 200 y el resto queda sin alertas, sin ningún error |
+| Búsquedas por corrida | 200 (`actor_alertas.MAX_SEARCHES`, el mismo número en la búsqueda de Sheets de Make) | Sheets devuelve las primeras 200 y el resto queda sin alertas, sin ningún error. Es un resguardo propio, no un límite de Sheets: se sube al pasar a Make Core (ARCHITECTURE.md, Data & Storage Decisions) |
 | Correos por día desde Gmail | unos 500 en una cuenta personal | Gmail rechaza los envíos y Make avisa al equipo por cada uno (bulkhead de la fase 7) |
 | Vercel Hobby | 1 M de invocaciones, 4 h de CPU activa y 100 GB de transferencia por mes; **solo uso no comercial** | Se suspende la función hasta el mes siguiente |
 
@@ -59,7 +59,7 @@ Estimación de la fase 5 (9/12/2026), con los consumos medidos en Make y Apify. 
 | ~30 | ~1.000 | Holgada | **Primer cuello de botella:** pasar a Make Core (10.000 créditos, unos USD 10 a 16 por mes) o bajar la frecuencia. La alarma salta en 800 |
 | 100 | ~3.600 | Holgada | Make Core. Una corrida con 30 correos y 90 filas se acerca a los 5 min de Make Free; con Core, el corte sube a 40 min |
 | 160–200 | ~5.000–6.000 | Holgada | **Salta la alarma del tope de 200.** Rediseñar antes de llegar |
-| 1.000 | ~27.000 | ~160.000 visitas por mes entran en Hobby | Rediseño: el Actor arma y manda los correos en un solo paso con un servicio de correo transaccional, y las búsquedas pasan de Sheets a una base (fase 6). Si se cobra, Vercel Pro |
+| 1.000 | ~27.000 | ~160.000 visitas por mes entran en Hobby | Rediseño: el Actor arma y manda los correos en un solo paso con un servicio de correo transaccional. Recién ahí conviene revisar si las búsquedas siguen en Sheets (fase 6: el almacén no es el cuello de botella). Si se cobra, Vercel Pro |
 
 **Web:** no es un cuello de botella en ningún escenario. Con poco tráfico, casi toda visita cae en un arranque en frío (4,7 s, dentro del límite). Más usuarios lo mejoran, porque las instancias siguen tibias. No hace falta caché ni cambio de región.
 
@@ -93,4 +93,6 @@ for p in ['/api/estado', '/api/barrios', '/api/barrios/Caballito/avisos', '/api/
 
 | Change | Before | After | Verdict (keep/revert) | Date |
 |---|---|---|---|---|
+| Plazo de captura de 180 s en el Actor de alertas (D8) | Una corrida que pasaba los 300 s perdía sus alertas: Make no leía el dataset y los avisos ya estaban vistos | El sitio que no llega se detiene y sus avisos salen en la corrida siguiente; probado con un plazo vencido (`test_actor_alertas.py`). En producción, cuando se reconstruya el Actor | Keep | 2026-12-10 |
+| «Mis búsquedas» en el navegador en la web publicada (D5) | Tabla compartida por todos los visitantes de una instancia, perdida al reciclarse | Ninguna escritura en Vercel; `/api/busquedas/coincidencias` reusa la lectura en caché de los avisos (una consulta por cambio de base) | Keep | 2026-12-10 |
 | Alarmas de capacidad en `salud.py`: créditos de Make, duración de la corrida y búsquedas activas, al 80 % de cada tope | Los topes no estaban medidos, y la duración tenía un límite de 10 min que la plataforma no admite | 94 de 800 créditos, 76 s de 240 y 2 de 160 búsquedas (9/12/2026, en vivo) | Keep | 2026-12-09 |
