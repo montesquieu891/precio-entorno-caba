@@ -46,6 +46,7 @@ Plan de la revisión de arquitectura de largo plazo de Lüga. Lo arma y lo manti
 | 6 | ddia-systems | done | ARCHITECTURE.md, PERFORMANCE.md, TECH-DEBT.md | 2026-12-10 |
 | 7 | release-it | done | RELIABILITY.md | 2026-12-08 |
 | 8 | pragmatic-programmer | done | PERFORMANCE.md, TECH-DEBT.md, TESTING.md, RELIABILITY.md | 2026-12-09 |
+| Cierre | architecture-optimization | done | PERFORMANCE.md, ARCHITECTURE.md, RELIABILITY.md, TECH-DEBT.md | 2026-12-10 |
 Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reason> · skipped: <reason>
 
 ## Key Decisions
@@ -76,15 +77,17 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-09 | 8 | El sitio de Vercel es público también en modo real desde el 8/12, por decisión del usuario. Se corrigió `despliegue-vercel.md`. | La auditoría lo encontró abierto y el documento decía lo contrario. |
 | 2026-12-09 | 5 | Modelo de capacidad en PERFORMANCE.md. El primer cuello de botella son los créditos de Make Free, con unas 30 búsquedas; hay un tope fijo de 200; la web no limita en ningún escenario. Se agregan tres alarmas a `salud.py` al 80 % de cada tope (créditos, duración y búsquedas). Lo de 100 y 1.000 búsquedas solo se documenta. Puntaje de 5 a 9/10. | Las preguntas que fallaban eran requisitos, estimación y estrategia de datos. La redundancia (Make, Gmail y una sola cuenta) queda aceptada. |
 | 2026-12-10 | 6 | Cada dato tiene su fuente de verdad documentada (ARCHITECTURE.md, Data & Storage Decisions). En la web publicada, «mis búsquedas» pasa al navegador (D5). La hoja de Make sigue siendo la fuente de las alertas por correo y el 200 se sube con Make Core. El Actor tiene un plazo de captura de 180 s (D8). Puntaje de 5,7 a 8,5/10. | Fallaban tres preguntas: una copia que se escribía sin estrategia de réplica (la de Vercel), la fuente de verdad mezclada con datos derivados, y la falla no probada (D8). Sigue sin probarse en producción el corte por plazo. |
+| 2026-12-10 | Cierre | Lista de salida revisada. Se cumple salvo un punto: la lista de avisos de un barrio no tiene tope, y con el filtro más amplio de Palermo (522 avisos) tardaba 0,78 s en Vercel. Se optimiza sin cambiar el resultado: índice de parecidos por ambientes y superficie, comparación guardada por aviso y todos los puntos ubicados de una vez. En local baja de 553 a 101 ms. No se pagina. | Lo eligió el usuario. El tamaño de la lista lo pone el catálogo (unos 700 avisos por barrio como máximo), no la cantidad de usuarios. Paginar cambiaba la API y la interfaz. |
+| 2026-12-10 | Cierre | Recorrido cerrado. Lo abierto pasa a TECH-DEBT.md y PERFORMANCE.md. La corrida de alertas del 10/12 la verifica una tarea programada a las 15:30. Si hace falta otro recorrido, se sugiere `remove-technical-debt` para D3 y D4. | La lista de salida de la skill pide que nada quede solo en el plan. |
 | 2026-12-09 | 5 | El límite de duración de la corrida de alertas baja de 10 min a 240 s. Una corrida que pasa los 300 s pierde sus alertas: queda como TECH-DEBT D8. | Make espera al Actor en modo sincrónico, y Apify corta esa espera a los 300 s. |
 
 ## Next Actions
 - [x] Confirmar el plan de fases con el usuario (8/12/2026: confirmado; rama `arquitectura-largo-plazo`).
 - [x] Fase 1: flujos fijados y línea de base medida (8/12/2026).
 - [x] D1: escenario «Alertas con Apify» arreglado y activo (8/12/2026). Tenía cuatro fallas encadenadas; ver TECH-DEBT, «D1: causas y arreglo».
-- [ ] Verificar que la corrida programada del 10/12/2026 termine bien en Make y en Apify (usuario o Claude, 10/12/2026).
+- [ ] Verificar que la corrida programada del 10/12/2026 termine bien en Make y en Apify. La lee la tarea programada `verificar-alertas-lugga-20261210` (10/12, 15:30, sin cambiar nada). Pasa a TECH-DEBT D8.
 - [x] Fase 2 (clean-architecture): dependencias mapeadas, violaciones en ARCHITECTURE.md y contratos entre archivos con prueba (8/12/2026).
-- [ ] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (Claude, al integrar; baja).
+- [x] Reconstruir el Actor de alertas cuando se integre la rama: la imagen nueva copia `alertas.py` en vez de `make_webhook.py` (10/12/2026: build 0.1.9).
 - [x] Que `salud.py` compare los blueprints publicados en Make con `make_escenarios.py` (9/12/2026: búsquedas, 13 módulos, y alertas, 14, sin diferencias).
 - [x] Fase 3 (software-design-philosophy): monedas, `money` y `Contexto` consolidados; V1 aceptada (8/12/2026).
 - [x] Fase 4 (refactoring-patterns): `run`, `update` y `renderLeyenda` refactorizadas, y piso de cobertura en la CI (8/12/2026).
@@ -96,5 +99,8 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 - [x] Fase 5 (system-design): modelo de capacidad, alarmas de créditos, duración y búsquedas en `salud.py`, y tope de 200 con una sola fuente (9/12/2026).
 - [x] Cargar el secreto `APIFY_ALERTAS_TOKEN` (el token de la cuenta 4 de Apify) para que `salud.yml` cuente las búsquedas activas (10/12/2026).
 - [x] Fase 6 (ddia-systems): fuentes de verdad, D5 y D8 resueltos en el código, Sheets confirmado como almacén (10/12/2026).
-- [ ] Reconstruir el Actor de alertas en la cuenta 4 (`python -m precio_entorno.apify_alertas subir --account 4`) para que entre en vigor el plazo de 180 s (usuario da el OK; media).
-- [ ] Desplegar en Vercel (`python scripts/preparar_vercel.py --desplegar`) para que «mis búsquedas» pase al navegador y el paquete deje de llevar las búsquedas locales (usuario da el OK; media).
+- [x] Reconstruir el Actor de alertas en la cuenta 4 (`python -m precio_entorno.apify_alertas subir --account 4`) para que entre en vigor el plazo de 180 s (10/12/2026: build 0.1.9, SUCCEEDED).
+- [x] Desplegar en Vercel (`python scripts/preparar_vercel.py --desplegar`) para que «mis búsquedas» pase al navegador y el paquete deje de llevar las búsquedas locales (10/12/2026: verificado en vivo).
+- [x] Cierre del recorrido (10/12/2026): lista de salida revisada y lista de avisos de un barrio optimizada. Lo abierto quedó en TECH-DEBT.md (D3, D4, D6, D7, D8) y en RELIABILITY.md (recortar los vistos).
+- [ ] Desplegar el cierre en Vercel y medir el peor caso de la lista de avisos en producción (usuario da el OK).
+- [ ] Cerrar el PR #60, que sigue abierto (usuario).

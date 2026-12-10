@@ -38,7 +38,7 @@ Los más estables (Ca alto, Ce bajo): `importing` (Ca 23, I 0,04), `store` (Ca 9
 | V2 | Dominio de las alertas dentro del cliente HTTP de Make; el Actor llevaba ese cliente en su imagen | `make_webhook.py` | `alertas.py` sin red ni proveedor; el Actor ya no copia `make_webhook` | **Hecho** (`db29f20`, `a9a1ae1`) |
 | V3 | Casos de uso que lanzan `HTTPException` y declaran `Query` de FastAPI (22 líneas) | `servidor/{barrios,busquedas,contexto,delitos,mapa,movilidad}.py` | Errores propios del dominio y un solo traductor a HTTP en `aplicacion` | Anotado: baja. FastAPI no se va a cambiar; mejora el diseño, no un riesgo |
 | V4 | Un módulo que conoce todo: Ce 12, I 0,63 | `servidor/contexto.py` | `servidor/recursos.py` con `Capas`, `Bases` y `Delitos`; `Contexto` queda como raíz de composición | **Hecho** (`9761f80`) |
-| V5 | La web arrastra al arrancar `radar`, `radar_clasificar`, `entorno` (matplotlib) y `badata_poi` | clausura de `vercel_app` | Medir primero cuánto pesa en el arranque en frío | Anotado: fase 5 (sin medición no se toca) |
+| V5 | La web arrastra al arrancar `radar`, `radar_clasificar`, `entorno` (matplotlib) y `badata_poi` | clausura de `vercel_app` | Medir primero cuánto pesa en el arranque en frío | **Cerrada sin cambio** (fase 5): medido, el arranque en frío entra en su límite (PERFORMANCE.md, Profile Findings) |
 | V6 | `money` repetida con otra firma (sin moneda por defecto) | `panel/sesion.py` y `alertas.py` | Que el panel use `alertas.money` | **Hecho** (`ededbc9`) |
 
 ### Contratos entre archivos
@@ -82,6 +82,10 @@ Fases 5 y 6 (9 y 10/12/2026). Cada dato tiene una sola fuente de verdad, la que 
 - **Alertas «al menos una vez».** El Actor publica antes de marcar vistos. Si un paso falla entre los dos, la alerta se repite y no se pierde. Desde la fase 6, el Actor tampoco pierde alertas cuando tarda: corta la captura a los 180 s y lo que no llegó a capturar sale en la corrida siguiente (TECH-DEBT D8).
 - **La copia de Vercel no se escribe.** Antes era una copia que se escribía por instancia, sin juntar nada después (D5). Ahora la web publicada no escribe en ella.
 
+**Transacciones y listas (cierre, 10/12/2026):**
+- SQLite deja escribir de a una escritura por base. Cada escritura de `store` empieza con `BEGIN IMMEDIATE`: toma el lock de escritura al empezar, y no a mitad de la transacción, donde podría chocar con otra escritura. Las lecturas ven la última escritura confirmada.
+- La lista de avisos de un barrio no se pagina. Su tamaño lo pone el catálogo (unos 700 avisos vigentes por barrio como máximo, en Palermo), no la cantidad de usuarios. Con el filtro más amplio pesa 448 KB, y 30 KB comprimida. La comparación de cada aviso se guarda en `Bases` hasta que se renueva la vigencia.
+
 ## Decision Log
 
 | Date | Decision | Why | Alternatives rejected |
@@ -94,6 +98,7 @@ Fases 5 y 6 (9 y 10/12/2026). Cada dato tiene una sola fuente de verdad, la que 
 | 2026-12-10 | En la web publicada, «mis búsquedas» se guarda en el navegador y el servidor solo calcula los avisos que encajan | Una instancia de Vercel la comparten todos los visitantes: cualquiera veía y podía borrar las búsquedas de otros, y la lista se vaciaba al reciclarse (D5) | Una base gratis externa (Turso, Supabase o Neon): suma otra cuenta, otra credencial y otro punto de integración, y obliga a identificar a cada persona |
 | 2026-12-10 | La hoja «Búsquedas» de Make sigue siendo la fuente de las alertas por correo. El tope de 200 se sube con Make Core | El almacén no es el cuello de botella: los créditos y los correos llegan antes | Pasar ya a una base: no resuelve un límite real y suma un proveedor |
 | 2026-12-10 | El Actor de alertas tiene un plazo de captura de 180 s; la línea de base no tiene plazo | Make deja de esperar a los 300 s y las alertas de esa corrida se perdían (D8). Con el plazo se demoran una corrida | Un acuse de Make (+1 crédito por corrida y un cambio de escenario); correr el Actor sin esperarlo (necesita un tercer escenario activo y Make Free permite 2) |
+| 2026-12-10 | La lista de avisos de un barrio se optimiza y no se pagina. La comparación de cada aviso se guarda en `Bases` hasta que cambia la base | No depende del filtro del pedido, y `Bases` ya sabe cuándo cambia la base. Con el filtro más amplio de Palermo, la ruta pasaba el límite de 0,5 s | Paginar la API y la interfaz; aceptarlo y solo documentarlo |
 | 2026-12-09 | Capacidad: se vigila con alarmas al 80 % de cada tope y no se rediseña antes de tener usuarios | El primer tope (Make Free) llega con unas 30 búsquedas y hoy hay 2; el rediseño para 1.000 cambia Make, Sheets y el correo | Preparar ahora el envío de correos en un solo paso, sin activarlo |
 | 2026-12-09 | El tope de 200 búsquedas tiene una sola fuente: `actor_alertas.MAX_SEARCHES`, que usa también el blueprint de Make | Era el mismo número escrito en dos archivos (el patrón de D1), y pasarlo en uno solo dejaba búsquedas sin alertas en silencio | Una prueba que compare los dos números |
 | 2026-12-08 | V1 se acepta: el producto importa la inferencia desde `actores/analytics/src` | Es la única fuente del modelo, el artefacto tiene que vivir ahí (C5) y el módulo es estable | Mover la inferencia al paquete: arriesga C5 y la nota 8/8 del Actor de analytics |
