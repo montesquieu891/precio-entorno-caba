@@ -12,7 +12,7 @@ Informes que respaldan este documento:
 
 | Pedido de la devolución | Dónde se responde |
 |---|---|
-| Un solo MAE por modelo, con el mismo protocolo | §2 |
+| Un solo MAE por modelo, con el mismo protocolo | §2 (comparación con el modelo anterior en §2.4) |
 | MAE por fuente y con campos completos contra básicos | §2.2 |
 | Qué error es peor para la alerta, y medirlo | §1 y §4 |
 | Diccionario con «por qué la uso»; ¿lat, lon y barrio repiten lo mismo? | diccionario y §3 |
@@ -129,6 +129,33 @@ de ser del ciclo (§5). Es la cifra que hay que comunicar como «error esperable
 por celdas de ~1 km). Hay 114 USD/m² de optimismo por tener vecinos parecidos en el entrenamiento. En el uso real casi
 siempre los hay, así que el número por inmueble es el pertinente. El espacial es la cota pesimista para una zona
 sin avisos.
+
+### 2.4 ¿Mejor o peor que el modelo anterior?
+
+**Mejor, pero menos de lo que sugiere pasar de 402,6 a 379,5.** Esos números no se pueden restar: salen de datos
+distintos (capturas del 7 al 9/11 contra 7.834 avisos de la base, con más fuentes) y de protocolos distintos (una
+elección entre 10 combinaciones sobre las mismas predicciones, o una sola partición 80/20).
+
+La única comparación justa es poner los dos modelos a predecir **los mismos avisos nuevos** (§5, primer ciclo):
+
+| | MAE en 368 avisos nuevos |
+|---|---|
+| Modelo publicado (`1d4013af`, 18/11) | 623,8 |
+| Modelo nuevo (procedimiento de este documento) | 598,5 |
+| ΔMAE | −25,3 [−58,3; 8,1] |
+
+Se equivoca un 4 % menos, pero el IC incluye el 0. Es **igual o un poco mejor**, no mejor con significancia.
+
+Contra la referencia gana claro en las dos mediciones: 379,5 contra 626,3 en CV y 687,5 contra 772,6 en avisos nuevos
+(§2.1 y §2.3).
+
+Lo que cambia de verdad es que el número ahora describe lo que se usa:
+- **En servicio, el modelo anterior empataba con la referencia:** MAE 616 contra 627 (M1 de
+  `docs/auditoria-integral.md`). Le llegaban vacías variables que había usado al entrenar. El nuevo calcula las mismas
+  variables en los dos lados.
+- **En avisos nuevos el error es mucho más alto que en CV,** y eso ya pasaba antes: la validación temporal del modelo
+  anterior daba 528,7 contra 442,7 (`docs/entrega-inferencia.md`). Ahora queda medido en el protocolo, con su sesgo
+  (−232 USD/m²), en lugar de aparecer en un anexo.
 
 ## 3. Ablación y variables (`python -m entrenamiento.ablacion`)
 
