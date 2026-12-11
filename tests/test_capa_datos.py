@@ -1,6 +1,8 @@
 """Capa de datos: contrato, historia de cada aviso y resolución de entidades (datos ficticios)."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -167,6 +169,45 @@ class EntityTests(unittest.TestCase):
         groups = pd.Series(entidades.group_ids(df, bundle), index=df['id'])
         self.assertEqual(groups['zonaprop:0'], groups['century21:0'])
         self.assertNotEqual(groups['zonaprop:1'], groups['zonaprop:0'])
+
+
+class LabelSplitTests(unittest.TestCase):
+    def features(self, **over):
+        base = {'misma_fuente': 0.0, 'misma_ambientes': 1.0, 'dif_cubierta': 0.0, 'dif_total': 0.0,
+                'dif_precio_log': 0.0, 'dif_edad': np.nan}
+        return pd.DataFrame([{**base, **o} for o in over.get('rows', [{}])])
+
+    def test_rules_settle_only_what_the_listing_already_says(self):
+        f = self.features(rows=[{'dif_cubierta': 0.10},                              # distinto
+                                {'misma_ambientes': 0.0, 'dif_cubierta': 0.03},      # distinto
+                                {'misma_ambientes': 0.0},                            # ambientes solos: dudoso
+                                {'dif_edad': 20.0},                                  # antigüedad sola: dudoso
+                                {},                                                  # mismo
+                                {'misma_fuente': 1.0},                               # misma fuente: dudoso
+                                {'dif_precio_log': 0.08}])                           # precio a 8 %: dudoso
+        label, reason = entidades.rule_label(f)
+        self.assertEqual(label.tolist(), ['distinto', 'distinto', None, None, 'mismo', None, None])
+        self.assertEqual(reason[0], 'cubierta a más de 5 %')
+        self.assertIsNone(reason[2])
+
+    def test_person_sees_doubtful_and_audited_pairs_and_wins_over_the_rule(self):
+        sample = pd.DataFrame({'id_a': ['a', 'b', 'c'], 'id_b': ['x', 'y', 'z'], 'estrato': 0, 'peso': 1.0})
+        rules = pd.DataFrame({'id_a': ['a', 'b'], 'id_b': ['x', 'y'], 'etiqueta': ['distinto', 'mismo'],
+                              'motivo': ['m1', 'm2'], 'auditar': [False, True]})
+        self.assertEqual(entidades.human_queue(sample, rules)['id_a'].tolist(), ['b', 'c'])
+        human = pd.DataFrame({'id_a': ['b', 'c'], 'id_b': ['y', 'z'], 'etiqueta': ['distinto', 'mismo'],
+                              'fecha_utc': '2026-12-11'})
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / n for n in ('muestra.csv', 'pares.csv', 'reglas.csv')]
+            for frame, path in zip((sample, human, rules), paths):
+                frame.to_csv(path, index=False)
+            labels = entidades.read_labels(*paths).set_index('id_a')
+        self.assertEqual(labels.loc['b', 'etiquetador'], 'persona')
+        self.assertEqual(labels.loc['b', 'y'], 0)
+        self.assertEqual(labels.loc['a', 'etiquetador'], 'regla')
+        result = entidades.audit(rules, human)
+        self.assertEqual((result['n'], result['acuerdos']), (1, 0))
+        self.assertEqual(result['desacuerdos'][0]['motivo'], 'm2')
 
 
 if __name__ == '__main__':

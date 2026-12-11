@@ -195,7 +195,9 @@ publicado sigue con la v1.
 - **Emprendimientos.** Error alto (MAE 873 hacia adelante) y sesgo fuerte hacia abajo. Una unidad de un lanzamiento
   nuevo no tiene comparables previos en su edificio. Mitigación actual: se muestran sin rango. Pendiente:
   una variable de «primer aviso del edificio» cuando haya más lanzamientos observados.
-- **Duplicados.** La v2 usa la regla gruesa hasta que estén las 300 etiquetas. Con ellas: `python -m
+- **Duplicados.** La v2 usa la regla gruesa hasta que estén las etiquetas. De los 300 pares de la muestra, 136 los
+  resuelve una regla con los datos de la ficha (112 distintos y 24 iguales). Una persona etiqueta 184 mirando fotos y
+  descripción: los 164 dudosos y 20 de los de regla, sorteados y sin ver la regla, para medir cuánto se equivoca. Con ellas: `python -m
   entrenamiento.entidades ajustar` y regenerar el dataset. La precisión y el recall del emparejador se informan con IC
   en `reports/datos/`.
 - **Un mes de datos.** Del 7/11 al 9/12. La deriva temporal real todavía no se puede separar de la composición. El

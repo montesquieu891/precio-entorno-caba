@@ -1,7 +1,8 @@
 """Resolución de entidades: qué avisos son el mismo inmueble, dentro de una fuente o entre fuentes.
 
     python -m entrenamiento.entidades muestra     # pares para etiquetar → data/local/etiquetas/muestra_pares.csv
-    python -m streamlit run etiquetar.py          # etiquetado: mismo inmueble / distinto / no sé
+    python -m entrenamiento.entidades dividir     # los pares obvios por regla → data/local/etiquetas/pares_reglas.csv
+    python -m streamlit run etiquetar.py          # etiquetado humano: mismo inmueble / distinto / no sé
     python -m entrenamiento.entidades ajustar     # emparejador + informe → reports/datos/entidades.md
 
 Reemplaza a `modelo.duplicate_groups`, que une avisos de fuentes distintas con el mismo barrio, ambientes,
@@ -23,6 +24,10 @@ Pasos, y por qué:
 4. **Emparejador.** Regresión logística sobre las variables del par: interpretable y suficiente con ~300
    etiquetas. El umbral se elige con probabilidades fuera de pliegue para una precisión ponderada ≥ 0,95:
    unir dos inmuebles distintos es peor que dejar una copia suelta.
+4b. **Quién etiqueta.** Los pares que los datos de la ficha ya resuelven (superficie o precio muy distintos, o
+   todo idéntico en dos fuentes) se etiquetan por regla (`rule_label`); los dudosos, que se resuelven con fotos o
+   descripción, los etiqueta una persona. Una muestra al azar de los de regla también pasa por la persona, sin
+   ver la regla, y el acuerdo se informa con su IC: así se sabe cuánto se equivoca la regla.
 5. **Grupos.** Componentes conexas de los pares unidos. Para cortar cadenas (A≈B, B≈C, pero A≠C) un grupo con
    superficie o precio demasiado dispares se rehace solo con los pares más seguros, y si sigue disparejo
    cada aviso queda solo.
@@ -53,6 +58,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LABELS_DIR = ROOT / 'data/local/etiquetas'
 SAMPLE = LABELS_DIR / 'muestra_pares.csv'
 LABELS = LABELS_DIR / 'pares.csv'
+RULE_LABELS = LABELS_DIR / 'pares_reglas.csv'
+AUDIT_N = 20
 MATCHER = ROOT / 'data/processed/entidades/emparejador.joblib'
 REPORT = ROOT / 'reports/datos'
 AREA_TOLERANCE = 0.15
@@ -157,11 +164,100 @@ def stratified_sample(pairs, features, per_stratum=PER_STRATUM, seed=0):
     return sample.sample(frac=1, random_state=seed).reset_index(drop=True)
 
 
-def read_labels(sample_path=SAMPLE, labels_path=LABELS):
-    """Muestra con su etiqueta: 1 mismo inmueble, 0 distinto. Los «no sé» y los pendientes quedan afuera."""
+def sample_features(df, sample):
+    """Variables de los pares de la muestra (en su orden), armadas desde el dataset."""
+    rows = prepare(df).drop_duplicates('id').set_index('id', drop=False)
+    pairs = pd.concat([rows.loc[sample['id_a']].add_suffix('_a').reset_index(drop=True),
+                       rows.loc[sample['id_b']].add_suffix('_b').reset_index(drop=True)], axis=1)
+    return pairs, pair_features(pairs)
+
+
+def rule_label(features):
+    """'distinto', 'mismo' o None (dudoso) según lo que la ficha ya resuelve, con el motivo.
+
+    Distinto: cubierta a más de 5 %, precio a más de 25 %, o ambientes o antigüedad distintos junto con
+    superficie o precio que tampoco coinciden (los portales a veces cuentan distinto los ambientes, y la
+    antigüedad viene mal cargada, así que solas no alcanzan). Mismo: dos fuentes distintas con los mismos
+    ambientes, la misma cubierta y total (≤ 1 % y ≤ 2 %), el precio a menos de 5 % y la antigüedad a 5 años o
+    menos (o sin informar).
+    """
+    f = features
+    loose = f['dif_cubierta'].gt(0.02) | f['dif_precio_log'].gt(0.10)
+    reasons = pd.DataFrame({
+        'cubierta a más de 5 %': f['dif_cubierta'].gt(0.05),
+        'precio a más de 25 %': f['dif_precio_log'].gt(np.log(1.25)),
+        'ambientes distintos y superficie o precio que no coinciden': f['misma_ambientes'].eq(0) & loose,
+        'antigüedad a más de 5 años y superficie o precio que no coinciden': f['dif_edad'].gt(5) & loose,
+    })
+    distinct = reasons.any(axis=1)
+    same = (~distinct & f['misma_fuente'].eq(0) & f['misma_ambientes'].eq(1) & f['dif_cubierta'].le(0.01)
+            & f['dif_total'].fillna(0).le(0.02) & f['dif_precio_log'].le(np.log(1.05)) & ~f['dif_edad'].gt(5))
+    label = pd.Series(np.select([distinct, same], ['distinto', 'mismo'], ''), index=f.index).replace('', None)
+    reason = reasons.idxmax(axis=1).where(distinct, 'dos fuentes con ambientes, superficie y precio iguales')
+    return label, reason.where(label.notna(), None)
+
+
+def hint(features):
+    """Pista para un par dudoso: qué coincide y qué no, y hacia dónde inclina el puntaje. No decide."""
+    f = features
+    lean = np.where(heuristic_score(f).ge(0.3), 'probablemente el mismo', 'probablemente distintos')
+    distance = np.expm1(f['distancia_log']).round()
+    place = np.where(f['pines_precisos'].eq(1), 'pines a ' + distance.astype('Int64').astype(str) + ' m',
+                     'algún pin impreciso')
+    source = np.where(f['misma_fuente'].eq(1), 'misma fuente', 'fuentes distintas')
+    return pd.Series(lean + ' · cubierta a ' + (100 * f['dif_cubierta']).round(1).astype(str) + ' %, precio a '
+                     + (100 * np.expm1(f['dif_precio_log'])).round(1).astype(str) + ' %, ' + source + ', ' + place,
+                     index=f.index)
+
+
+def split(df, sample, audit_n=AUDIT_N, seed=0):
+    """Etiquetas por regla de la muestra, con `audit_n` de ellas sorteadas para que las revise una persona."""
+    _, features = sample_features(df, sample)
+    label, reason = rule_label(features)
+    out = sample[['id_a', 'id_b']].assign(etiqueta=label.to_numpy(), motivo=reason.to_numpy()).dropna(subset=['etiqueta'])
+    audited = out.sample(n=min(audit_n, len(out)), random_state=seed).index
+    return out.assign(auditar=out.index.isin(audited)).reset_index(drop=True)
+
+
+def human_queue(sample, rules):
+    """Pares que ve la persona: los dudosos y la auditoría de los de regla."""
+    settled = rules.loc[~rules['auditar'], ['id_a', 'id_b']]
+    keys = set(zip(settled['id_a'], settled['id_b']))
+    return sample[[(a, b) not in keys for a, b in zip(sample['id_a'], sample['id_b'])]]
+
+
+def audit(rules, human):
+    """Acuerdo entre la regla y la persona en los pares auditados que la persona resolvió (sin «no sé»)."""
+    from entrenamiento.evaluar import wilson  # import diferido: evaluar arrastra todo el modelo
+
+    checked = rules[rules['auditar']].merge(human[['id_a', 'id_b', 'etiqueta']], on=['id_a', 'id_b'],
+                                            suffixes=('_regla', '_persona'))
+    checked = checked[checked['etiqueta_persona'].isin(['mismo', 'distinto'])]
+    agree = int(checked['etiqueta_regla'].eq(checked['etiqueta_persona']).sum())
+    errors = checked.loc[checked['etiqueta_regla'].ne(checked['etiqueta_persona']), ['id_a', 'id_b', 'motivo']]
+    return {'n': len(checked), 'acuerdos': agree, 'acuerdo': agree / len(checked) if len(checked) else None,
+            'ic95': list(wilson(agree, len(checked))) if len(checked) else None,
+            'desacuerdos': errors.to_dict('records')}
+
+
+def read_human(labels_path=LABELS):
+    if not Path(labels_path).exists():
+        return pd.DataFrame(columns=['id_a', 'id_b', 'etiqueta', 'fecha_utc'])
+    return pd.read_csv(labels_path).drop_duplicates(['id_a', 'id_b'], keep='last')
+
+
+def read_labels(sample_path=SAMPLE, labels_path=LABELS, rules_path=RULE_LABELS):
+    """Muestra con su etiqueta: 1 mismo inmueble, 0 distinto, y quién la puso (`persona` o `regla`).
+
+    La etiqueta de la persona gana sobre la de la regla (pares auditados). Los «no sé» y los pendientes
+    quedan afuera.
+    """
     sample = pd.read_csv(sample_path)
-    labels = pd.read_csv(labels_path).drop_duplicates(['id_a', 'id_b'], keep='last')
-    merged = sample.merge(labels[['id_a', 'id_b', 'etiqueta']], on=['id_a', 'id_b'])
+    labels = read_human(labels_path)[['id_a', 'id_b', 'etiqueta']].assign(etiquetador='persona')
+    if Path(rules_path).exists():
+        rules = pd.read_csv(rules_path)[['id_a', 'id_b', 'etiqueta']].assign(etiquetador='regla')
+        labels = pd.concat([rules, labels]).drop_duplicates(['id_a', 'id_b'], keep='last')
+    merged = sample.merge(labels, on=['id_a', 'id_b'])
     merged = merged[merged['etiqueta'].isin(['mismo', 'distinto'])]
     return merged.assign(y=merged['etiqueta'].eq('mismo').astype(int)).reset_index(drop=True)
 
@@ -229,6 +325,7 @@ def fit(df, labeled, seed=0):
     coefficients = model[-1].coef_[0][:len(FEATURES)]
     report = {
         'pares_candidatos': len(pairs), 'etiquetados': len(keyed), 'positivos': int(y.sum()),
+        'etiquetador': keyed['etiquetador'].value_counts().to_dict() if 'etiquetador' in keyed else {},
         'umbral': threshold, 'precision_objetivo': TARGET_PRECISION, 'medicion': measured,
         'coeficientes_estandarizados': dict(zip(FEATURES, np.round(coefficients, 3).tolist())),
         'fecha_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
@@ -282,12 +379,24 @@ def markdown(report):
              f"{report['pares_candidatos']} pares candidatos; {report['etiquetados']} etiquetados "
              f"({report['positivos']} el mismo inmueble). Umbral {report['umbral']:.3f}, elegido fuera de pliegue "
              f"para precisión ≥ {report['precision_objetivo']}.", '',
+             *labeler_lines(report),
              'Precisión y recall ponderados por el diseño de la muestra (valen para todos los pares candidatos):', '',
              '| Método | Precisión [IC 95 %] | Recall [IC 95 %] |', '|---|---|---|',
              line('Emparejador', m['emparejador']), line('Regla anterior', m['regla_anterior']), '',
              '## Coeficientes estandarizados', '',
              *(f'- `{k}`: {v:+.3f}' for k, v in report['coeficientes_estandarizados'].items()), '']
     return '\n'.join(lines)
+
+
+def labeler_lines(report):
+    who = report.get('etiquetador') or {}
+    a = report.get('auditoria_regla') or {}
+    lines = [f"Etiquetas: {who.get('persona', 0)} de una persona (pares dudosos, con fotos y descripción) y "
+             f"{who.get('regla', 0)} por regla (`rule_label`: pares que la ficha ya resuelve).", '']
+    if a.get('n'):
+        lines += [f"Auditoría de la regla: una persona revisó {a['n']} pares de regla sorteados, sin ver la regla, y "
+                  f"coincidió en {a['acuerdos']} ({a['acuerdo']:.0%}, IC 95 % {a['ic95'][0]:.0%}–{a['ic95'][1]:.0%}).", '']
+    return lines
 
 
 def load_dataset(path):
@@ -298,7 +407,7 @@ def main(argv=None):
     from entrenamiento.dataset import DEFAULT_OUT  # import diferido: dataset importa este módulo
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('accion', choices=['muestra', 'ajustar'])
+    parser.add_argument('accion', choices=['muestra', 'dividir', 'ajustar'])
     parser.add_argument('--dataset', type=Path, default=DEFAULT_OUT / 'dataset_modelo.csv')
     parser.add_argument('--por-estrato', type=int, default=PER_STRATUM)
     parser.add_argument('--semilla', type=int, default=0)
@@ -315,9 +424,20 @@ def main(argv=None):
         print(f'{len(pairs)} pares candidatos; {len(sample)} para etiquetar en {SAMPLE}')
         print(sample.groupby('estrato')['peso'].agg(['count', 'first']).to_string())
         return
+    if args.accion == 'dividir':
+        if RULE_LABELS.exists():
+            parser.exit(1, f'Ya hay etiquetas por regla en {RULE_LABELS}: borralas a mano si querés rehacerlas.\n')
+        rules = split(df, pd.read_csv(SAMPLE), seed=args.semilla)
+        rules.to_csv(RULE_LABELS, index=False)
+        queue = human_queue(pd.read_csv(SAMPLE), rules)
+        print(f"{len(rules)} pares por regla ({rules['etiqueta'].value_counts().to_dict()}); "
+              f"{len(queue)} para la persona ({int(rules['auditar'].sum())} de auditoría)")
+        return
     if not LABELS.exists():
         parser.exit(1, f'Todavía no hay etiquetas en {LABELS}. Corré `python -m streamlit run etiquetar.py`.\n')
     bundle = fit(df, read_labels())
+    if RULE_LABELS.exists():
+        bundle['report']['auditoria_regla'] = audit(pd.read_csv(RULE_LABELS), read_human())
     MATCHER.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, MATCHER)
     REPORT.mkdir(parents=True, exist_ok=True)
