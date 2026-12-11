@@ -26,7 +26,7 @@ from entrenamiento.entidades import LABELS, RULE_LABELS, SAMPLE, hint, human_que
 FIELDS = {'agency': 'Fuente', 'neighborhood': 'Barrio', 'price': 'Precio (USD)', 'covered_area': 'Cubierta (m²)',
           'total_area_m2': 'Total (m²)', 'rooms': 'Ambientes', 'age_years': 'Antigüedad', 'garages': 'Cocheras',
           'expenses': 'Expensas', 'pin_precision_m': 'Precisión del pin (m)', 'captured_at': 'Primera vista'}
-ANSWERS = {'Mismo inmueble': 'mismo', 'Distintos': 'distinto', 'No sé': 'no_se'}
+ANSWERS = {'Mismo inmueble': 'mismo', 'Distintos': 'distinto', 'No sé': 'no_se', 'No sé · la ficha ya no está': 'no_se_caido'}
 
 
 @st.cache_data
@@ -101,7 +101,9 @@ def main():
     buttons = st.columns(len(ANSWERS))
     for column, (text, answer) in zip(buttons, ANSWERS.items()):
         column.button(text, use_container_width=True, on_click=save, args=(pair['id_a'], pair['id_b'], answer))
-    st.caption('«Mismo» es la misma unidad, no solo el mismo edificio. Se guardan solo los ids y tu respuesta.')
+    st.caption('«Mismo» es la misma unidad, no solo el mismo edificio. Si una ficha ya no está publicada, decidí con '
+               'los datos de arriba solo si alcanzan; si no, «No sé · la ficha ya no está». Se guardan solo los ids '
+               'y tu respuesta.')
 
 
 main()

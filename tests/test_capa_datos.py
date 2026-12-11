@@ -208,6 +208,9 @@ class LabelSplitTests(unittest.TestCase):
         result = entidades.audit(rules, human)
         self.assertEqual((result['n'], result['acuerdos']), (1, 0))
         self.assertEqual(result['desacuerdos'][0]['motivo'], 'm2')
+        gone = pd.concat([human, pd.DataFrame([{'id_a': 'a', 'id_b': 'x', 'etiqueta': 'no_se_caido'}])])
+        self.assertEqual(entidades.undecided(sample, gone), {'total': 1, 'por_motivo': {'no_se_caido': 1},
+                                                             'por_estrato': {0: 1}})
 
 
 if __name__ == '__main__':

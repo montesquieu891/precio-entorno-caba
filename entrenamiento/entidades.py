@@ -240,6 +240,16 @@ def audit(rules, human):
             'desacuerdos': errors.to_dict('records')}
 
 
+def undecided(sample, human):
+    """«No sé» por motivo y por estrato. Si se concentran en un estrato, la precisión y el recall de ese
+    estrato salen de menos pares (IC más anchos) y pueden estar sesgados: los pares que no se pudieron decidir
+    no son una muestra al azar de los del estrato."""
+    merged = sample.merge(human, on=['id_a', 'id_b'])
+    unsure = merged[merged['etiqueta'].isin(['no_se', 'no_se_caido'])]
+    return {'total': len(unsure), 'por_motivo': unsure['etiqueta'].value_counts().to_dict(),
+            'por_estrato': {int(k): int(v) for k, v in unsure['estrato'].value_counts().sort_index().items()}}
+
+
 def read_human(labels_path=LABELS):
     if not Path(labels_path).exists():
         return pd.DataFrame(columns=['id_a', 'id_b', 'etiqueta', 'fecha_utc'])
@@ -391,11 +401,15 @@ def markdown(report):
 def labeler_lines(report):
     who = report.get('etiquetador') or {}
     a = report.get('auditoria_regla') or {}
+    u = report.get('sin_decidir') or {}
     lines = [f"Etiquetas: {who.get('persona', 0)} de una persona (pares dudosos, con fotos y descripción) y "
              f"{who.get('regla', 0)} por regla (`rule_label`: pares que la ficha ya resuelve).", '']
     if a.get('n'):
         lines += [f"Auditoría de la regla: una persona revisó {a['n']} pares de regla sorteados, sin ver la regla, y "
                   f"coincidió en {a['acuerdos']} ({a['acuerdo']:.0%}, IC 95 % {a['ic95'][0]:.0%}–{a['ic95'][1]:.0%}).", '']
+    if u.get('total'):
+        lines += [f"Sin decidir: {u['total']} pares ({u['por_motivo'].get('no_se_caido', 0)} porque la ficha ya no "
+                  f"estaba publicada). Por estrato: {u['por_estrato']}. Quedan afuera del ajuste y de la medición.", '']
     return lines
 
 
@@ -438,6 +452,7 @@ def main(argv=None):
     bundle = fit(df, read_labels())
     if RULE_LABELS.exists():
         bundle['report']['auditoria_regla'] = audit(pd.read_csv(RULE_LABELS), read_human())
+    bundle['report']['sin_decidir'] = undecided(pd.read_csv(SAMPLE), read_human())
     MATCHER.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, MATCHER)
     REPORT.mkdir(parents=True, exist_ok=True)
