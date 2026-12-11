@@ -35,8 +35,8 @@ SMALL_GRIDS = {'Ridge (log)': {'regressor__ridge__alpha': [10]},
                'HGB (log)': [{'regressor__modelo__max_iter': [20]}]}
 
 
-def small_candidates(numeric, categorical):
-    full = ORIGINAL(numeric, categorical)
+def small_candidates(numeric, categorical, extra=False):
+    full = ORIGINAL(numeric, categorical, extra=False)
     return {name: (est, SMALL_GRIDS[name]) for name, (est, _) in full.items()}
 
 

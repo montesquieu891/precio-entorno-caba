@@ -1,6 +1,6 @@
 # Evaluación del modelo · protocolo único
 
-Generado: 2026-12-10T08:47 · 7834 avisos (7400 grupos) · scikit-learn 1.7.2
+Generado: 2026-12-11T22:58 · 7834 avisos (6025 grupos) · scikit-learn 1.7.2
 
 Un solo número por modelo con el mismo protocolo: CV anidada agrupada 5×3. La familia y los
 hiperparámetros se eligen en el pliegue interno, y el MAE externo mide el procedimiento que se publica.
@@ -15,13 +15,14 @@ artefacto publicado, que se reajusta con todos los datos. Este informe los reemp
 
 | Modelo | MAE | IC 95 % | Sin errores de carga | MdAPE | Sesgo mediano | ±20 % | ΔMAE vs comparables |
 |---|---|---|---|---|---|---|---|
-| Mediana de comparables | 626.3 | 610.2–642.8 | 605.4 | 18.0 % | -4.6 | 55% | — |
-| Ridge (log) | 508.0 | 495.5–521.9 | 492.1 | 14.7 % | 7.7 | 64% | -118.4 [-129.4, -107.9] |
-| HGB (USD/m², pérdida absoluta) | 403.0 | 392.3–415.1 | 386.4 | 10.7 % | 4.5 | 74% | -223.3 [-234.4, -212.4] |
-| HGB (log) | 379.5 | 370.0–390.3 | 364.9 | 10.7 % | -10.7 | 76% | -246.8 [-259.7, -233.9] |
-| Procedimiento publicado | 379.5 | 370.0–390.3 | 364.9 | 10.7 % | -10.7 | 76% | -246.8 [-259.7, -233.9] |
-| Procedimiento · solo campos básicos | 561.4 | 547.0–576.1 | 545.8 | 16.0 % | -13.7 | 60% | -64.9 [-74.2, -56.1] |
-| Procedimiento · básicos + entorno | 501.4 | 489.5–514.0 | 487.6 | 14.4 % | -69.5 | 65% | -125.0 [-135.9, -114.5] |
+| Mediana de comparables | 635.0 | 613.3–658.0 | 613.9 | 18.1 % | -4.5 | 54% | — |
+| Ridge (log) | 497.3 | 481.0–514.1 | 481.0 | 14.2 % | 12.4 | 65% | -137.7 [-151.5, -124.0] |
+| HGB (USD/m², pérdida absoluta) | 428.5 | 411.8–445.2 | 411.5 | 11.7 % | 4.8 | 72% | -206.5 [-219.8, -193.5] |
+| HGB (log) | 402.0 | 386.3–417.0 | 386.5 | 11.2 % | -16.6 | 74% | -233.1 [-249.3, -218.1] |
+| LightGBM (log) | 406.7 | 390.7–423.0 | 390.4 | 11.3 % | -19.1 | 74% | -228.3 [-243.9, -213.2] |
+| Procedimiento publicado | 402.0 | 386.3–417.0 | 386.5 | 11.2 % | -16.6 | 74% | -233.1 [-249.3, -218.1] |
+| Procedimiento · solo campos básicos | 565.4 | 546.3–584.1 | 549.1 | 16.1 % | -14.1 | 59% | -69.6 [-81.8, -58.4] |
+| Procedimiento · básicos + entorno | 507.5 | 492.1–523.4 | 493.2 | 14.7 % | -60.4 | 64% | -127.5 [-142.3, -114.0] |
 
 Familia elegida por pliegue: 1: HGB (log), 2: HGB (log), 3: HGB (log), 4: HGB (log), 5: HGB (log)
 
@@ -29,97 +30,127 @@ Familia elegida por pliegue: 1: HGB (log), 2: HGB (log), 3: HGB (log), 4: HGB (l
 
 | | n | MAE | IC 95 % | MdAPE | Sesgo mediano |
 |---|---|---|---|---|---|
-| century21 | 3117 | 418.6 | 403.4–434.6 | 10.5 % | -16.9 |
-| migliorisi | 424 | 345.8 | 316.4–375.2 | 10.6 % | -15.7 |
-| remax | 917 | 397.3 | 373.3–424.8 | 11.5 % | 32.8 |
-| zonaprop | 3358 | 339.0 | 324.2–354.1 | 10.4 % | -14.6 |
+| century21 | 3117 | 423.9 | 402.0–445.7 | 10.3 % | -24.2 |
+| migliorisi | 424 | 331.0 | 296.6–363.3 | 9.5 % | -10.5 |
+| remax | 917 | 427.4 | 394.7–461.1 | 12.6 % | 15.5 |
+| zonaprop | 3358 | 380.1 | 358.6–403.3 | 11.8 % | -19.7 |
 
 ### Procedimiento por barrio
 
 | | n | MAE | IC 95 % | MdAPE | Sesgo mediano |
 |---|---|---|---|---|---|
-| Agronomía | 87 | 282.0 | 221.9–349.3 | 9.2 % | -18.5 |
-| Almagro | 359 | 312.5 | 285.4–341.4 | 10.4 % | -36.6 |
-| Balvanera | 286 | 309.3 | 273.4–345.4 | 11.3 % | -1.9 |
-| Barracas | 127 | 338.8 | 287.5–393.2 | 14.5 % | -60.1 |
-| Belgrano | 312 | 573.8 | 516.8–638.1 | 11.8 % | 9.0 |
-| Boedo | 119 | 270.8 | 227.9–317.4 | 10.0 % | -22.5 |
-| Caballito | 511 | 386.8 | 351.2–423.9 | 10.9 % | 4.0 |
-| Chacarita | 101 | 341.3 | 280.3–407.6 | 7.9 % | -50.2 |
-| Coghlan | 107 | 355.2 | 293.0–422.6 | 9.2 % | -15.7 |
-| Colegiales | 138 | 442.3 | 372.5–516.9 | 10.3 % | 35.9 |
-| Constitución | 148 | 457.3 | 396.4–520.6 | 25.4 % | 137.2 |
-| Flores | 250 | 337.1 | 301.2–376.5 | 12.7 % | -17.1 |
-| Floresta | 106 | 293.1 | 236.2–364.1 | 10.7 % | 14.4 |
-| La Boca | 89 | 292.7 | 199.7–400.2 | 12.1 % | -10.6 |
-| La Paternal | 89 | 343.7 | 279.5–415.0 | 12.9 % | 60.8 |
-| Liniers | 87 | 296.4 | 232.6–368.8 | 10.4 % | 8.5 |
-| Mataderos | 100 | 300.6 | 257.5–352.9 | 12.7 % | 17.6 |
-| Monte Castro | 110 | 249.8 | 208.7–293.8 | 8.9 % | -26.6 |
-| Montserrat | 149 | 416.7 | 326.5–512.8 | 14.9 % | -3.4 |
-| Nueva Pompeya | 80 | 189.0 | 152.6–231.4 | 11.7 % | 30.0 |
-| Núñez | 220 | 524.5 | 447.9–605.2 | 10.6 % | -5.8 |
-| Palermo | 712 | 550.4 | 506.2–600.2 | 10.5 % | -7.3 |
-| Parque Avellaneda | 76 | 183.7 | 149.4–224.9 | 8.6 % | -59.8 |
-| Parque Chacabuco | 100 | 387.6 | 326.1–450.2 | 15.9 % | 0.4 |
-| Parque Chas | 86 | 284.8 | 215.7–374.5 | 8.8 % | -72.7 |
-| Parque Patricios | 84 | 201.0 | 168.8–235.2 | 9.2 % | -18.0 |
-| Puerto Madero | 92 | 890.3 | 693.6–1122.2 | 9.2 % | 36.9 |
-| Recoleta | 324 | 493.2 | 441.7–546.1 | 13.3 % | -17.0 |
-| Retiro | 112 | 520.4 | 435.2–611.6 | 17.2 % | -74.8 |
-| Saavedra | 161 | 417.2 | 352.1–492.7 | 10.3 % | -63.5 |
-| San Cristóbal | 123 | 253.0 | 210.3–294.7 | 9.3 % | 8.1 |
-| San Nicolás | 173 | 387.4 | 327.8–450.0 | 15.2 % | 19.4 |
-| San Telmo | 136 | 377.1 | 318.1–444.1 | 10.9 % | -15.8 |
-| Versalles | 70 | 257.6 | 206.0–320.0 | 10.3 % | -1.0 |
-| Villa Crespo | 464 | 289.5 | 262.4–315.6 | 7.9 % | -16.6 |
-| Villa Devoto | 183 | 526.4 | 419.0–669.7 | 9.7 % | -45.2 |
-| Villa General Mitre | 92 | 192.7 | 165.9–221.5 | 9.1 % | 7.1 |
-| Villa Lugano | 93 | 244.9 | 196.6–298.6 | 15.0 % | -51.9 |
-| Villa Luro | 102 | 326.0 | 271.0–387.4 | 11.9 % | -7.5 |
-| Villa Ortúzar | 117 | 325.9 | 264.5–392.0 | 8.4 % | 32.8 |
-| Villa Pueyrredón | 96 | 322.8 | 257.5–402.3 | 10.0 % | -51.9 |
-| Villa Real | 64 | 259.8 | 208.7–318.1 | 10.0 % | -14.6 |
-| Villa Riachuelo | 33 | 212.4 | 146.4–278.9 | 8.2 % | -11.1 |
-| Villa Santa Rita | 101 | 267.8 | 215.3–328.3 | 8.3 % | 12.1 |
-| Villa Soldati | 65 | 270.0 | 180.3–415.0 | 17.6 % | 13.3 |
-| Villa Urquiza | 303 | 347.7 | 310.7–386.6 | 7.5 % | -53.9 |
-| Villa del Parque | 208 | 305.0 | 266.8–345.8 | 8.7 % | -19.8 |
-| Vélez Sarsfield | 89 | 174.5 | 143.0–211.1 | 6.7 % | -22.0 |
+| Agronomía | 87 | 318.0 | 246.8–396.9 | 11.5 % | -44.1 |
+| Almagro | 359 | 298.1 | 270.1–326.4 | 9.4 % | -24.9 |
+| Balvanera | 286 | 300.6 | 264.6–337.9 | 10.7 % | -28.4 |
+| Barracas | 127 | 317.3 | 268.7–372.3 | 12.1 % | -62.5 |
+| Belgrano | 312 | 614.4 | 505.7–724.3 | 12.8 % | -32.5 |
+| Boedo | 119 | 262.6 | 213.7–314.5 | 8.6 % | 12.6 |
+| Caballito | 511 | 393.3 | 348.0–443.5 | 10.9 % | 11.0 |
+| Chacarita | 101 | 505.6 | 371.2–580.1 | 14.6 % | -348.1 |
+| Coghlan | 107 | 368.0 | 302.1–440.1 | 9.3 % | 15.0 |
+| Colegiales | 138 | 478.9 | 381.1–579.2 | 9.8 % | 11.4 |
+| Constitución | 148 | 446.9 | 391.8–507.5 | 27.2 % | 195.0 |
+| Flores | 250 | 330.0 | 287.0–376.2 | 11.1 % | -44.6 |
+| Floresta | 106 | 371.0 | 251.9–537.3 | 14.6 % | 9.9 |
+| La Boca | 89 | 312.8 | 229.5–406.6 | 14.2 % | -41.3 |
+| La Paternal | 89 | 344.5 | 261.2–420.6 | 11.3 % | -12.0 |
+| Liniers | 87 | 346.5 | 265.4–435.5 | 14.1 % | 13.0 |
+| Mataderos | 100 | 347.6 | 270.8–430.3 | 13.1 % | 46.6 |
+| Monte Castro | 110 | 306.1 | 250.8–364.0 | 10.9 % | 52.6 |
+| Montserrat | 149 | 420.0 | 326.9–530.6 | 14.8 % | 19.4 |
+| Nueva Pompeya | 80 | 246.2 | 179.3–330.2 | 14.6 % | 23.5 |
+| Núñez | 220 | 548.5 | 467.5–641.1 | 11.4 % | 89.7 |
+| Palermo | 712 | 562.4 | 511.1–620.3 | 10.2 % | -18.5 |
+| Parque Avellaneda | 76 | 199.1 | 143.5–265.5 | 8.5 % | 1.0 |
+| Parque Chacabuco | 100 | 390.8 | 326.6–452.4 | 16.8 % | -37.0 |
+| Parque Chas | 86 | 289.9 | 211.6–384.2 | 7.6 % | -134.4 |
+| Parque Patricios | 84 | 217.4 | 180.4–262.0 | 9.4 % | -51.8 |
+| Puerto Madero | 92 | 1095.2 | 851.4–1347.9 | 14.4 % | 44.2 |
+| Recoleta | 324 | 525.1 | 462.4–592.7 | 14.1 % | -73.8 |
+| Retiro | 112 | 530.6 | 413.3–673.7 | 13.6 % | -35.2 |
+| Saavedra | 161 | 443.4 | 364.0–525.6 | 11.6 % | -103.1 |
+| San Cristóbal | 123 | 264.4 | 230.7–301.6 | 10.7 % | 28.6 |
+| San Nicolás | 173 | 369.1 | 309.4–441.4 | 15.1 % | 23.3 |
+| San Telmo | 136 | 399.0 | 330.9–476.0 | 11.9 % | -39.0 |
+| Versalles | 70 | 322.9 | 226.8–432.6 | 13.4 % | 13.1 |
+| Villa Crespo | 464 | 295.0 | 267.8–320.7 | 7.5 % | -9.5 |
+| Villa Devoto | 183 | 592.0 | 385.5–913.1 | 10.4 % | -39.4 |
+| Villa General Mitre | 92 | 218.7 | 190.0–253.1 | 10.6 % | 39.3 |
+| Villa Lugano | 93 | 267.7 | 200.7–339.2 | 16.1 % | -33.2 |
+| Villa Luro | 102 | 411.7 | 305.3–511.8 | 14.0 % | -51.3 |
+| Villa Ortúzar | 117 | 359.7 | 286.5–429.1 | 8.5 % | 59.5 |
+| Villa Pueyrredón | 96 | 319.5 | 247.2–387.7 | 9.5 % | -18.0 |
+| Villa Real | 64 | 281.0 | 208.9–352.6 | 9.6 % | -36.4 |
+| Villa Riachuelo | 33 | 257.2 | 180.2–347.3 | 12.9 % | -26.6 |
+| Villa Santa Rita | 101 | 297.6 | 241.5–373.6 | 9.5 % | 19.8 |
+| Villa Soldati | 65 | 302.3 | 159.0–489.2 | 15.9 % | 15.7 |
+| Villa Urquiza | 303 | 401.4 | 322.8–503.2 | 9.6 % | -91.8 |
+| Villa del Parque | 208 | 325.9 | 276.2–373.9 | 10.0 % | -30.8 |
+| Vélez Sarsfield | 89 | 183.4 | 143.2–226.4 | 7.3 % | -29.6 |
 
 ### Procedimiento por tercil estimacion
 
 | | n | MAE | IC 95 % | MdAPE | Sesgo mediano |
 |---|---|---|---|---|---|
-| alto | 2611 | 511.4 | 487.6–534.8 | 9.3 % | -31.0 |
-| bajo | 2612 | 277.6 | 266.6–288.9 | 12.1 % | 1.7 |
-| medio | 2611 | 349.5 | 335.9–363.9 | 10.2 % | -11.2 |
+| alto | 2611 | 545.8 | 511.5–584.2 | 9.8 % | -29.3 |
+| bajo | 2612 | 286.0 | 274.2–298.2 | 13.1 % | -9.2 |
+| medio | 2611 | 374.2 | 355.6–391.9 | 10.9 % | -16.0 |
 
 ### Procedimiento por origen
 
 | | n | MAE | IC 95 % | MdAPE | Sesgo mediano |
 |---|---|---|---|---|---|
-| importacion | 3376 | 342.7 | 327.3–358.1 | 10.4 % | -14.3 |
-| incremental | 828 | 390.5 | 360.1–426.3 | 9.9 % | -32.9 |
-| stock | 3630 | 411.2 | 398.1–425.8 | 11.0 % | -1.9 |
+| importacion | 3376 | 383.7 | 362.6–407.6 | 11.9 % | -19.2 |
+| incremental | 828 | 439.5 | 393.9–492.4 | 11.3 % | -37.2 |
+| stock | 3630 | 410.4 | 392.8–429.4 | 10.6 % | -9.5 |
 
 ### Procedimiento por campos
 
 | | n | MAE | IC 95 % | MdAPE | Sesgo mediano |
 |---|---|---|---|---|---|
-| con antigüedad | 5450 | 357.2 | 346.3–368.5 | 10.4 % | -6.5 |
-| sin antigüedad | 2384 | 430.4 | 411.2–452.2 | 11.3 % | -23.5 |
+| con antigüedad | 5450 | 368.4 | 353.2–384.1 | 10.7 % | -13.1 |
+| sin antigüedad | 2384 | 478.8 | 450.5–510.1 | 12.6 % | -27.9 |
+
+### Procedimiento por edificio
+
+| | n | MAE | IC 95 % | MdAPE | Sesgo mediano |
+|---|---|---|---|---|---|
+| emprendimiento (3+ avisos en el edificio) | 1089 | 488.6 | 424.6–570.8 | 12.2 % | -98.7 |
+| sin pin exacto | 2517 | 384.0 | 368.0–400.4 | 9.4 % | -4.0 |
+| unidad suelta | 4228 | 390.3 | 374.7–405.2 | 12.0 % | -7.2 |
 
 ## Prueba hacia adelante (confirmatoria)
 
 Entrena con 4360 avisos vistos antes del 2026-11-29 y prueba con 267 avisos nuevos en el mercado desde esa fecha (familia elegida: HGB (log)).
 
-- Procedimiento: MAE 687.5 [602.6, 781.8], sesgo mediano -232.3
+- Procedimiento: MAE 588.4 [415.8, 778.3], sesgo mediano -210.4
 - Comparables: MAE 772.6
-- ΔMAE: -85.1 [-146.7, -20.3]
-- Avisos nuevos con p menor 0.05: 4.5% [2.6%, 7.7%] (esperado 5%)
-- Avisos nuevos con p menor 0.10: 9.0% [6.1%, 13.0%] (esperado 10%)
+- ΔMAE: -184.1 [-296.3, -72.9]
+- Avisos nuevos con p menor 0.05: 4.1% [2.3%, 7.2%] (esperado 5%)
+- Avisos nuevos con p menor 0.10: 7.5% [4.9%, 11.3%] (esperado 10%)
+
+### Remedios para la deriva
+
+Elegidos con una validación interna anterior al corte (2026-11-15, 274 avisos nuevos): vida media sin pesos; sesgo log reciente -0.0267.
+
+| Remedio | MAE | Sesgo mediano | ΔMAE vs procedimiento | ¿Entra? |
+|---|---|---|---|---|
+| Pesos por recencia | 588.4 | -210.4 | 0.0 [0.0, 0.0] | no |
+| Corrección de sesgo reciente | 616.1 | -283.8 | 27.7 [5.6, 44.1] | no |
+
+### Rangos P10–P90 (CQR)
+
+Calibración elegida: cv (dentro de ±5% por cola).
+
+| Calibración | Por debajo | Por encima | Ancho relativo mediano |
+|---|---|---|---|
+| sin_conformalizar | 9.0% [6.1%, 13.0%] | 38.2% [32.6%, 44.2%] | 35% |
+| cv | 6.0% [3.7%, 9.5%] | 12.7% [9.3%, 17.3%] | 50% |
+| reciente | 5.6% [3.4%, 9.1%] | 31.5% [26.2%, 37.3%] | 46% |
+| cv · emprendimiento (3+ avisos en el edificio) | 0.0% [0.0%, 3.7%] | 24.2% [16.9%, 33.5%] | 49% |
+| cv · sin pin exacto | 6.1% [2.1%, 16.5%] | 6.1% [2.1%, 16.5%] | 46% |
+| cv · unidad suelta | 10.9% [6.5%, 17.8%] | 5.9% [2.9%, 11.6%] | 54% |
 
 ## Sensibilidad espacial
 
-Misma configuración (HGB (log)): MAE 379.2 con pliegues por grupo y 493.6 con pliegues por celda de ~1 km (optimismo 114.4 USD/m²).
+Misma configuración (HGB (log)): MAE 402.0 con pliegues por grupo y 492.0 con pliegues por celda de ~1 km (optimismo 90.0 USD/m²).

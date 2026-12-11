@@ -26,12 +26,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from actores.analytics.src.entorno import pin_precision_m
 from precio_entorno import contrato, ubicacion
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BARRIOS = ROOT / 'data/processed/entorno/barrios.geojson'
 DEFAULT_OUT = ROOT / 'reports/datos'
-METROS_POR_GRADO = 111_320
 LAT_CABA = (-34.73, -34.52)
 LON_CABA = (-58.54, -58.32)
 PIN_PRECISO_M = 150      # hasta 3 decimales en ambas coordenadas, ~110 m
@@ -54,19 +54,6 @@ SOFT = {
     'pin_impreciso': f'pin con precisión peor que {PIN_PRECISO_M} m (según sus decimales)',
     'pin_compartido': f'el mismo punto exacto en {PIN_COMPARTIDO} o más avisos',
 }
-
-
-def decimals(values):
-    """Decimales significativos de cada coordenada (NaN si falta), leídos de su representación más corta."""
-    text = pd.Series(values, dtype=float).map(lambda v: repr(v) if np.isfinite(v) else '')
-    fraction = text.str.partition('.')[2].str.rstrip('0')
-    return fraction.str.len().where(text.ne(''))
-
-
-def pin_precision_m(lat, lon):
-    """Precisión aproximada del pin en metros: un paso del último decimal publicado de la coordenada más corta."""
-    places = pd.concat([decimals(lat), decimals(lon)], axis=1).min(axis=1, skipna=False)
-    return METROS_POR_GRADO * np.power(10.0, -places)
 
 
 def shapes_by_barrio(path):
@@ -204,8 +191,12 @@ def table(mapping, first='Fuente'):
     frame = pd.DataFrame(mapping).T.fillna(0)
     header = f'| {first} | ' + ' | '.join(map(str, frame.columns)) + ' |'
     rule = '|' + '---|' * (len(frame.columns) + 1)
-    body = [f'| {idx} | ' + ' | '.join(f'{v:g}' for v in row) + ' |' for idx, row in frame.iterrows()]
+    body = [table_row(idx, row) for idx, row in frame.iterrows()]
     return '\n'.join([header, rule, *body])
+
+
+def table_row(label, values):
+    return f'| {label} | ' + ' | '.join(f'{v:g}' for v in values) + ' |'
 
 
 def markdown(report, deltas):

@@ -1,181 +1,229 @@
 {
   "familia": "HGB (log)",
   "parametros": {
-    "regressor__modelo__l2_regularization": 0.0,
-    "regressor__modelo__max_leaf_nodes": 31,
+    "regressor__modelo__learning_rate": 0.05,
+    "regressor__modelo__max_iter": 300,
+    "regressor__modelo__max_leaf_nodes": 63,
     "regressor__modelo__min_samples_leaf": 10
   },
-  "mae_completo": 379.2,
+  "mae_completo": 402.0,
   "ablacion": {
     "barrio": {
-      "mae": 391.6,
-      "delta_mae": 12.4,
+      "mae": 416.4,
+      "delta_mae": 14.4,
       "ic95": [
-        7.5,
-        17.7
+        8.1,
+        20.6
       ]
     },
     "coordenadas": {
-      "mae": 384.9,
-      "delta_mae": 5.7,
+      "mae": 414.8,
+      "delta_mae": 12.8,
       "ic95": [
-        3.0,
-        8.6
+        8.9,
+        16.7
       ]
     },
     "barrio_y_coordenadas": {
-      "mae": 461.7,
-      "delta_mae": 82.5,
+      "mae": 487.1,
+      "delta_mae": 85.1,
       "ic95": [
-        75.0,
-        89.9
+        75.2,
+        94.6
+      ]
+    },
+    "unidades_mismo_edificio": {
+      "mae": 408.8,
+      "delta_mae": 6.8,
+      "ic95": [
+        2.3,
+        11.7
       ]
     },
     "entorno_poi": {
-      "mae": 392.2,
-      "delta_mae": 13.0,
+      "mae": 412.4,
+      "delta_mae": 10.4,
       "ic95": [
-        9.6,
-        16.5
+        6.0,
+        15.0
       ]
     },
     "superficie_total": {
-      "mae": 411.1,
-      "delta_mae": 31.8,
+      "mae": 438.7,
+      "delta_mae": 36.8,
       "ic95": [
-        26.0,
-        36.9
+        29.7,
+        44.0
       ]
     },
     "ratio_cubierta": {
-      "mae": 386.7,
-      "delta_mae": 7.5,
+      "mae": 411.5,
+      "delta_mae": 9.5,
       "ic95": [
-        3.6,
-        11.3
+        4.2,
+        14.7
+      ]
+    },
+    "m2_por_ambiente": {
+      "mae": 407.1,
+      "delta_mae": 5.2,
+      "ic95": [
+        1.8,
+        8.6
       ]
     },
     "edificio": {
-      "mae": 414.7,
-      "delta_mae": 35.5,
+      "mae": 439.5,
+      "delta_mae": 37.5,
       "ic95": [
-        30.5,
-        40.7
+        31.1,
+        43.8
       ]
     },
     "rasgos_descripcion": {
-      "mae": 387.5,
-      "delta_mae": 8.3,
+      "mae": 419.6,
+      "delta_mae": 17.6,
       "ic95": [
-        4.8,
-        12.0
+        13.1,
+        22.6
       ]
     }
   },
   "permutacion_de_grupo": {
     "barrio": {
-      "mae": 758.6,
-      "delta_mae": 379.4,
+      "mae": 767.1,
+      "delta_mae": 365.1,
       "ic95": [
-        366.4,
-        392.1
+        350.5,
+        381.6
       ]
     },
     "coordenadas": {
-      "mae": 450.0,
-      "delta_mae": 70.8,
+      "mae": 469.1,
+      "delta_mae": 67.1,
       "ic95": [
-        65.8,
-        75.7
+        61.0,
+        73.5
       ]
     },
     "barrio_y_coordenadas": {
-      "mae": 815.7,
-      "delta_mae": 436.5,
+      "mae": 819.5,
+      "delta_mae": 417.5,
       "ic95": [
-        422.9,
-        450.4
+        402.4,
+        433.7
+      ]
+    },
+    "unidades_mismo_edificio": {
+      "mae": 418.0,
+      "delta_mae": 16.1,
+      "ic95": [
+        12.1,
+        21.2
       ]
     },
     "entorno_poi": {
-      "mae": 461.4,
-      "delta_mae": 82.2,
+      "mae": 472.0,
+      "delta_mae": 70.1,
       "ic95": [
-        75.7,
-        88.8
+        62.9,
+        77.7
       ]
     },
     "superficie_total": {
-      "mae": 508.5,
-      "delta_mae": 129.3,
+      "mae": 519.1,
+      "delta_mae": 117.1,
       "ic95": [
-        121.4,
-        137.0
+        109.6,
+        125.1
       ]
     },
     "ratio_cubierta": {
-      "mae": 491.3,
-      "delta_mae": 112.1,
+      "mae": 503.2,
+      "delta_mae": 101.2,
       "ic95": [
-        105.9,
-        118.6
+        94.2,
+        108.0
+      ]
+    },
+    "m2_por_ambiente": {
+      "mae": 413.8,
+      "delta_mae": 11.8,
+      "ic95": [
+        9.5,
+        14.2
       ]
     },
     "edificio": {
-      "mae": 547.5,
-      "delta_mae": 168.3,
+      "mae": 563.1,
+      "delta_mae": 161.1,
       "ic95": [
-        160.3,
-        176.0
+        153.0,
+        169.8
       ]
     },
     "rasgos_descripcion": {
-      "mae": 431.8,
-      "delta_mae": 52.6,
+      "mae": 440.8,
+      "delta_mae": 38.8,
       "ic95": [
-        48.0,
-        57.0
+        34.1,
+        43.9
       ]
     }
   },
   "candidatas": {
-    "fuente": {
-      "mae": 378.4,
-      "delta_mae": -0.8,
+    "pin_compartido": {
+      "mae": 403.1,
+      "delta_mae": 1.2,
       "ic95": [
-        -2.8,
-        1.1
+        -2.5,
+        5.1
       ],
       "hacia_adelante": {
         "n": 267,
-        "mae": 675.8,
-        "sesgo_mediano": -205.4
+        "mae": 653.9,
+        "sesgo_mediano": -233.8
       }
     },
-    "m2_por_ambiente": {
-      "mae": 376.9,
-      "delta_mae": -2.3,
+    "vecinos": {
+      "mae": 400.0,
+      "delta_mae": -2.0,
       "ic95": [
-        -4.8,
-        0.2
+        -7.3,
+        3.9
       ],
       "hacia_adelante": {
         "n": 267,
-        "mae": 659.8,
-        "sesgo_mediano": -216.0
+        "mae": 604.8,
+        "sesgo_mediano": -171.0
       }
     },
-    "origen_nuevo": {
-      "mae": 378.7,
-      "delta_mae": -0.6,
+    "precision_pin": {
+      "mae": 404.1,
+      "delta_mae": 2.2,
       "ic95": [
-        -2.0,
-        0.9
+        -0.7,
+        5.1
       ],
       "hacia_adelante": {
         "n": 267,
-        "mae": 682.9,
-        "sesgo_mediano": -240.0
+        "mae": 602.1,
+        "sesgo_mediano": -185.5
+      }
+    }
+  },
+  "variantes": {
+    "entorno_solo_pin_preciso": {
+      "mae": 406.6,
+      "delta_mae": 4.6,
+      "ic95": [
+        1.4,
+        7.8
+      ],
+      "hacia_adelante": {
+        "n": 267,
+        "mae": 590.3,
+        "sesgo_mediano": -145.7
       }
     }
   },
@@ -202,12 +250,14 @@
     "bright": 40.5,
     "rear_facing": 40.5,
     "ratio_cubierta": 2.0,
+    "m2_por_ambiente": 0.0,
+    "unidades_mismo_edificio": 32.1,
     "neighborhood": 0.0
   },
   "hacia_adelante_completo": {
     "n": 267,
-    "mae": 687.5,
-    "sesgo_mediano": -232.3
+    "mae": 588.1,
+    "sesgo_mediano": -219.4
   },
   "corte_hacia_adelante": "2026-11-29"
 }

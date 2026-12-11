@@ -44,7 +44,9 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from actores.analytics.src.entorno import PIN_EXACTO_M, SAME_PIN_M, plane
 from entrenamiento.contrato_datos import PIN_PRECISO_M, pin_precision_m
+from sklearn.neighbors import KDTree
 from precio_entorno.descripcion import PRICE_FIELDS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -330,3 +332,41 @@ def main(argv=None):
 
 if __name__ == '__main__':
     main()
+
+
+def building_ids(df):
+    """Edificio de cada aviso: componentes de pines exactos (≤ 15 m) a menos de 10 m entre sí.
+
+    Un aviso sin pin exacto queda como su propio edificio: con un pin redondeado no se puede saber.
+    """
+    ids = df['id'].astype(str).to_numpy()
+    precision = df['pin_precision_m'] if 'pin_precision_m' in df else pin_precision_m(df['latitude'], df['longitude'])
+    ok = (df['latitude'].notna() & df['longitude'].notna() & precision.le(PIN_EXACTO_M)).to_numpy()
+    out = np.array(['ed:' + i for i in ids], dtype=object)
+    if ok.sum() < 2:
+        return out
+    xy = plane(df['latitude'].to_numpy()[ok], df['longitude'].to_numpy()[ok])
+    near = KDTree(xy).query_radius(xy, SAME_PIN_M)
+    a = np.repeat(np.arange(len(near)), [len(n) for n in near])
+    graph = coo_matrix((np.ones(len(a)), (a, np.concatenate(near))), shape=(len(xy), len(xy)))
+    labels = connected_components(graph, directed=False)[1]
+    anchor = pd.Series(ids[ok]).groupby(labels).transform('min').to_numpy()
+    out[ok] = 'ed:' + anchor
+    return out
+
+
+def units_in_building(df, buildings):
+    """Avisos del mismo edificio vistos hasta el día de cada uno, contando el propio (NaN sin pin exacto)."""
+    day = pd.to_datetime(df['captured_at']).dt.normalize()
+    counts = day.groupby(np.asarray(buildings)).rank(method='max')
+    exact = df['pin_precision_m'].le(PIN_EXACTO_M) & df['latitude'].notna() & df['longitude'].notna()
+    return counts.where(exact)
+
+
+def partition_blocks(units, buildings):
+    """Bloque de partición: une las copias de un inmueble y las unidades de un mismo edificio."""
+    a, b = pd.factorize(pd.Series(units))[0], pd.factorize(pd.Series(buildings))[0] + len(set(units))
+    graph = coo_matrix((np.ones(len(a)), (a, b)), shape=(b.max() + 1, b.max() + 1))
+    labels = connected_components(graph, directed=False)[1][a]
+    names = pd.Series(np.asarray(units, dtype=object)).groupby(labels).transform('min')
+    return ('blq:' + names.astype(str)).to_numpy()

@@ -3,6 +3,7 @@
 import unittest
 from unittest import mock
 
+import numpy as np
 import pandas as pd
 
 from entrenamiento import ablacion, evaluar
@@ -12,7 +13,7 @@ from test_evaluar import small_candidates, synthetic
 class AblationTests(unittest.TestCase):
     def test_reports_each_group_permutation_and_candidate_with_paired_intervals(self):
         groups = {'barrio': ['neighborhood'], 'coordenadas': ['latitude', 'longitude']}
-        new = {'m2_por_ambiente': ablacion.NEW_FEATURES['m2_por_ambiente']}
+        new = {'log_area': ('numeric', lambda d: np.log(d['covered_area']))}
         with mock.patch.object(evaluar, 'candidates', small_candidates), \
                 mock.patch.object(ablacion, 'candidates', small_candidates), \
                 mock.patch.object(ablacion, 'GROUPS', groups), mock.patch.object(ablacion, 'NEW_FEATURES', new):
@@ -22,7 +23,8 @@ class AblationTests(unittest.TestCase):
         barrio = report['ablacion']['barrio']
         self.assertAlmostEqual(barrio['delta_mae'], barrio['mae'] - report['mae_completo'], delta=0.2)
         self.assertEqual(len(barrio['ic95']), 2)
-        self.assertIn('hacia_adelante', report['candidatas']['m2_por_ambiente'])
+        self.assertIn('hacia_adelante', report['candidatas']['log_area'])
+        self.assertIn('vecinos', report['candidatas'])
         self.assertEqual(report['faltantes_pct']['covered_area'], 0.0)
 
 

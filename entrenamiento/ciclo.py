@@ -37,9 +37,10 @@ from threadpoolctl import threadpool_limits
 from actores.analytics.src import inferencia
 from actores.analytics.src.entrada import inputs
 from entrenamiento import dataset as ds
-from entrenamiento import entrenar
+from entrenamiento import entrenar, intervalos
 from entrenamiento.evaluar import (SEED, alert_calibration, cluster_bootstrap, evaluate, fixed_oof_errors,
-                                   model_features, prepare, scores, select, write_outputs)
+                                   model_features, prepare, quantile_params, scores, select, with_neighbor_split,
+                                   write_outputs)
 from entrenamiento.modelo import comparables, load_osm
 from precio_entorno.validacion_temporal import exclude_seen
 
@@ -140,17 +141,19 @@ def learning_curve(train, test, estimator, numeric, categorical, repeats=3):
     fit = train[train['entrena']]
     groups = fit['grupo'].unique()
     rng = np.random.default_rng(SEED)
-    x_test, y = inputs(test, numeric, categorical), test['precio_m2'].to_numpy()
-    return [curve_point(fit, groups, share, x_test, y, estimator, numeric, categorical, rng, repeats)
+    return [curve_point(fit, groups, share, test, estimator, numeric, categorical, rng, repeats)
             for share in SHARES]
 
 
-def curve_point(fit, groups, share, x_test, y, estimator, numeric, categorical, rng, repeats):
+def curve_point(fit, groups, share, test, estimator, numeric, categorical, rng, repeats):
+    """Las variables de vecinos se recalculan con la fracción: con menos muestra también hay menos vecinos."""
     maes = []
+    y = test['precio_m2'].to_numpy()
     for _ in range(repeats if share < 1 else 1):
         keep = fit[fit['grupo'].isin(rng.choice(groups, size=int(share * len(groups)), replace=False))]
+        keep, probe = with_neighbor_split(keep, test)
         model = clone(estimator).fit(inputs(keep, numeric, categorical), keep['precio_m2'])
-        maes.append(float(np.mean(np.abs(model.predict(x_test) - y))))
+        maes.append(float(np.mean(np.abs(model.predict(inputs(probe, numeric, categorical)) - y))))
     return {'fraccion': share, 'avisos': int(share * len(fit)), 'mae': round(float(np.mean(maes)), 1),
             'desvio': round(float(np.std(maes)), 1)}
 
@@ -192,6 +195,7 @@ def compare(df, days, champion, draws):
     if len(test) < MIN_SOURCE_N:
         raise ValueError(f'Solo {len(test)} avisos nuevos para la prueba: hace falta más tiempo entre ciclos.')
     numeric, categorical = model_features(df)
+    train, test = with_neighbor_split(train, test)
     with threadpool_limits(limits=1):
         chosen, model, searches = select(train, numeric, categorical)
         challenger = model.predict(inputs(test, numeric, categorical))
@@ -211,6 +215,8 @@ def compare(df, days, champion, draws):
             label: scores(test.assign(error=reference - test['precio_m2']), draws),
             'delta_mae_retador_menos_' + label: delta, 'por_fuente': sources, 'calibracion_alerta': check,
             'compuerta': gate(delta, sources, check),
+            'rangos_retador': intervalos.forward_intervals(train, test, numeric, categorical,
+                                                           quantile_params(searches), with_neighbor_split),
             'curva_de_aprendizaje': learning_curve(train, test, estimator, numeric, categorical),
             'deriva': drift(train, test, challenger, reference if champion is not None else None),
         }
