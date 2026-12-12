@@ -17,6 +17,9 @@ exactamente lo que se guarda acá. El artefacto lleva también:
   conformal de la alerta (`negocio.py`);
 - `ids_entrenamiento`: los avisos usados en el ajuste, para no presentarlos como avisos nuevos;
 - `referencias_vecinos`: pines precisos y log(USD/m²) del entrenamiento, para las variables de vecinos;
+- `medianas_superficie`: la superficie mediana por barrio y ambientes, para la regla de errores de carga del servicio;
+- `unidad_estandar` e `indice_incertidumbre`: la unidad del índice por barrio y el desvío del índice entre
+  reajustes del modelo (`entrenamiento.indice_barrios`);
 - `intervalo`: los modelos P10 y P90 y su ajuste conformal por tipo de unidad (`entrenamiento.intervalos`),
   con la calibración que eligió la prueba hacia adelante.
 """
@@ -31,16 +34,18 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
+from sklearn.base import clone
 from threadpoolctl import threadpool_limits
 
-from actores.analytics.src.entrada import validate
+from actores.analytics.src.entrada import area_medians, validate
 from actores.analytics.src.inferencia import load, predict
-from entrenamiento import intervalos
+from entrenamiento import indice_barrios, intervalos
 from entrenamiento.comparar_modelos import load_dataset
 from entrenamiento.dataset import DEFAULT_POI, poi_references
 from entrenamiento.evaluar import (DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT, model_features,
                                    quantile_params, select, training_refs, with_neighbor_split)
 from entrenamiento.modelo import load_osm
+from precio_entorno.valuaciones import standard_unit
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / 'data/processed/inferencia'
@@ -99,6 +104,9 @@ def train(df, oof, evaluation, refs, families=None):
                                               with_neighbor_split)
     interval['tipos_confiables'] = trusted_segments(ranges)
     fit_rows = df[df['entrena']] if 'entrena' in df else df
+    unit = standard_unit(df)
+    with threadpool_limits(limits=1):
+        index_sd = indice_barrios.model_uncertainty(clone(model), with_neighbor_split(df), numeric, categorical, unit)
     report = {
         'fecha_utc': datetime.now(timezone.utc).isoformat(), 'sklearn': sklearn.__version__,
         'familia': chosen, 'parametros': searches[chosen].best_params_,
@@ -106,6 +114,7 @@ def train(df, oof, evaluation, refs, families=None):
         'avisos_ajuste': int(len(fit_rows)), 'avisos_excluidos_por_error_de_carga': int(len(df) - len(fit_rows)),
         'variables_numericas': numeric, 'variables_categoricas': categorical,
         'variables_de_entorno_en_el_artefacto': sorted(refs),
+        'indice_barrios': {'unidad_estandar': unit, 'reajustes_para_el_desvio_del_modelo': index_sd['reajustes']},
         'rango': {'alfa_por_cola': interval['alfa_por_cola'], 'calibracion': interval['metodo'],
                   'ajuste_log': interval['ajuste'], 'tipos_confiables': interval['tipos_confiables']},
         **headline(evaluation),
@@ -115,7 +124,9 @@ def train(df, oof, evaluation, refs, families=None):
     bundle = {'model': model, 'numeric': numeric, 'categorical': categorical,
               'barrios': sorted(df['neighborhood'].unique()), 'referencias_poi': refs,
               'referencias_vecinos': training_refs(df), 'intervalo': interval,
-              'calibracion': calibration(oof), 'ids_entrenamiento': sorted(fit_rows['id']), 'report': report}
+              'calibracion': calibration(oof), 'ids_entrenamiento': sorted(fit_rows['id']),
+              'medianas_superficie': area_medians(df), 'unidad_estandar': unit, 'indice_incertidumbre': index_sd,
+              'report': report}
     return bundle, report
 
 

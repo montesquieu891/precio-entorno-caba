@@ -21,7 +21,7 @@ import pandas as pd
 import sklearn
 
 from .entorno import building_segment, with_neighbors, with_poi
-from .entrada import inputs, model_frame, validate
+from .entrada import DERIVED, inputs, load_error_flags, model_frame, validate
 
 # Artefactos dentro de la carpeta del Actor, anclados a este archivo: el modelo, su evaluación y el resumen
 # de delitos por barrio con el que el ETL agrega columnas de contexto (los delitos no entran al modelo).
@@ -39,21 +39,25 @@ def check(model_bytes, report):
                          f'{sklearn.__version__}: regenerá el modelo o fijá la versión.')
 
 
-def load():
+def load(folder=None):
     """Modelo publicado en la carpeta del Actor → bundle listo para predecir.
+
+    `folder` sirve para probar un candidato sin publicarlo (por ejemplo `data/processed/inferencia`): tiene que
+    traer su `modelo.joblib` y su `evaluacion.json`, y se verifica igual.
 
     El bundle trae también `delitos_barrio`: el resumen por barrio del Mapa del Delito con el que el ETL
     agrega delitos registrados como contexto. Los delitos no entran al modelo: no superaron al placebo.
     """
-    if not MODELO.exists():
-        raise FileNotFoundError(f'Falta el modelo en {MODELO}: publicalo con '
+    model, report = (MODELO, EVALUACION) if folder is None else (Path(folder) / MODELO.name, Path(folder) / EVALUACION.name)
+    if not model.exists():
+        raise FileNotFoundError(f'Falta el modelo en {model}: publicalo con '
                                 '`python -m precio_entorno.apify_analytics empaquetar`.')
-    if not EVALUACION.exists():
-        raise FileNotFoundError(f'Falta {EVALUACION}: se publica junto con el modelo.')
+    if not report.exists():
+        raise FileNotFoundError(f'Falta {report}: se publica junto con el modelo.')
     if not DELITOS.exists():
         raise FileNotFoundError(f'Falta {DELITOS}: se publica junto con el modelo.')
-    check(MODELO.read_bytes(), json.loads(EVALUACION.read_text(encoding='utf-8')))
-    bundle = joblib.load(MODELO)
+    check(model.read_bytes(), json.loads(report.read_text(encoding='utf-8')))
+    bundle = joblib.load(model)
     bundle['delitos_barrio'] = json.loads(DELITOS.read_text(encoding='utf-8'))
     return bundle
 
@@ -62,7 +66,8 @@ def predict(bundle, df):
     """Avisos con nombres del modelo → referencia de publicación en USD/m² y en USD.
 
     Las variables de entorno y de vecinos se recalculan con las referencias que trae el artefacto, igual
-    que en el entrenamiento. `en_entrenamiento` marca los avisos que el modelo ya vio al ajustarse.
+    que en el entrenamiento. `en_entrenamiento` marca los avisos que el modelo ya vio al ajustarse y
+    `probable_error_de_carga` los que cumplen una regla de `entrada.LOAD_ERROR_RULES` (no reciben lectura).
     """
     validate(df)
     df = with_neighbors(with_poi(df, bundle.get('referencias_poi')), bundle.get('referencias_vecinos'))
@@ -74,6 +79,8 @@ def predict(bundle, df):
     out['barrio_no_visto'] = ~df['neighborhood'].isin(bundle['barrios'])
     out['variables_numericas_faltantes'] = x[bundle['numeric']].isna().sum(axis=1)
     out['en_entrenamiento'] = df['id'].isin(set(bundle.get('ids_entrenamiento', ())))
+    out['probable_error_de_carga'] = (load_error_flags(df, bundle.get('medianas_superficie'))['error_de_carga']
+                                      if 'price' in df else False)
     out = out.join(price_range(bundle.get('intervalo'), x, df))
     out['modelo_version'] = bundle.get('version', 'sin_version')
     out['fecha_prediccion_utc'] = datetime.now(timezone.utc).isoformat()
@@ -98,6 +105,19 @@ def price_range(interval, x, df):
     return pd.DataFrame({'tipo_unidad': kind, 'rango_confiable': trusted, 'rango_bajo_usd_m2': low,
                          'rango_alto_usd_m2': high, 'rango_bajo_usd': low * area, 'rango_alto_usd': high * area},
                         index=df.index)
+
+
+def standard_prediction(bundle, df, unit):
+    """USD/m² que el modelo espera para la unidad estándar `unit` en la ubicación de cada aviso de `df`.
+
+    Se conservan la ubicación y el entorno del aviso (barrio, pin, distancias) y se reemplaza la estructura
+    (superficie, ambientes, antigüedad, rasgos, edificio) por la de `unit`. Sirve para el índice por barrio:
+    compara ubicaciones sin la mezcla de tamaños y antigüedades de cada barrio.
+    """
+    validate(df)
+    located = with_neighbors(with_poi(df, bundle.get('referencias_poi')), bundle.get('referencias_vecinos'))
+    located = located.drop(columns=[c for c in DERIVED if c in located]).assign(**unit)
+    return bundle['model'].predict(inputs(located, bundle['numeric'], bundle['categorical']))
 
 
 def predict_clean(clean, bundle):

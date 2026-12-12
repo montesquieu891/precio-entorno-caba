@@ -591,6 +591,7 @@ const estado = {
   pedidoDelitos: 0,
   info: null,
   barrios: [],
+  indiceUnidad: null, // unidad estándar del índice del modelo por barrio (solo venta con datos reales)
   comparando: new Set(),
   ordenBarrios: 'avisos',
   formas: null,
@@ -752,6 +753,12 @@ function datoComparacion(clave, e) {
   }
 }
 
+function celdaIndice(b) {
+  if (!b.indice) return 'Sin índice';
+  const [bajo, alto] = b.indice.ic95;
+  return `${dinero(b.indice.usd_m2, 'USD')}/m² <span class="fuente">[${numero.format(bajo)}–${numero.format(alto)}]</span>`;
+}
+
 function renderComparacion() {
   const barrios = [...estado.comparando].map((nombre) => estado.barrios.find((b) => b.barrio === nombre)).filter(Boolean);
   const prefs = preferenciasComparacion();
@@ -765,12 +772,14 @@ function renderComparacion() {
       <tbody>
       ${fila('Avisos que encajan', barrios.map((b) => `<strong>${b.coincidencias}</strong> de ${b.avisos} en ${esc(estado.moneda)}`))}
       ${fila('Mediana publicada de los que encajan', barrios.map((b) => b.mediana == null ? 'Sin avisos que encajen' : dinero(b.mediana, estado.moneda)))}
+      ${estado.indiceUnidad ? fila('Precio esperado por m² de una misma unidad', barrios.map(celdaIndice)) : ''}
       ${prefs.map((p) => fila(p.nombre, barrios.map((b) => esc(datoComparacion(p.clave, b.entorno))))).join('')}
       ${fila('Seguir con este barrio', barrios.map((b) => `<button class="boton-comparar" type="button" data-elegir-comparado="${esc(b.barrio)}">Ver ${esc(b.barrio)}</button>`))}
       </tbody></table>
     </div>
     ${!prefs.length ? '<p class="nota">No elegiste preferencias de entorno. Podés sumarlas desde «Lo que me importa».</p>' : ''}
-    <p class="fuente">Precios de publicación, no tasaciones ni precios de cierre. Las medianas corresponden a los avisos que encajan en cada barrio; pueden describir propiedades distintas.</p>
+    <p class="fuente">Precios de publicación, no tasaciones ni precios de cierre. Las medianas corresponden a los avisos que encajan en cada barrio; pueden describir propiedades distintas.${
+      estado.indiceUnidad ? ` El precio esperado de una misma unidad sí compara lo mismo: el modelo pone la misma unidad (${esc(estado.indiceUnidad.texto)}) en la ubicación de cada aviso del barrio. Entre corchetes, el intervalo del 95 %; los barrios con pocos avisos se acercan al promedio de CABA.` : ''}</p>
     ${estado.modo === 'demo' ? '<p class="franja-comparacion">Avisos ficticios de ejemplo. El entorno usa datos abiertos reales.</p>' : ''}
     <details class="comparacion-notas"><summary>Cómo leer los datos y consultar fuentes</summary>
       <p>Datos agregados por barrio oficial. Los conteos de lugares no miden cercanía a un departamento ni calidad del servicio.</p>
@@ -993,6 +1002,7 @@ function renderFicha() {
   const vecesClave = new Map();
   for (const a of estado.avisos) { const k = claveRepetido(a); if (k) vecesClave.set(k, (vecesClave.get(k) || 0) + 1); }
   const repetido = (a) => (vecesClave.get(claveRepetido(a)) || 0) > 1;
+  const conModelo = estado.avisos.some((a) => a.valuacion);
   const conPosicion = estado.avisos.filter((a) => a.comparacion?.posicion);
   const debajo = conPosicion.filter((a) => a.comparacion.posicion === 'debajo').length;
   const notaParecidos = conPosicion.length >= 5 && debajo / conPosicion.length >= 0.6
@@ -1003,6 +1013,7 @@ function renderFicha() {
         repetido(a) ? '<span class="marca-repetido" title="Otro aviso tiene el mismo precio, superficie, ambientes y punto: puede ser el mismo departamento publicado dos veces">Posible aviso repetido</span>' : ''}</td>
       ${extra.map((c) => `<td>${c.celda(a)}</td>`).join('')}
       <td>${celdaComparacion(a.comparacion, a.moneda)}</td>
+      ${conModelo ? `<td>${celdaModelo(a.valuacion)}</td>` : ''}
       <td>${m2(a.superficie)}</td>
       <td>${a.ambientes}</td>
       <td>${a.cocheras == null ? 'No informada' : a.cocheras === 0 ? 'Sin cochera' : a.cocheras}</td>
@@ -1068,14 +1079,14 @@ function renderFicha() {
         ${extra.length ? '<p class="fuente">Las columnas de lo que elegiste van al lado del precio. Deslizá la tabla hacia la derecha para ver el resto.</p>' : ''}
         ${notaParecidos}
         <div class="tabla-desplazable" role="region" aria-label="Avisos que encajan; desplazá para ver todas las columnas" tabindex="0"><table class="avisos">
-          <thead><tr><th>Precio publicado</th>${extra.map((c) => `<th>${esc(c.titulo)}</th>`).join('')}<th>Frente a parecidos</th><th>Cubierta</th><th>Amb.</th><th>Cocheras</th>${alquiler ? '<th>Expensas</th>' : ''}<th><span hidden>Enlace</span></th><th>Mapa</th></tr></thead>
+          <thead><tr><th>Precio publicado</th>${extra.map((c) => `<th>${esc(c.titulo)}</th>`).join('')}<th>Frente a parecidos</th>${conModelo ? '<th>Precio esperado (modelo)</th>' : ''}<th>Cubierta</th><th>Amb.</th><th>Cocheras</th>${alquiler ? '<th>Expensas</th>' : ''}<th><span hidden>Enlace</span></th><th>Mapa</th></tr></thead>
           <tbody>${filas}</tbody>
         </table></div>
         ${estado.avisos.length > visibles.length ? `<p class="fuente">Se muestran los ${visibles.length} más baratos de ${estado.avisos.length}. <button class="boton-texto" type="button" id="ver-todos">Ver todos</button></p>` : ''}
         <p class="fuente">${estado.modo === 'demo' ? 'Avisos ficticios de ejemplo.' : 'Precios de publicación del catálogo autorizado, no tasaciones ni precios de cierre.'}
           ${estado.modo === 'real' ? `${ubicados} de ${estado.avisos.length} ${plural(estado.avisos.length, 'aviso tiene', 'avisos tienen')} un punto en el mapa, publicado por la fuente sin precisión declarada.` : ''}
           ${esc(notaVigencia())}</p>
-        <p class="fuente">${NOTA_COMPARACION}</p>`
+        <p class="fuente">${NOTA_COMPARACION}</p>${conModelo ? `<p class="fuente">${NOTA_MODELO}</p>` : ''}`
         : '<p class="nota">Ningún aviso encaja con tu búsqueda en este barrio. Probá cambiar los filtros o creá una alerta.</p>'}
         ${estado.modo === 'real' ? `<h2>Localizar estacionamientos</h2>
         <p class="fuente">Inventario oficial publicado en 2021, sin fecha de relevamiento informada. Confirmá funcionamiento, horarios, cupos y tarifas con el lugar.</p>
@@ -1218,6 +1229,30 @@ const NOTA_COMPARACION = '«Frente a parecidos» compara el precio publicado por
   + 'del mismo barrio y moneda, con ±1 ambiente y superficie cubierta ±25 %. Si el aviso declara antigüedad, '
   + 'se usan los que declaran ±10 años, cuando alcanzan. «Más bajo» o «más alto que la mayoría» significa '
   + 'fuera de la mitad central de esos avisos. Compara precios de publicación: no es una tasación ni dice si conviene.';
+
+const NOTA_MODELO = '«Precio esperado (modelo)» es el precio de publicación que el modelo espera para un aviso con estas '
+  + 'características y esta ubicación, con un rango donde cae 8 de cada 10 avisos parecidos (P10–P90). El rango se '
+  + 'muestra solo para los tipos de unidad en los que acertó así con avisos nuevos; en los emprendimientos, no. '
+  + '«Debajo de lo esperado» exige estar 20 % o más por debajo y pasar un control de falsas alarmas. No es una '
+  + 'tasación, ni un precio de cierre, ni dice si conviene.';
+
+// La referencia del modelo para un aviso (precio_entorno/valuaciones.py), con su rango si el tipo de unidad lo cubre.
+function celdaModelo(v) {
+  if (!v) return '<span class="fuente">Sin estimación</span>';
+  if (v.probable_error_de_carga) {
+    return '<span class="fuente" title="La superficie, los ambientes o el precio no son coherentes entre sí: el modelo no lo compara.">Sin lectura: posible error de carga</span>';
+  }
+  if (v.barrio_no_visto) return '<span class="fuente">Sin lectura: barrio sin avisos de entrenamiento</span>';
+  const estimado = v.rango_confiable && v.rango_bajo_usd != null
+    ? `Entre ${dinero(v.rango_bajo_usd, 'USD')} y ${dinero(v.rango_alto_usd, 'USD')}`
+    : `Cerca de ${dinero(Math.round(v.referencia_publicacion_usd / 1000) * 1000, 'USD')}`;
+  const sinRango = v.rango_confiable ? '' : '<span class="fuente">Sin rango: es un edificio con 3 o más unidades publicadas, y ahí el modelo todavía no acierta el rango</span>';
+  const signo = v.diferencia_pct > 0 ? '+' : v.diferencia_pct < 0 ? '−' : '';
+  const debajo = v.lectura === 'debajo de la referencia' ? '<span class="comparacion comparacion-debajo">Debajo de lo esperado</span>' : '';
+  const titulo = v.en_entrenamiento ? 'El modelo vio este aviso al entrenarse: la estimación puede quedar más cerca del precio de lo que quedaría para un aviso nuevo.' : '';
+  return `<span${titulo ? ` title="${esc(titulo)}"` : ''}>${estimado}</span>${debajo}
+    <span class="fuente comparacion-detalle">Publicado ${signo}${numero.format(Math.abs(v.diferencia_pct))} % vs. la estimación</span>${sinRango}`;
+}
 
 const POSICIONES = { debajo: 'Más bajo que la mayoría', dentro: 'En línea', arriba: 'Más alto que la mayoría' };
 
@@ -2523,6 +2558,7 @@ async function cargarEstado() {
 async function cargarBarrios() {
   const datos = await api(`/api/barrios?${consulta()}`);
   estado.barrios = datos.barrios;
+  estado.indiceUnidad = datos.indice_unidad || null;
   estado.barriosCargados = true;
   pintarCoropletas();
 }

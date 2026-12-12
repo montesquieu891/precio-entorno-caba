@@ -43,6 +43,7 @@ import joblib
 import pandas as pd
 
 from actores.analytics.src.entorno import with_poi
+from actores.analytics.src.entrada import LOAD_ERROR_RULES, load_error_flags as shared_load_error_flags
 from entrenamiento import contrato_datos, entidades
 from entrenamiento.modelo import OSM_GROUPS, available, duplicate_groups, load_osm
 from precio_entorno.descripcion import PRICE_FIELDS
@@ -55,12 +56,6 @@ DEFAULT_OUT = ROOT / 'data/processed/dataset-base'
 DEFAULT_POI = (ROOT / 'data/raw/osm-20261107', ROOT / 'data/processed/poi-badata')
 VENTANA_DIAS = 180
 SCHEDULED = re.compile(r'^inmobiliarias-(\d{8})-\d{4}$')
-LOAD_ERROR_RULES = {
-    'cubierta_menor_mitad_total': 'cubierta < 50 % de la total',
-    'menos_12_m2_por_ambiente': 'menos de 12 m² cubiertos por ambiente',
-    'precio_menor_25k': 'precio < USD 25.000',
-    'superficie_2_5_comparables': 'cubierta > 2,5 veces la mediana de su barrio y ambientes',
-}
 REVIEW_ONLY_RULES = {'p01_barrio': 'USD/m² en el 1 % más bajo del barrio (solo revisar)'}
 
 QUERY = f"""
@@ -129,14 +124,8 @@ def poi_references(points):
 
 
 def load_error_flags(df):
-    """Una columna booleana por regla de error de carga, más `error_de_carga` y `revisar_p01`."""
-    flags = pd.DataFrame(index=df.index)
-    flags['cubierta_menor_mitad_total'] = df['covered_area'].div(df['total_area_m2']).lt(0.5)
-    flags['menos_12_m2_por_ambiente'] = df['covered_area'].div(df['rooms'].where(df['rooms'] > 0)).lt(12)
-    flags['precio_menor_25k'] = df['price'].lt(25_000)
-    area_ref = df.groupby(['neighborhood', 'rooms'])['covered_area'].transform('median')
-    flags['superficie_2_5_comparables'] = df['covered_area'].gt(2.5 * area_ref)
-    flags['error_de_carga'] = flags[list(LOAD_ERROR_RULES)].any(axis=1)
+    """Las reglas de error de carga del servicio (`entrada.load_error_flags`), más `revisar_p01`."""
+    flags = shared_load_error_flags(df)
     p01 = df.groupby('neighborhood')['precio_m2'].transform(lambda s: s.quantile(0.01))
     flags['revisar_p01'] = df['precio_m2'].lt(p01)
     return flags

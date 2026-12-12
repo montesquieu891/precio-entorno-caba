@@ -18,6 +18,9 @@ quedaron igual o más abajo. Con BH, de cada 10 avisos marcados se espera a lo s
 anomalía de precio. Controla «precio anómalo dado lo observable», no «ganga real»: una anomalía puede
 ser un defecto que el aviso no dice. Sin calibración (artefactos viejos) queda solo el umbral del 20 %.
 
+Un aviso con un probable error de carga (`entrada.LOAD_ERROR_RULES`: por ejemplo 323 m² en un ambiente) queda
+«sin lectura»: su m² sale barato por la superficie mal cargada, y marcarlo sería la falsa ganga más evidente.
+
 Es una referencia de publicación, no una tasación, un precio de cierre ni una oportunidad garantizada.
 """
 
@@ -31,6 +34,9 @@ THRESHOLD = 0.20
 FDR = 0.10
 BASIC_NUMERIC = ('covered_area', 'total_area_m2', 'rooms', 'latitude', 'longitude')
 LABELS = ('debajo de la referencia', 'cerca de la referencia', 'encima de la referencia', 'sin lectura')
+# Rango P10–P90 del modelo (solo para los tipos de unidad que cubrieron bien en avisos nuevos; ver inferencia).
+RANGE_COLUMNS = ('tipo_unidad', 'rango_confiable', 'rango_bajo_usd_m2', 'rango_alto_usd_m2', 'rango_bajo_usd',
+                 'rango_alto_usd')
 NOTE = ('Referencia de publicación de venta en USD, no tasación ni precio de cierre. '
         'Delitos registrados como contexto aparte; no entran al modelo.')
 
@@ -69,7 +75,7 @@ def compare_with_reference(clean, predictions, threshold=THRESHOLD, calibration=
     columns = [c for c in ('ambientes', 'superficie_cubierta_m2', 'precio', 'precio_m2_usd', 'url') if c in clean]
     table = predictions.rename(columns={'neighborhood': 'barrio'}).join(
         clean.drop_duplicates('id').set_index('id')[columns], on='id')
-    for c in ('precio_m2_usd', 'precio', 'url'):
+    for c in ('precio_m2_usd', 'precio', 'url', 'probable_error_de_carga', *RANGE_COLUMNS):
         if c not in table:
             table[c] = np.nan
     published = pd.to_numeric(table['precio_m2_usd'], errors='coerce')
@@ -79,7 +85,9 @@ def compare_with_reference(clean, predictions, threshold=THRESHOLD, calibration=
     ratio = published / table['referencia_publicacion_usd_m2'] - 1
     # La lectura sale del porcentaje que se muestra, para que −20,0 % nunca quede como «cerca».
     table['diferencia_pct'] = diff = (ratio * 100).round(1)
-    readable = diff.notna() & ~table['barrio_no_visto'].astype(bool)
+    suspicious = table['probable_error_de_carga'].fillna(False).astype(bool) if 'probable_error_de_carga' in table \
+        else pd.Series(False, index=table.index)
+    readable = diff.notna() & ~table['barrio_no_visto'].astype(bool) & ~suspicious
     below = diff <= -threshold * 100
     if calibration is not None:
         p = conformal_p(residual.where(readable), table['id'].astype(str).str.split(':').str[0], calibration)
@@ -90,8 +98,8 @@ def compare_with_reference(clean, predictions, threshold=THRESHOLD, calibration=
         [LABELS[3], LABELS[0], LABELS[2]], default=LABELS[1])
     order = ['id', 'barrio', 'ambientes', 'superficie_cubierta_m2', 'precio', 'precio_m2_usd',
              'referencia_publicacion_usd_m2', 'referencia_publicacion_usd', 'diferencia_pct', 'lectura',
-             'p_valor_conformal', 'barrio_no_visto', 'en_entrenamiento', 'variables_numericas_faltantes',
-             'modelo_version', 'fecha_prediccion_utc', 'url']
+             'p_valor_conformal', *RANGE_COLUMNS, 'probable_error_de_carga', 'barrio_no_visto', 'en_entrenamiento',
+             'variables_numericas_faltantes', 'modelo_version', 'fecha_prediccion_utc', 'url']
     # Primero lo que conviene revisar: los avisos más por debajo de su referencia.
     rank = table['lectura'].map({label: i for i, label in enumerate(LABELS)})
     return (table.assign(_rank=rank).sort_values(['_rank', 'diferencia_pct'])
