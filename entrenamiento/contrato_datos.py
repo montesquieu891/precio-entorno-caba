@@ -227,7 +227,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not args.base.exists():
         parser.exit(1, f'Error: no existe la base {args.base}\n')
-    _, report = check(read_store(args.base), args.operacion, shapes_by_barrio(args.barrios))
+    _, report = check(read_store(args.base, args.operacion), args.operacion, shapes_by_barrio(args.barrios))
     report['generado_utc'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     args.salida.mkdir(parents=True, exist_ok=True)
     json_path = args.salida / f'calidad-{args.operacion}.json'

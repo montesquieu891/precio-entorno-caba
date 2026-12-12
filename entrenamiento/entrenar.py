@@ -1,4 +1,4 @@
-"""Entrena y guarda el modelo de precios publicados de venta en USD con el procedimiento del protocolo único.
+"""Entrena y guarda el modelo de precios publicados (venta en USD o alquiler en ARS) con el protocolo único.
 
 Nunca entra en el Actor de Apify. El artefacto queda en `data/processed/inferencia/` y se publica en la
 carpeta del Actor con `python -m precio_entorno.apify_analytics empaquetar`. La carga y la predicción
@@ -8,6 +8,12 @@ viven en `actores/analytics/src/inferencia.py`.
     python -m entrenamiento.evaluar            # 2. protocolo único: MAE y predicciones fuera de pliegue
     python -m entrenamiento.entrenar entrenar  # 3. reajuste con todos los datos y artefacto
     python -m entrenamiento.entrenar predecir  # con el modelo publicado en el Actor
+
+    python -m entrenamiento.entrenar entrenar --dataset data/processed/dataset-alquiler/dataset_modelo.csv \
+        --evaluacion reports/modelo-alquiler/evaluacion.json \
+        --oof data/processed/evaluacion-alquiler/predicciones_oof.csv --salida data/processed/inferencia-alquiler
+
+El modelo de alquiler no va al Actor: lo usa `precio_entorno.valuaciones --operacion alquiler` para la web.
 
 El MAE que acompaña al artefacto es el de la CV anidada de `entrenamiento.evaluar`. Ese número mide el
 procedimiento (elegir familia e hiperparámetros con validación agrupada y reajustar con todo), que es
@@ -41,7 +47,7 @@ from actores.analytics.src.entrada import area_medians, validate
 from actores.analytics.src.inferencia import load, predict
 from entrenamiento import indice_barrios, intervalos
 from entrenamiento.comparar_modelos import load_dataset
-from entrenamiento.dataset import DEFAULT_POI, poi_references
+from entrenamiento.dataset import DEFAULT_POI, OPERACIONES, poi_references
 from entrenamiento.evaluar import (DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT, model_features,
                                    quantile_params, select, training_refs, with_neighbor_split)
 from entrenamiento.modelo import load_osm
@@ -94,7 +100,8 @@ def headline(evaluation):
 
 def train(df, oof, evaluation, refs, families=None):
     """Reajusta el procedimiento con todos los avisos aptos y arma el bundle publicado."""
-    validate(df, target=True)
+    operation = 'alquiler' if 'moneda' in df else 'venta'
+    validate(df, target=True, operation=operation)
     numeric, categorical = model_features(df)
     ranges = evaluation.get('hacia_adelante', {}).get('rangos') or {}
     method = ranges.get('metodo_elegido', 'cv')
@@ -105,10 +112,13 @@ def train(df, oof, evaluation, refs, families=None):
     interval['tipos_confiables'] = trusted_segments(ranges)
     fit_rows = df[df['entrena']] if 'entrena' in df else df
     unit = standard_unit(df)
+    if 'moneda' in categorical:
+        unit['moneda'] = 'ARS'  # el índice de alquiler compara la misma unidad publicada en pesos
     with threadpool_limits(limits=1):
         index_sd = indice_barrios.model_uncertainty(clone(model), with_neighbor_split(df), numeric, categorical, unit)
     report = {
         'fecha_utc': datetime.now(timezone.utc).isoformat(), 'sklearn': sklearn.__version__,
+        'operacion': operation, 'moneda_objetivo': OPERACIONES[operation]['moneda'],
         'familia': chosen, 'parametros': searches[chosen].best_params_,
         'mae_interno_por_familia': {n: round(-s.best_score_, 1) for n, s in searches.items()},
         'avisos_ajuste': int(len(fit_rows)), 'avisos_excluidos_por_error_de_carga': int(len(df) - len(fit_rows)),
@@ -126,7 +136,8 @@ def train(df, oof, evaluation, refs, families=None):
               'referencias_vecinos': training_refs(df), 'intervalo': interval,
               'calibracion': calibration(oof), 'ids_entrenamiento': sorted(fit_rows['id']),
               'medianas_superficie': area_medians(df), 'unidad_estandar': unit, 'indice_incertidumbre': index_sd,
-              'report': report}
+              'operacion': operation, 'moneda_objetivo': OPERACIONES[operation]['moneda'],
+              'precio_minimo': OPERACIONES[operation]['precio_minimo'], 'report': report}
     return bundle, report
 
 
@@ -161,7 +172,8 @@ def main(argv=None):
             bundle, report = train(df, oof, evaluation, poi_references(load_osm(*args.poi)))
             report['dataset_sha256'] = hashlib.sha256(args.dataset.read_bytes()).hexdigest()
             version = save(bundle, report, args.salida)
-            print(f"Modelo {version}: {report['familia']} · MAE CV {report['mae_procedimiento_cv']} USD/m2")
+            print(f"Modelo {version} ({report['operacion']}): {report['familia']} · MAE CV "
+                  f"{report['mae_procedimiento_cv']} {report['moneda_objetivo']}/m2")
         else:
             bundle = load()
         args.salida.mkdir(parents=True, exist_ok=True)

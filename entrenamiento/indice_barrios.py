@@ -38,9 +38,12 @@ def refit_means(estimator, train, x_std, barrios, numeric, categorical, rng):
 
 def model_uncertainty(estimator, df, numeric, categorical, unit, draws=DRAWS, seed=0):
     """{barrio: desvío log del índice entre reajustes} y la cantidad de reajustes."""
+    from precio_entorno.valuaciones import index_locations
+
     train = df[df['entrena']] if 'entrena' in df else df
-    x_std = standard_matrix(df, numeric, categorical, unit)
+    located = index_locations(df, unit)  # las mismas ubicaciones que usa el índice publicado
+    x_std = standard_matrix(located, numeric, categorical, unit)
     rng = np.random.default_rng(seed)
-    means = pd.DataFrame([refit_means(estimator, train, x_std, df['neighborhood'], numeric, categorical, rng)
+    means = pd.DataFrame([refit_means(estimator, train, x_std, located['neighborhood'], numeric, categorical, rng)
                           for _ in range(draws)])
     return {'desvio_log': {str(k): round(float(v), 5) for k, v in means.std(ddof=1).items()}, 'reajustes': draws}

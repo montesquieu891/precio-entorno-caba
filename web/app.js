@@ -591,7 +591,7 @@ const estado = {
   pedidoDelitos: 0,
   info: null,
   barrios: [],
-  indiceUnidad: null, // unidad estándar del índice del modelo por barrio (solo venta con datos reales)
+  indiceUnidad: null, // unidad estándar del índice del modelo por barrio (datos reales, en la moneda del modelo)
   comparando: new Set(),
   ordenBarrios: 'avisos',
   formas: null,
@@ -756,7 +756,8 @@ function datoComparacion(clave, e) {
 function celdaIndice(b) {
   if (!b.indice) return 'Sin índice';
   const [bajo, alto] = b.indice.ic95;
-  return `${dinero(b.indice.usd_m2, 'USD')}/m² <span class="fuente">[${numero.format(bajo)}–${numero.format(alto)}]</span>`;
+  const u = estado.indiceUnidad || {};
+  return `${dinero(b.indice.valor_m2, u.moneda || 'USD')}/m²${u.por_mes ? ' por mes' : ''} <span class="fuente">[${numero.format(bajo)}–${numero.format(alto)}]</span>`;
 }
 
 function renderComparacion() {
@@ -1232,7 +1233,8 @@ const NOTA_COMPARACION = '«Frente a parecidos» compara el precio publicado por
 
 const NOTA_MODELO = '«Precio esperado (modelo)» es el precio de publicación que el modelo espera para un aviso con estas '
   + 'características y esta ubicación, con un rango donde cae 8 de cada 10 avisos parecidos (P10–P90). El rango se '
-  + 'muestra solo para los tipos de unidad en los que acertó así con avisos nuevos; en los emprendimientos, no. '
+  + 'muestra solo para los tipos de unidad en los que acertó así con avisos nuevos. En alquiler, el modelo compara '
+  + 'en pesos: un aviso en dólares se pasa al oficial del BCRA y la estimación vuelve a dólares. '
   + '«Debajo de lo esperado» exige estar 20 % o más por debajo y pasar un control de falsas alarmas. No es una '
   + 'tasación, ni un precio de cierre, ni dice si conviene.';
 
@@ -1243,15 +1245,19 @@ function celdaModelo(v) {
     return '<span class="fuente" title="La superficie, los ambientes o el precio no son coherentes entre sí: el modelo no lo compara.">Sin lectura: posible error de carga</span>';
   }
   if (v.barrio_no_visto) return '<span class="fuente">Sin lectura: barrio sin avisos de entrenamiento</span>';
-  const estimado = v.rango_confiable && v.rango_bajo_usd != null
-    ? `Entre ${dinero(v.rango_bajo_usd, 'USD')} y ${dinero(v.rango_alto_usd, 'USD')}`
-    : `Cerca de ${dinero(Math.round(v.referencia_publicacion_usd / 1000) * 1000, 'USD')}`;
-  const sinRango = v.rango_confiable ? '' : '<span class="fuente" title="En edificios con 3 o más unidades publicadas el modelo todavía no acierta el rango con avisos nuevos: se muestra solo la estimación.">Sin rango (edificio con varias unidades)</span>';
+  const moneda = v.moneda || 'USD';
+  const estimado = v.rango_confiable && v.rango_bajo != null
+    ? `Entre ${dinero(v.rango_bajo, moneda)} y ${dinero(v.rango_alto, moneda)}`
+    : `Cerca de ${dinero(v.referencia, moneda)}`;
+  const sinRango = v.rango_confiable ? '' : `<span class="fuente" title="En este tipo de unidad (${esc(v.tipo_unidad || 'sin dato')}) el modelo todavía no acierta el rango con avisos nuevos: se muestra solo la estimación.">${
+    (v.tipo_unidad || '').startsWith('emprendimiento') ? 'Sin rango (edificio con varias unidades)' : 'Sin rango para este tipo de unidad'}</span>`;
+  const cambio = v.cotizacion && moneda === 'USD'
+    ? `<span class="fuente">Comparado en pesos al oficial del BCRA del ${fechaCorta(v.cotizacion.fecha)} (ARS ${numero.format(v.cotizacion.ars_por_usd)})</span>` : '';
   const signo = v.diferencia_pct > 0 ? '+' : v.diferencia_pct < 0 ? '−' : '';
   const debajo = v.lectura === 'debajo de la referencia' ? '<span class="comparacion comparacion-debajo">Debajo de lo esperado</span>' : '';
   const titulo = v.en_entrenamiento ? 'El modelo vio este aviso al entrenarse: la estimación puede quedar más cerca del precio de lo que quedaría para un aviso nuevo.' : '';
   return `<span${titulo ? ` title="${esc(titulo)}"` : ''}>${estimado}</span>${debajo}
-    <span class="fuente comparacion-detalle">Publicado ${signo}${numero.format(Math.abs(v.diferencia_pct))} % vs. la estimación</span>${sinRango}`;
+    <span class="fuente comparacion-detalle">Publicado ${signo}${numero.format(Math.abs(v.diferencia_pct))} % vs. la estimación</span>${sinRango}${cambio}`;
 }
 
 const POSICIONES = { debajo: 'Más bajo que la mayoría', dentro: 'En línea', arriba: 'Más alto que la mayoría' };

@@ -72,7 +72,7 @@ def neighborhoods(ctx, modo, operacion, pedido):
     for i in listings:
         if (i.get('currency') or 'USD') == pedido.moneda:
             by_barrio.setdefault(i['neighborhood'], []).append(i)
-    index = ctx.valuaciones.index(modo, operacion) if pedido.moneda == 'USD' else None
+    index = ctx.valuaciones.index(modo, operacion, pedido.moneda)
     rows = [neighborhood_row(name, by_barrio.get(name, []), pedido, summary) for name in OFFICIAL]
     for row in rows:
         row['indice'] = (index or {}).get('barrios', {}).get(row['barrio'])

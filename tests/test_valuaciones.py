@@ -83,19 +83,26 @@ class AlertDedupTests(unittest.TestCase):
 
 
 class WebReadingTests(unittest.TestCase):
-    def test_valuations_are_served_only_for_real_sales(self):
-        data = {'modelo_version': 'v', 'generado_utc': '2026-12-12', 'avisos': {'x:1': {'lectura': 'cerca'}},
-                'indice': {'unidad': {'texto': 'u'}, 'barrios': {'Palermo': {'usd_m2': 2900}}}}
+    def test_valuations_are_served_per_operation_and_only_with_real_data(self):
+        venta = {'modelo_version': 'v', 'generado_utc': '2026-12-12', 'avisos': {'x:1': {'lectura': 'cerca'}},
+                 'indice': {'unidad': {'texto': 'u', 'moneda': 'USD'}, 'barrios': {'Palermo': {'valor_m2': 2900}}}}
+        alquiler = {'modelo_version': 'a', 'generado_utc': '2026-12-12', 'cotizacion': {'ars_por_usd': 1629.0},
+                    'avisos': {'y:1': {'lectura': 'cerca', 'moneda': 'USD'}},
+                    'indice': {'unidad': {'texto': 'u', 'moneda': 'ARS', 'por_mes': True}, 'barrios': {}}}
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'venta.json'
-            path.write_text(json.dumps(data), encoding='utf-8')
-            source = Valuaciones(path)
+            folder = Path(tmp)
+            (folder / 'venta.json').write_text(json.dumps(venta), encoding='utf-8')
+            (folder / 'alquiler.json').write_text(json.dumps(alquiler), encoding='utf-8')
+            source = Valuaciones(folder)
             self.assertEqual(source.for_listing('x:1', 'real', 'venta')['modelo_version'], 'v')
             self.assertIsNone(source.for_listing('x:1', 'demo', 'venta'))
             self.assertIsNone(source.for_listing('x:1', 'real', 'alquiler'))
-            self.assertEqual(source.index('real', 'venta')['barrios']['Palermo']['usd_m2'], 2900)
-        self.assertIsNone(Valuaciones(Path(tmp) / 'no-existe.json').data())
-
+            self.assertEqual(source.for_listing('y:1', 'real', 'alquiler')['cotizacion']['ars_por_usd'], 1629.0)
+            self.assertEqual(source.index('real', 'venta', 'USD')['barrios']['Palermo']['valor_m2'], 2900)
+            self.assertIsNone(source.index('real', 'venta', 'ARS'))
+            self.assertIsNotNone(source.index('real', 'alquiler', 'ARS'))
+            self.assertIsNone(source.index('real', 'alquiler', 'USD'))
+            self.assertIsNone(Valuaciones(folder / 'otra').data())
 
 if __name__ == '__main__':
     unittest.main()

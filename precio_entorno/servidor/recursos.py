@@ -190,30 +190,37 @@ class Delitos:
 
 
 class Valuaciones:
-    """Valuaciones del modelo (`precio_entorno.valuaciones`): la referencia de cada aviso vigente de venta en USD
-    y el índice por barrio. Se generan en cada captura con el mismo servicio que usa el Actor; acá solo se leen,
-    y se vuelven a leer cuando el archivo cambia. Sin archivo, la web muestra solo los comparables."""
+    """Valuaciones del modelo (`precio_entorno.valuaciones`): la referencia de cada aviso vigente y el índice por
+    barrio, un archivo por operación (`venta.json`, `alquiler.json`). Se generan en cada captura con el mismo
+    servicio que usa el Actor; acá solo se leen, y se vuelven a leer cuando el archivo cambia. Sin archivo, la web
+    muestra solo los comparables."""
 
-    def __init__(self, path):
-        self.path = Path(path)
-        self._hit = None  # (mtime_ns, datos)
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self._hits = {}  # operación → (mtime_ns, datos)
 
-    def data(self):
+    def data(self, operacion='venta'):
+        path = self.folder / f'{operacion}.json'
         try:
-            mtime = self.path.stat().st_mtime_ns
+            mtime = path.stat().st_mtime_ns
         except FileNotFoundError:
             return None
-        if self._hit is None or self._hit[0] != mtime:
-            self._hit = (mtime, json.loads(self.path.read_text(encoding='utf-8')))
-        return self._hit[1]
+        hit = self._hits.get(operacion)
+        if hit is None or hit[0] != mtime:
+            hit = self._hits[operacion] = (mtime, json.loads(path.read_text(encoding='utf-8')))
+        return hit[1]
 
     def for_listing(self, listing_id, modo, operacion):
-        """La valuación de un aviso, solo con datos reales de venta (la demo es ficticia y alquiler no tiene modelo)."""
-        data = self.data() if modo == 'real' and operacion == 'venta' else None
+        """La valuación de un aviso, solo con datos reales (la demo es ficticia)."""
+        data = self.data(operacion) if modo == 'real' else None
         found = (data or {}).get('avisos', {}).get(listing_id)
-        return {**found, 'modelo_version': data['modelo_version'], 'generado_utc': data['generado_utc']} if found else None
+        if not found:
+            return None
+        return {**found, 'modelo_version': data['modelo_version'], 'generado_utc': data['generado_utc'],
+                'cotizacion': data.get('cotizacion')}
 
-    def index(self, modo, operacion):
-        data = self.data() if modo == 'real' and operacion == 'venta' else None
-        return (data or {}).get('indice')
-
+    def index(self, modo, operacion, moneda):
+        """El índice por barrio si la búsqueda está en la moneda del modelo (USD en venta, ARS en alquiler)."""
+        data = self.data(operacion) if modo == 'real' else None
+        index = (data or {}).get('indice')
+        return index if index and index['unidad'].get('moneda', 'USD') == moneda else None

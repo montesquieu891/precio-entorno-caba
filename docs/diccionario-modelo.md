@@ -8,6 +8,16 @@ La columna «¿Aporta?» sale de la ablación por grupos (`reports/modelo/ablaci
 entrenamiento.ablacion`). Para cada grupo se quita ese grupo y se mide el ΔMAE fuera de pliegue, con un IC del 95 %
 por bootstrap de bloques (edificios). «Sí» quiere decir que sin el grupo el error sube y que el intervalo excluye el 0.
 
+**Alquiler** (`data/processed/dataset-alquiler/`, `python -m entrenamiento.dataset --operacion alquiler`): las mismas
+variables, con el objetivo en **ARS por m² cubierto por mes** y dos columnas más. Detalle en
+[`docs/modelo-alquiler.md`](modelo-alquiler.md).
+
+| Columna | Tipo | Faltantes | Por qué la uso |
+|---|---|---|---|
+| `moneda` | ARS / USD | 0 % | Variable categórica del modelo de alquiler: la moneda en que se publicó. Un alquiler en dólares es otro segmento (Palermo, Puerto Madero, Recoleta) y se publica más caro por m² aun convertido. Reemplaza a `currency`: el precio ya está en pesos. |
+| `precio_publicado`, `cotizacion` | número | 0 % | El precio original del aviso y el oficial del BCRA del día de su primera vista (1 en los avisos en pesos). La conversión es una vista derivada: el original se conserva. No son variables del modelo. |
+| `ajuste_frecuente` (`frequent_adjustment`) | 0/1 | se lee desde el 12/12/2026 | El contrato ajusta cada tres meses o menos (mensual, bimestral, trimestral). Se guarda solo el indicador, nunca el texto. Todavía no es variable: los avisos anteriores no lo tienen. Entra como candidata cuando haya cobertura. |
+
 ## Objetivo y claves
 
 | Columna | Tipo | Faltantes | Por qué la uso |

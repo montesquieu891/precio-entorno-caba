@@ -2,11 +2,12 @@
 
     python -m precio_entorno.valuaciones                               # con el modelo publicado en el Actor
     python -m precio_entorno.valuaciones --modelo data/processed/inferencia   # con un candidato sin publicar
+    python -m precio_entorno.valuaciones --operacion alquiler          # modelo de data/processed/inferencia-alquiler
 
 Hay un solo servicio de valuación: `inferencia.predict` (la referencia y su rango) y `negocio.compare_with_reference`
 (la lectura frente al precio publicado, con el p-valor conformal y Benjamini–Hochberg), los mismos que usa el Actor.
 Este módulo los corre una vez por captura (`actualizar --inferencia`) y deja el resultado en
-`data/processed/valuaciones/venta.json`. La web lee ese archivo: no carga el modelo ni necesita scikit-learn, así que
+`data/processed/valuaciones/<operación>.json`. La web lee ese archivo: no carga el modelo ni necesita scikit-learn, así que
 lo que ve una persona es lo mismo que sale en Sheets y en Looker.
 
 **Índice por barrio.** La mediana de los avisos de un barrio mezcla tamaños y antigüedades: un barrio con muchos
@@ -21,7 +22,11 @@ unidad suelta, sin rasgos declarados) puesta en la ubicación de cada aviso vige
 - Es un precio de publicación esperado, no una tasación ni un precio de cierre. Describe a los avisos vigentes:
   un barrio con pocos avisos o concentrados en una zona queda descrito por esa zona.
 
-Solo venta en USD: el modelo de alquiler todavía no existe.
+**Alquiler.** El modelo estima ARS/m² por mes. Un aviso en USD se compara en pesos con el tipo de cambio oficial
+del BCRA más reciente de la serie guardada (`entrenamiento.cotizaciones`), y su estimación vuelve a USD con esa
+misma cotización: cada aviso se muestra en la moneda en que se publicó. El archivo dice qué cotización se usó. El
+índice de alquiler es el de la misma unidad publicada en pesos, en ARS/m² por mes. El modelo de alquiler no va
+al Actor: vive en `data/processed/inferencia-alquiler/`.
 """
 
 import argparse
@@ -30,7 +35,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'data/processed/valuaciones/venta.json'
+OUT_DIR = ROOT / 'data/processed/valuaciones'
+OUT = OUT_DIR / 'venta.json'
+RENT_MODEL = ROOT / 'data/processed/inferencia-alquiler'
 UNIT = {'covered_area': 50.0, 'rooms': 2, 'garages': 0.0, 'unidades_mismo_edificio': 1.0}
 UNIT_TEXT = '2 ambientes, 50 m² cubiertos, antigüedad mediana, unidad suelta, sin rasgos declarados'
 DRAWS = 500
@@ -39,14 +46,24 @@ NOTE = ('Precio de publicación esperado por el modelo, no tasación ni precio d
         'solo para los tipos de unidad en los que cubrió bien en avisos nuevos.')
 
 
-def frame_from(store):
-    """Avisos vigentes en USD de la base, con los nombres que espera el modelo."""
+def frame_from(store, rate=None):
+    """Avisos vigentes de la base, con los nombres que espera el modelo.
+
+    Venta (`rate` None): solo USD. Alquiler: las dos monedas, con el precio en pesos (`rate` = ARS por USD) y la
+    moneda de publicación en `moneda`; `precio_publicado` conserva el original.
+    """
     import pandas as pd
 
     frame = pd.DataFrame(store.listings())
     if frame.empty:
         return frame
-    frame = frame[frame['currency'].fillna('USD').eq('USD')].copy()
+    currency = frame['currency'].fillna('USD')
+    if rate is None:
+        frame = frame[currency.eq('USD')].copy()
+    else:
+        usd = currency.eq('USD')
+        frame = frame.assign(moneda=currency, precio_publicado=frame['price'],
+                             price=frame['price'] * usd.map({True: rate, False: 1.0})).drop(columns=['currency'])
     frame['agency'] = frame['id'].str.split(':').str[0]
     return frame.reset_index(drop=True)
 
@@ -104,6 +121,15 @@ def shrink(means, variances):
     return grand + weight * (m - grand), weight * v, weight
 
 
+def index_locations(frame, unit):
+    """Las ubicaciones que describe el índice: todos los avisos en venta; en alquiler, solo los publicados en la moneda
+    de la unidad estándar (ARS). Un barrio con pocos alquileres en pesos (Puerto Madero: 6 de 171) queda con pocos
+    puntos, varianza grande y más contracción, en vez de una extrapolación del modelo con un IC angosto de mentira."""
+    if 'moneda' in unit and 'moneda' in frame:
+        return frame[frame['moneda'].eq(unit['moneda'])].reset_index(drop=True)
+    return frame
+
+
 def barrio_index(bundle, frame, draws=DRAWS, seed=0):
     """Índice hedónico por barrio (ver el docstring del módulo)."""
     import numpy as np
@@ -112,6 +138,7 @@ def barrio_index(bundle, frame, draws=DRAWS, seed=0):
     from actores.analytics.src.inferencia import standard_prediction
 
     unit = bundle.get('unidad_estandar') or standard_unit(frame)
+    frame = index_locations(frame, unit)
     log_pred = np.log(standard_prediction(bundle, frame, unit))
     model_sd = (bundle.get('indice_incertidumbre') or {}).get('desvio_log', {})
     groups = clusters(frame)
@@ -124,17 +151,26 @@ def barrio_index(bundle, frame, draws=DRAWS, seed=0):
     out = pd.DataFrame(rows)
     shrunk, post_var, weight = shrink(out['media_log'], out['var_log'])
     half = 1.96 * np.sqrt(post_var)
-    barrios = {r.barrio: {'usd_m2': round(float(np.exp(s))), 'ic95': [round(float(np.exp(s - h))), round(float(np.exp(s + h)))],
-                          'avisos': int(r.avisos), 'sin_contraer_usd_m2': round(float(np.exp(r.media_log))),
+    barrios = {r.barrio: {'valor_m2': round(float(np.exp(s))), 'ic95': [round(float(np.exp(s - h))), round(float(np.exp(s + h)))],
+                          'avisos': int(r.avisos), 'sin_contraer_m2': round(float(np.exp(r.media_log))),
                           'peso_del_barrio': round(float(w), 3)}
                for r, s, h, w in zip(out.itertuples(), shrunk, half, weight)}
+    rent = bundle.get('operacion') == 'alquiler'
     return {'unidad': {**{k: unit[k] for k in ('covered_area', 'rooms', 'total_area_m2', 'age_years')},
-                       'texto': UNIT_TEXT},
+                       'texto': UNIT_TEXT + (', publicada en pesos' if rent else ''),
+                       'moneda': bundle.get('moneda_objetivo', 'USD'), 'por_mes': rent},
             'barrios': barrios}
 
 
-def listing_valuations(bundle, frame):
-    """{id: valuación} de cada aviso: la tabla de `negocio.compare_with_reference`, la misma del Actor."""
+MONEY = {'referencia_publicacion_usd': 'referencia', 'rango_bajo_usd': 'rango_bajo', 'rango_alto_usd': 'rango_alto'}
+
+
+def listing_valuations(bundle, frame, rate=None):
+    """{id: valuación} de cada aviso: la tabla de `negocio.compare_with_reference`, la misma del Actor.
+
+    Los importes salen en la moneda del aviso (`moneda`): en alquiler, los avisos en USD vuelven de pesos con `rate`.
+    """
+    import numpy as np
     import pandas as pd
 
     from actores.analytics.src.inferencia import predict
@@ -147,13 +183,25 @@ def listing_valuations(bundle, frame):
     # Benjamini–Hochberg por barrio: es lo que una persona mira junto, como el Actor mira una tanda por corrida.
     table = pd.concat([compare_with_reference(clean, part, calibration=bundle.get('calibracion'))
                        for _, part in predictions.groupby('neighborhood')], ignore_index=True)
-    keep = ['referencia_publicacion_usd', 'referencia_publicacion_usd_m2', 'rango_bajo_usd', 'rango_alto_usd',
-            'rango_confiable', 'tipo_unidad', 'diferencia_pct', 'lectura', 'p_valor_conformal', 'en_entrenamiento',
-            'probable_error_de_carga', 'barrio_no_visto']
-    table = table.set_index('id')[keep]
-    for c in ('rango_bajo_usd', 'rango_alto_usd'):
-        table[c] = pd.to_numeric(table[c], errors='coerce').round(-3)
+    keep = [*MONEY, 'rango_confiable', 'tipo_unidad', 'diferencia_pct', 'lectura', 'p_valor_conformal',
+            'en_entrenamiento', 'probable_error_de_carga', 'barrio_no_visto']
+    table = table.set_index('id')[keep].rename(columns=MONEY)
+    currency = frame.set_index('id')['moneda'] if 'moneda' in frame else pd.Series('USD', index=frame['id'])
+    table['moneda'] = currency.reindex(table.index).to_numpy()
+    usd = table['moneda'].eq('USD')
+    factor = usd.map({True: 1.0 / rate, False: 1.0}) if rate else 1.0
+    # Redondeo a la escala del importe: miles en venta y en pesos, decenas en alquileres en dólares.
+    digits = np.where(usd & bool(rate), -1, -3)
+    for c in MONEY.values():
+        table[c] = rounded(pd.to_numeric(table[c], errors='coerce') * factor, digits)
     return {i: clean_row(row) for i, row in table.to_dict('index').items()}
+
+
+def rounded(values, digits):
+    """Cada importe redondeado a sus dígitos (negativos: decenas, miles); NaN queda NaN."""
+    import numpy as np
+
+    return [round(float(v), int(d)) if np.isfinite(v) else np.nan for v, d in zip(values, digits)]
 
 
 def clean_row(row):
@@ -172,20 +220,35 @@ def clean_value(value):
     return value
 
 
-def build(store, bundle):
-    """Valuaciones de los avisos vigentes en USD y el índice por barrio, con la versión del modelo."""
-    frame = frame_from(store)
+def build(store, bundle, exchange=None):
+    """Valuaciones de los avisos vigentes y el índice por barrio, con la versión del modelo.
+
+    `exchange` (alquiler) es `{'fecha', 'ars_por_usd', 'fuente'}`: la cotización con la que se comparan y se
+    muestran los avisos en USD.
+    """
+    rate = exchange['ars_por_usd'] if exchange else None
+    frame = frame_from(store, rate)
     if frame.empty:
-        raise ValueError('La base no tiene avisos vigentes en USD para valuar.')
+        raise ValueError('La base no tiene avisos vigentes para valuar.')
     report = bundle.get('report', {})
     return {
         'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'operacion': bundle.get('operacion', 'venta'),
         'modelo_version': bundle.get('version', 'sin_version'),
-        'mae_cv_usd_m2': report.get('mae_procedimiento_cv'),
+        'mae_cv_m2': report.get('mae_procedimiento_cv'), 'moneda_del_modelo': bundle.get('moneda_objetivo', 'USD'),
+        'cotizacion': exchange,
         'nota': NOTE,
-        'avisos': listing_valuations(bundle, frame),
+        'avisos': listing_valuations(bundle, frame, rate),
         'indice': barrio_index(bundle, frame) if bundle.get('indice_incertidumbre') else None,
     }
+
+
+def latest_exchange(path=None):
+    """La última cotización oficial de la serie guardada, con su fecha y fuente (para alquiler)."""
+    from entrenamiento import cotizaciones
+
+    series, meta = cotizaciones.load(path or cotizaciones.DEFAULT_PATH)
+    return {'fecha': str(series.index[-1].date()), 'ars_por_usd': float(series.iloc[-1]), 'fuente': meta['fuente']}
 
 
 def write(data, path=OUT):
@@ -206,20 +269,24 @@ def read(path=OUT):
 
 def main(argv=None):
     from actores.analytics.src.inferencia import load
-    from precio_entorno.bases import REAL_BASE
+    from precio_entorno.bases import REAL_BASE, operation_path
     from precio_entorno.store import Store
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--modelo', type=Path, help='carpeta con modelo.joblib y evaluacion.json (por defecto, el del Actor)')
-    parser.add_argument('--base', type=Path, default=REAL_BASE)
-    parser.add_argument('--salida', type=Path, default=OUT)
+    parser.add_argument('--operacion', choices=['venta', 'alquiler'], default='venta')
+    parser.add_argument('--modelo', type=Path,
+                        help='carpeta con modelo.joblib y evaluacion.json (venta: el del Actor; alquiler: inferencia-alquiler)')
+    parser.add_argument('--base', type=Path, help='por defecto, la base real de la operación')
+    parser.add_argument('--salida', type=Path, help='por defecto, data/processed/valuaciones/<operación>.json')
     args = parser.parse_args(argv)
-    data = build(Store(args.base), load(args.modelo))
-    path = write(data, args.salida)
+    rent = args.operacion == 'alquiler'
+    model = args.modelo or (RENT_MODEL if rent else None)
+    data = build(Store(args.base or operation_path(REAL_BASE, args.operacion)), load(model),
+                 latest_exchange() if rent else None)
+    path = write(data, args.salida or OUT_DIR / f'{args.operacion}.json')
     barrios = (data['indice'] or {}).get('barrios', {})
     print(f"{len(data['avisos'])} avisos valuados y {len(barrios)} barrios en el índice "
-          f"(modelo {data['modelo_version']}) · {path}")
-
+          f"(modelo {data['modelo_version']}, {args.operacion}) · {path}")
 
 if __name__ == '__main__':
     main()

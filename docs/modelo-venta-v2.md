@@ -257,8 +257,9 @@ descripción, y hoy la base no guarda ninguna de las dos.
 La web, el Actor y las alertas usan las mismas funciones: `inferencia.predict` y `negocio.compare_with_reference`.
 La web publicada no puede cargar scikit-learn en Vercel. Por eso las valuaciones se calculan en cada captura
 (`actualizar --inferencia`) y quedan en `data/processed/valuaciones/venta.json`, que la API lee y vuelve a leer cuando
-el archivo cambia. Solo hay valuaciones con datos reales, para venta en USD: la demo es ficticia y alquiler todavía no
-tiene modelo.
+el archivo cambia. Solo hay valuaciones con datos reales: la demo es ficticia. Alquiler tiene su propio archivo
+(`alquiler.json`) y su propio modelo: [`docs/modelo-alquiler.md`](modelo-alquiler.md). Los importes del archivo van
+sin unidad en el nombre (`referencia`, `rango_bajo`, `valor_m2`) y cada aviso trae su `moneda`.
 
 **Qué ve la persona en cada aviso.** La columna «Precio esperado (modelo)» muestra:
 - el rango P10–P90 en USD, solo para los tipos de unidad cuyo rango acertó con avisos nuevos (§6). En los edificios con 3
@@ -271,7 +272,7 @@ tiene modelo.
 **Errores de carga.** Las reglas de `entrada.LOAD_ERROR_RULES` son las mismas en el entrenamiento y en el servicio:
 - cubierta menor al 50 % de la total;
 - menos de 12 m² por ambiente;
-- precio menor a USD 25.000;
+- precio menor al mínimo de la operación: USD 25.000 en venta, ARS 100.000 por mes en alquiler;
 - cubierta mayor a 2,5 veces la mediana del barrio y los ambientes. Las medianas viajan en el bundle.
 
 Un aviso marcado queda «sin lectura» y fuera de la familia de Benjamini–Hochberg. Ejemplo: un aviso de 323 m² con

@@ -68,8 +68,10 @@ def predict(bundle, df):
     Las variables de entorno y de vecinos se recalculan con las referencias que trae el artefacto, igual
     que en el entrenamiento. `en_entrenamiento` marca los avisos que el modelo ya vio al ajustarse y
     `probable_error_de_carga` los que cumplen una regla de `entrada.LOAD_ERROR_RULES` (no reciben lectura).
+    Con el modelo de alquiler (`bundle['operacion']`) los importes `_usd` están en la moneda del modelo (ARS por
+    mes): los nombres de columna son los del contrato con Sheets y Looker, que es de venta.
     """
-    validate(df)
+    validate(df, operation=bundle.get('operacion', 'venta'))
     df = with_neighbors(with_poi(df, bundle.get('referencias_poi')), bundle.get('referencias_vecinos'))
     x = inputs(df, bundle['numeric'], bundle['categorical'])
     pred = bundle['model'].predict(x)
@@ -79,7 +81,8 @@ def predict(bundle, df):
     out['barrio_no_visto'] = ~df['neighborhood'].isin(bundle['barrios'])
     out['variables_numericas_faltantes'] = x[bundle['numeric']].isna().sum(axis=1)
     out['en_entrenamiento'] = df['id'].isin(set(bundle.get('ids_entrenamiento', ())))
-    out['probable_error_de_carga'] = (load_error_flags(df, bundle.get('medianas_superficie'))['error_de_carga']
+    out['probable_error_de_carga'] = (load_error_flags(df, bundle.get('medianas_superficie'),
+                                                       bundle.get('precio_minimo', 25_000))['error_de_carga']
                                       if 'price' in df else False)
     out = out.join(price_range(bundle.get('intervalo'), x, df))
     out['modelo_version'] = bundle.get('version', 'sin_version')
@@ -108,13 +111,13 @@ def price_range(interval, x, df):
 
 
 def standard_prediction(bundle, df, unit):
-    """USD/m² que el modelo espera para la unidad estándar `unit` en la ubicación de cada aviso de `df`.
+    """Precio por m² (en la moneda del modelo) que se espera para la unidad estándar `unit` en la ubicación de cada aviso.
 
     Se conservan la ubicación y el entorno del aviso (barrio, pin, distancias) y se reemplaza la estructura
     (superficie, ambientes, antigüedad, rasgos, edificio) por la de `unit`. Sirve para el índice por barrio:
     compara ubicaciones sin la mezcla de tamaños y antigüedades de cada barrio.
     """
-    validate(df)
+    validate(df, operation=bundle.get('operacion', 'venta'))
     located = with_neighbors(with_poi(df, bundle.get('referencias_poi')), bundle.get('referencias_vecinos'))
     located = located.drop(columns=[c for c in DERIVED if c in located]).assign(**unit)
     return bundle['model'].predict(inputs(located, bundle['numeric'], bundle['categorical']))

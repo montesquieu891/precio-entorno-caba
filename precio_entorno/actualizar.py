@@ -156,23 +156,23 @@ def update(store, out, sites, max_listings, client=None, history=None, echo=prin
 
 
 def _infer(store, out, operation, echo):
-    """Estima la referencia de publicación de los avisos en USD con el modelo publicado, deja
-    `predicciones.csv` en `out` y renueva las valuaciones que lee la web. Un fallo no invalida la importación
-    ni sus alertas ya persistidas: se devuelve como estado `error`."""
+    """Estima la referencia de publicación de los avisos vigentes con el modelo de la operación, deja
+    `predicciones.csv` en `out` y renueva las valuaciones que lee la web. Venta usa el modelo publicado en el Actor;
+    alquiler, el de `data/processed/inferencia-alquiler` (no va al Actor), con la última cotización oficial guardada.
+    Un fallo no invalida la importación ni sus alertas ya persistidas: se devuelve como estado `error`."""
     try:
-        if operation != 'venta':
-            raise ValueError('La inferencia solo admite venta en USD.')
-        import pandas as pd
         from actores.analytics.src.inferencia import load, predict
-        frame = pd.DataFrame(store.listings())
-        frame = frame[frame['currency'].eq('USD')].copy()
-        frame['agency'] = frame['id'].str.split(':').str[0]
-        bundle = load()
-        predictions = predict(bundle, frame)
-        predictions.to_csv(out / 'predicciones.csv', index=False)
-        # Lo mismo que lee la web: referencia de cada aviso vigente e índice por barrio (precio_entorno.valuaciones).
         from precio_entorno import valuaciones
-        valuaciones.write(valuaciones.build(store, bundle))
+        rent = operation == 'alquiler'
+        if rent and not (valuaciones.RENT_MODEL / 'modelo.joblib').exists():
+            raise ValueError('Todavía no hay modelo de alquiler: entrenalo con `python -m entrenamiento.entrenar`.')
+        exchange = valuaciones.latest_exchange() if rent else None
+        frame = valuaciones.frame_from(store, exchange['ars_por_usd'] if rent else None)
+        bundle = load(valuaciones.RENT_MODEL if rent else None)
+        predictions = predict(bundle, frame)
+        predictions.to_csv(path_or_buf=out / 'predicciones.csv', index=False)
+        # Lo mismo que lee la web: referencia de cada aviso vigente e índice por barrio (precio_entorno.valuaciones).
+        valuaciones.write(valuaciones.build(store, bundle, exchange), valuaciones.OUT_DIR / f'{operation}.json')
         return {'estado': 'ok', 'avisos': len(predictions), 'version': predictions['modelo_version'].iloc[0]}
     except (OSError, ValueError, KeyError) as error:
         echo(f'Error en inferencia: {error}')

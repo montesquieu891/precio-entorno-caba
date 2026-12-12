@@ -1,7 +1,9 @@
-"""Protocolo único de evaluación del modelo de precios publicados de venta (USD/m²).
+"""Protocolo único de evaluación del modelo de precios publicados de venta (USD/m²) y de alquiler (ARS/m² por mes).
 
     python -m entrenamiento.evaluar                     # usa data/processed/dataset-base
     python -m entrenamiento.evaluar --corte 2026-11-29 --remuestreos 1000
+    python -m entrenamiento.evaluar --dataset data/processed/dataset-alquiler/dataset_modelo.csv \
+        --informe reports/modelo-alquiler --salida data/processed/evaluacion-alquiler
 
 Un solo número por modelo, todos con el mismo protocolo:
 
@@ -78,7 +80,9 @@ def model_features(df):
     """
     numeric, _ = feature_sets(df, control_agency=False)
     building = ['unidades_mismo_edificio'] if 'unidades_mismo_edificio' in df else []
-    return numeric + ['ratio_cubierta', 'm2_por_ambiente', *building], ['neighborhood']
+    # Alquiler: la moneda de publicación es un segmento (en USD, más caro por m² aun convertido a pesos).
+    currency = ['moneda'] if 'moneda' in df and df['moneda'].nunique() > 1 else []
+    return numeric + ['ratio_cubierta', 'm2_por_ambiente', *building], ['neighborhood', *currency]
 
 
 def training_refs(train):
@@ -453,20 +457,24 @@ def most_chosen_params(oof):
     return family, {k: v[0] if isinstance(v, list) else v for k, v in json.loads(params).items()}
 
 
-MD_HEADER = """# Evaluación del modelo · protocolo único
+MD_HEADER = """# Evaluación del modelo de {operacion} · protocolo único
 
-Generado: {fecha} · {n} avisos ({grupos} grupos) · scikit-learn {sklearn}
+Generado: {fecha} · {n} avisos ({grupos} grupos) · scikit-learn {sklearn} · objetivo en {unidad}
 
 Un solo número por modelo con el mismo protocolo: CV anidada agrupada 5×3. La familia y los
 hiperparámetros se eligen en el pliegue interno, y el MAE externo mide el procedimiento que se publica.
 Los errores de carga no se ajustan, pero sí se miden. Son precios de publicación, no tasaciones.
+"""
 
+MD_HISTORY_VENTA = """
 Antes había dos números para el «mismo» modelo: 402,6 (benchmark: CV anidada, objetivo log, 10
 variables, la mejor de 10 combinaciones elegida sobre las mismas predicciones) y 442,7 (operativo:
 una sola partición 80/20, objetivo crudo, 21 variables). No medían lo mismo, y ninguno describía el
 artefacto publicado, que se reajusta con todos los datos. Este informe los reemplaza.
+"""
 
-## MAE fuera de pliegue (USD/m², IC 95 % por grupos)
+MD_TABLE = """
+## MAE fuera de pliegue ({unidad}, IC 95 % por grupos)
 
 | Modelo | MAE | IC 95 % | Sin errores de carga | MdAPE | Sesgo mediano | ±20 % | ΔMAE vs comparables |
 |---|---|---|---|---|---|---|---|
@@ -488,8 +496,10 @@ def calibration_line(key, c):
 
 def markdown(report):
     cv = report['cv_anidada']
-    lines = [MD_HEADER.format(fecha=report['generado_utc'][:16], n=report['datos']['avisos'],
-                              grupos=report['datos']['grupos'], sklearn=report['sklearn'])]
+    operation, unit = report.get('operacion', 'venta'), report.get('unidad', 'USD/m²')
+    lines = [MD_HEADER.format(fecha=report['generado_utc'][:16], n=report['datos']['avisos'], operacion=operation,
+                              grupos=report['datos']['grupos'], sklearn=report['sklearn'], unidad=unit),
+             MD_HISTORY_VENTA if operation == 'venta' else '', MD_TABLE.format(unidad=unit)]
     for name, r in cv['modelos'].items():
         t, c = r['todos'], r['sin_errores_de_carga']
         delta = r.get('vs_referencia')
@@ -514,7 +524,7 @@ def markdown(report):
     if sp:
         lines.append(f"\n## Sensibilidad espacial\n\nMisma configuración ({sp['familia']}): MAE {sp['grupo']['mae']} con "
                      f"pliegues por grupo y {sp['celda_1km']['mae']} con pliegues por celda de ~1 km "
-                     f"(optimismo {sp['optimismo_mae']} USD/m²).\n")
+                     f"(optimismo {sp['optimismo_mae']} {unit}).\n")
     return ''.join(lines)
 
 
@@ -566,6 +576,8 @@ def evaluate(df, source_name, cut=None, draws=1000, spatial=True, progress=print
         oof = nested_cv(df, numeric, categorical, progress)
         cut = cut if cut is not None else default_cut(df)
         report = {'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                  'operacion': 'alquiler' if 'moneda' in df else 'venta',
+                  'unidad': 'ARS/m² por mes' if 'moneda' in df else 'USD/m²',
                   'sklearn': sklearn.__version__, 'semilla': SEED, 'pliegues': [OUTER, INNER],
                   'datos': {'archivo': source_name, 'avisos': int(len(df)), 'grupos': int(df['grupo'].nunique()),
                             'errores_de_carga_fuera_del_ajuste': int((~df['entrena']).sum())},
@@ -602,7 +614,8 @@ def main(argv=None):
                            args.remuestreos, not args.sin_espacial)
     write_outputs(report, oof, args.informe, args.salida)
     best = report['cv_anidada']['modelos']['Procedimiento publicado']['todos']
-    print(f"MAE del procedimiento: {best['mae']} USD/m2 {best['mae_ic95']} · informe en {args.informe / 'evaluacion.md'}")
+    print(f"MAE del procedimiento: {best['mae']} {report['unidad']} {best['mae_ic95']} · "
+          f"informe en {args.informe / 'evaluacion.md'}")
 
 
 if __name__ == '__main__':

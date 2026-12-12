@@ -2,6 +2,7 @@
 
     python -m entrenamiento.dataset                       # venta, ventana de 180 días
     python -m entrenamiento.dataset --ventana-dias 90 --salida data/processed/dataset-base
+    python -m entrenamiento.dataset --operacion alquiler  # alquiler en ARS/m² por mes → dataset-alquiler
 
 Reglas, y por qué:
 - **Una fila por aviso** (`id`), aunque se haya visto en muchas capturas: un aviso repetido no pesa más.
@@ -26,7 +27,13 @@ Reglas, y por qué:
 - **Contrato de datos** (`entrenamiento.contrato_datos`): si una regla dura falla, el dataset no se arma.
   Suma `pin_calidad`, `pin_precision_m` (deducida de los decimales publicados) y `pin_compartido`.
 
-Son precios de publicación, no de cierre ni tasaciones. Solo avisos en USD.
+**Alquiler.** Se toman las dos monedas. Los avisos en USD se llevan a pesos con el tipo de cambio oficial del BCRA
+del día de su primera vista (`entrenamiento.cotizaciones`): el objetivo es ARS/m² por mes, y `moneda`
+(la de publicación) queda como variable, porque los alquileres en dólares son otro segmento (más caros
+por m² aun convertidos). `precio_publicado` y `cotizacion` conservan el original. No hay etiquetas de
+duplicados de alquiler, así que los grupos salen de la regla anterior y de los edificios, no del emparejador.
+
+Son precios de publicación, no de cierre ni tasaciones. En venta, solo avisos en USD.
 """
 
 import argparse
@@ -55,7 +62,13 @@ DEFAULT_OUT = ROOT / 'data/processed/dataset-base'
 # Las mismas capas de puntos de interés del modelo publicado (resultados.json de `ampliado`).
 DEFAULT_POI = (ROOT / 'data/raw/osm-20261107', ROOT / 'data/processed/poi-badata')
 VENTANA_DIAS = 180
-SCHEDULED = re.compile(r'^inmobiliarias-(\d{8})-\d{4}$')
+# Por operación: base, salida, prefijo de las carpetas de captura, moneda del objetivo y precio mínimo plausible.
+OPERACIONES = {
+    'venta': {'base': DEFAULT_DB, 'salida': DEFAULT_OUT, 'capturas': 'inmobiliarias-', 'moneda': 'USD',
+              'precio_minimo': 25_000},
+    'alquiler': {'base': ROOT / 'data/local/real-alquiler.sqlite3', 'salida': ROOT / 'data/processed/dataset-alquiler',
+                 'capturas': 'inmobiliarias-alquiler-', 'moneda': 'ARS', 'precio_minimo': 100_000},
+}
 REVIEW_ONLY_RULES = {'p01_barrio': 'USD/m² en el 1 % más bajo del barrio (solo revisar)'}
 
 QUERY = f"""
@@ -65,20 +78,23 @@ QUERY = f"""
            {', '.join('d.' + f for f in PRICE_FIELDS)},
            (SELECT p.price FROM listing_prices p WHERE p.listing_id = l.id
             ORDER BY p.seen_at, p.rowid LIMIT 1) AS price,
-           (SELECT COUNT(*) FROM listing_prices p WHERE p.listing_id = l.id) - 1 AS cambios_de_precio
+           (SELECT COUNT(*) FROM listing_prices p WHERE p.listing_id = l.id) - 1 AS cambios_de_precio,
+           (SELECT p.currency FROM listing_prices p WHERE p.listing_id = l.id
+            ORDER BY p.seen_at, p.rowid LIMIT 1) AS moneda_primera,
+           (SELECT MIN(p.seen_at) FROM listing_prices p WHERE p.listing_id = l.id) AS primera_vista
     FROM listings l JOIN listing_details d ON d.listing_id = l.id
-    WHERE d.currency = 'USD'
 """
 
 
-def read_store(path):
-    """Lee la base en modo solo lectura: el dataset nunca modifica la base de avisos."""
+def read_store(path, operation='venta'):
+    """Lee la base en modo solo lectura: el dataset nunca modifica la base de avisos. Venta: solo USD."""
+    query = QUERY + ("    WHERE d.currency = 'USD'\n" if operation == 'venta' else '')
     with closing(sqlite3.connect(f'file:{Path(path).as_posix()}?mode=ro', uri=True)) as db:
-        return pd.read_sql_query(QUERY, db)
+        return pd.read_sql_query(query, db)
 
 
-def read_capture(folder):
-    """Carpeta de captura de venta → carpeta, si fue programada, barridos completos por sitio e IDs leídos."""
+def read_capture(folder, prefix='inmobiliarias-'):
+    """Carpeta de captura → carpeta, si fue programada, barridos completos por sitio e IDs leídos."""
     avisos = folder / 'avisos.json'
     if not avisos.exists():
         return None
@@ -86,17 +102,19 @@ def read_capture(folder):
     complete = ({site: bool(v.get('barrido_completo')) for site, v in
                  json.loads(sweeps.read_text(encoding='utf-8')).items()} if sweeps.exists() else {})
     ids = [r.get('listing_id') or r.get('id') for r in json.loads(avisos.read_text(encoding='utf-8'))]
-    return {'carpeta': folder.name[len('inmobiliarias-'):], 'programada': bool(SCHEDULED.match(folder.name)),
+    scheduled = re.fullmatch(re.escape(prefix) + r'\d{8}-\d{4}', folder.name)
+    return {'carpeta': folder.name[len(prefix):], 'programada': bool(scheduled),
             'barridos': complete, 'id': ids}
 
 
-def capture_origins(raw):
-    """{id: origen} según la primera carpeta de captura de venta en la que aparece cada aviso.
+def capture_origins(raw, prefix='inmobiliarias-'):
+    """{id: origen} según la primera carpeta de captura de la operación en la que aparece cada aviso.
 
     `incremental` si esa carpeta es una corrida programada posterior al primer día de la fuente y no
     fue un barrido completo; si no, `stock`.
     """
-    captures = [c for c in map(read_capture, sorted(Path(raw).glob('inmobiliarias-2*'))) if c]
+    folders = sorted(Path(raw).glob(f'{prefix}2*'))
+    captures = [c for c in map(read_capture, folders, [prefix] * len(folders)) if c]
     if not captures:
         return {}
     rows = pd.DataFrame(captures).explode('id').dropna(subset=['id']).reset_index(drop=True)
@@ -123,17 +141,37 @@ def poi_references(points):
     return refs
 
 
-def load_error_flags(df):
+def load_error_flags(df, min_price=25_000):
     """Las reglas de error de carga del servicio (`entrada.load_error_flags`), más `revisar_p01`."""
-    flags = shared_load_error_flags(df)
+    flags = shared_load_error_flags(df, min_price=min_price)
     p01 = df.groupby('neighborhood')['precio_m2'].transform(lambda s: s.quantile(0.01))
     flags['revisar_p01'] = df['precio_m2'].lt(p01)
     return flags
 
 
-def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, matcher=None):
-    """Del volcado de la base al dataset del modelo, con las columnas que espera `comparar_modelos.load_dataset`."""
-    pins, contract = contrato_datos.check(store_rows, 'venta', shapes)
+def in_pesos(df, rates):
+    """Alquiler: precio en ARS con la cotización oficial del día de la primera vista; conserva el publicado.
+
+    `moneda` reemplaza a `currency`: el precio ya no está en la moneda publicada (ver `entrada.validate`).
+    """
+    from entrenamiento.cotizaciones import rate_on
+
+    currency = df['currency']
+    rate = np.where(currency.eq('USD'), rate_on(df['primera_vista'].fillna(df['captured_at']), rates), 1.0)
+    return df.assign(moneda=currency, precio_publicado=df['price'], cotizacion=rate,
+                     price=df['price'] * rate).drop(columns=['currency'])
+
+
+def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, matcher=None, operation='venta',
+          rates=None):
+    """Del volcado de la base al dataset del modelo, con las columnas que espera `comparar_modelos.load_dataset`.
+
+    En alquiler, `rates` es la serie de `cotizaciones.load()` y el objetivo queda en ARS/m² por mes.
+    """
+    # El precio es el de la primera vista: su moneda también (13 alquileres cambiaron de moneda después).
+    if 'moneda_primera' in store_rows:
+        store_rows = store_rows.assign(currency=store_rows['moneda_primera'].fillna(store_rows['currency']))
+    pins, contract = contrato_datos.check(store_rows, operation, shapes)
     contrato_datos.validate(contract)
     df = pd.concat([store_rows, pins], axis=1)
     df['captured_at'] = pd.to_datetime(df['captured_at'], format='ISO8601', utc=True).dt.tz_convert(None)
@@ -144,6 +182,10 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
     for col in ('price', 'covered_area', 'rooms', 'total_area_m2', 'latitude', 'longitude',
                 'location_accuracy_m', 'age_years', 'garages', *PRICE_FIELDS):
         df[col] = pd.to_numeric(df[col], errors='coerce') if col in df else np.nan
+    if operation == 'alquiler':
+        df = in_pesos(df, rates)
+        unconverted = df['price'].isna()
+        df = df[~unconverted].reset_index(drop=True)
     df['precio_m2'] = df['price'] / df['covered_area']
     df['agency'] = df['id'].map(lambda i: i.split(':', 1)[0])
     # Pines aproximados, como el modelo publicado: sin precisión declarada, el punto del aviso se usa igual.
@@ -157,10 +199,11 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
     df['edad_cero_no_informada'] = zero
     df.loc[zero, 'age_years'] = np.nan
     df = with_poi(df.assign(**dict.fromkeys(OSM_GROUPS, np.nan)), poi_references(points))
-    flags = load_error_flags(df)
+    flags = load_error_flags(df, OPERACIONES[operation]['precio_minimo'])
     df = pd.concat([df, flags], axis=1)
     df['entrena'] = ~df['error_de_carga']
     summary = {
+        'operacion': operation, 'moneda_objetivo': OPERACIONES[operation]['moneda'],
         'ventana': {'dias': window_days, 'desde': str(start)[:10], 'hasta': str(end)[:10],
                     'fuera_de_ventana': outside},
         'avisos': len(df), 'grupos': int(df['grupo'].nunique()),
@@ -178,6 +221,8 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
         'edad_cero_zonaprop_como_faltante': int(zero.sum()),
         'con_cambios_de_precio': int(df['cambios_de_precio'].gt(0).sum()),
         'contrato': {'blandas': contract['blandas'], 'calidad_pin_verificada': contract['calidad_pin_verificada']},
+        **({'por_moneda': df['moneda'].value_counts().to_dict(),
+            'sin_cotizacion': int(unconverted.sum())} if operation == 'alquiler' else {}),
         'pin_impreciso_por_fuente': df[df['pin_precision_m'].gt(contrato_datos.PIN_PRECISO_M)]['agency']
                                      .value_counts().to_dict(),
     }
@@ -186,29 +231,42 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--base', type=Path, default=DEFAULT_DB)
+    parser.add_argument('--operacion', choices=list(OPERACIONES), default='venta')
+    parser.add_argument('--base', type=Path, help='por defecto, la base real de la operación')
     parser.add_argument('--capturas', type=Path, default=DEFAULT_RAW)
     parser.add_argument('--poi', type=Path, nargs='+', default=list(DEFAULT_POI))
     parser.add_argument('--ventana-dias', type=int, default=VENTANA_DIAS)
     parser.add_argument('--barrios', type=Path, default=contrato_datos.DEFAULT_BARRIOS)
-    parser.add_argument('--salida', type=Path, default=DEFAULT_OUT)
+    parser.add_argument('--cotizaciones', type=Path, help='serie del BCRA (alquiler; ver entrenamiento.cotizaciones)')
+    parser.add_argument('--salida', type=Path, help='por defecto, la carpeta del dataset de la operación')
     args = parser.parse_args(argv)
-    if not args.base.exists():
-        parser.exit(1, f'Error: no existe la base {args.base}\n')
-    df, summary = build(read_store(args.base), capture_origins(args.capturas), load_osm(*args.poi),
-                        args.ventana_dias, contrato_datos.shapes_by_barrio(args.barrios),
-                        joblib.load(entidades.MATCHER) if entidades.MATCHER.exists() else None)
-    args.salida.mkdir(parents=True, exist_ok=True)
-    path = args.salida / 'dataset_modelo.csv'
+    config = OPERACIONES[args.operacion]
+    base, out = args.base or config['base'], args.salida or config['salida']
+    if not base.exists():
+        parser.exit(1, f'Error: no existe la base {base}\n')
+    rates = None
+    if args.operacion == 'alquiler':
+        from entrenamiento import cotizaciones
+        path = args.cotizaciones or cotizaciones.DEFAULT_PATH
+        if not path.exists():
+            parser.exit(1, f'Error: falta la serie de cotizaciones {path}: corré `python -m entrenamiento.cotizaciones`.\n')
+        rates, _ = cotizaciones.load(path)
+    # El emparejador se ajustó con pares de venta: en alquiler no está validado y se usa la regla anterior.
+    matcher = joblib.load(entidades.MATCHER) if args.operacion == 'venta' and entidades.MATCHER.exists() else None
+    df, summary = build(read_store(base, args.operacion), capture_origins(args.capturas, config['capturas']),
+                        load_osm(*args.poi), args.ventana_dias, contrato_datos.shapes_by_barrio(args.barrios),
+                        matcher, args.operacion, rates)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / 'dataset_modelo.csv'
     df.to_csv(path, index=False)
+    nota = ('Precios de publicación (primera vista), no de cierre. Solo USD.' if args.operacion == 'venta' else
+            'Alquiler mensual publicado (primera vista), en ARS con el oficial del BCRA del día; no de cierre.')
     summary.update({'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                    'base': args.base.name, 'puntos_de_interes': [p.name for p in args.poi],
-                    'dataset_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
-                    'nota': 'Precios de publicación (primera vista), no de cierre. Solo USD.'})
-    (args.salida / 'manifiesto.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '\n',
-                                                 encoding='utf-8')
+                    'base': base.name, 'puntos_de_interes': [p.name for p in args.poi],
+                    'dataset_sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'nota': nota})
+    (out / 'manifiesto.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '\n',
+                                         encoding='utf-8')
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-
 
 if __name__ == '__main__':
     main()
