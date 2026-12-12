@@ -1246,7 +1246,7 @@ function celdaModelo(v) {
   const estimado = v.rango_confiable && v.rango_bajo_usd != null
     ? `Entre ${dinero(v.rango_bajo_usd, 'USD')} y ${dinero(v.rango_alto_usd, 'USD')}`
     : `Cerca de ${dinero(Math.round(v.referencia_publicacion_usd / 1000) * 1000, 'USD')}`;
-  const sinRango = v.rango_confiable ? '' : '<span class="fuente">Sin rango: es un edificio con 3 o más unidades publicadas, y ahí el modelo todavía no acierta el rango</span>';
+  const sinRango = v.rango_confiable ? '' : '<span class="fuente" title="En edificios con 3 o más unidades publicadas el modelo todavía no acierta el rango con avisos nuevos: se muestra solo la estimación.">Sin rango (edificio con varias unidades)</span>';
   const signo = v.diferencia_pct > 0 ? '+' : v.diferencia_pct < 0 ? '−' : '';
   const debajo = v.lectura === 'debajo de la referencia' ? '<span class="comparacion comparacion-debajo">Debajo de lo esperado</span>' : '';
   const titulo = v.en_entrenamiento ? 'El modelo vio este aviso al entrenarse: la estimación puede quedar más cerca del precio de lo que quedaría para un aviso nuevo.' : '';
