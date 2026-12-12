@@ -333,6 +333,19 @@ La web muestra el índice con su IC en la comparación de barrios, al lado de la
 La entrada del historial guarda cuántas se omitieron (`alertas_repetidas_por_inmueble`). Si el emparejador no está o
 falla, las alertas salen igual, sin deduplicar.
 
-**Pendiente de autorización.** El Actor y Sheets siguen con el modelo v1 hasta empaquetar y subir el v2
-(`python -m precio_entorno.apify_analytics empaquetar` y `subir`). Mientras tanto, las valuaciones locales se generan
-con `--modelo data/processed/inferencia`, y la web publicada necesita un despliegue en Vercel para mostrarlas.
+**Publicado el 12/12/2026.**
+- **Actor:** construcción `77E2rlxl4kUoRFDVV` en la cuenta 2. La prueba con `probar` dio 3.806 referencias con el
+  modelo `420c822a07bdabcc`, ahora con las columnas de rango.
+- **Web en Vercel:** muestra las valuaciones y el índice.
+
+Al publicar aparecieron dos límites del Actor:
+- **Tope de código en línea.** Apify acepta hasta 3 MiB por versión, y el v2 comprimido pesa 5,6 MB. `subir` deja el
+  código en un ZIP dentro del almacén privado `luga-actor-analytics-codigo` de la cuenta. La construcción lo baja con
+  una URL firmada que abre solo ese registro, igual que hace `apify push`. El Actor sigue cargando
+  `modelo/modelo.joblib` y no descarga nada al correr.
+- **Memoria.** La distancia a parques compara cada aviso con 231.708 vértices. Con bloques de 256 avisos, el Actor se
+  quedaba sin memoria (1 GB). Ahora el bloque se ajusta a la cantidad de puntos: el resultado es idéntico y el pico
+  baja a unos 74 MB.
+
+Las valuaciones de la web se renuevan con cada `actualizar --inferencia`, y Vercel necesita un nuevo
+`python scripts/preparar_vercel.py --desplegar` para mostrarlas.
