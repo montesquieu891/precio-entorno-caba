@@ -281,6 +281,10 @@ class ActorPackagingTests(unittest.TestCase):
         self.assertIn('COPY src ./src', docker)
         self.assertIn('CMD ["python", "main.py"]', docker)
 
+    def test_uploaded_code_fits_in_one_apify_request(self):
+        body = {'versionNumber': apify_analytics.VERSION, 'sourceFiles': apify_analytics.source_files()}
+        self.assertLess(len(json.dumps(body).encode()), apify_analytics.PAYLOAD_LIMIT_BYTES)
+
     def test_delivery_export_is_the_uploaded_actor_and_runs_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)

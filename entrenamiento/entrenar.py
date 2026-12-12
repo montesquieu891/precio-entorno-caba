@@ -134,7 +134,8 @@ def save(bundle, report, out):
     out.mkdir(parents=True, exist_ok=True)
     version = hashlib.sha256(json.dumps(report, sort_keys=True, default=str).encode()).hexdigest()[:16]
     bundle['version'] = report['version'] = version
-    joblib.dump(bundle, out / 'modelo.joblib')
+    # Comprimido: la API de Apify acepta hasta 9 MiB de código por versión, y el modelo viaja ahí en base64.
+    joblib.dump(bundle, out / 'modelo.joblib', compress=3)
     report['artefacto_sha256'] = hashlib.sha256((out / 'modelo.joblib').read_bytes()).hexdigest()
     (out / 'evaluacion.json').write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str),
                                          encoding='utf-8')

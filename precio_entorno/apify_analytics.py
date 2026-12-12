@@ -38,6 +38,7 @@ from urllib.request import Request, urlopen
 from precio_entorno.run_pilot import apify_token
 
 ROOT = Path(__file__).resolve().parents[1]
+PAYLOAD_LIMIT_BYTES = 9 * 2**20  # tope de la API de Apify para el cuerpo de una versión (HTTP 413 si se pasa)
 NAME = 'precio-entorno-analytics'
 VERSION = '0.1'
 ACTOR_DIR = ROOT / 'actores/analytics'
@@ -147,6 +148,10 @@ def upload(api):
     check_budget(api)
     version = {'versionNumber': VERSION, 'sourceType': 'SOURCE_FILES', 'buildTag': 'latest',
                'sourceFiles': source_files()}
+    size = len(json.dumps(version).encode())
+    if size > PAYLOAD_LIMIT_BYTES:
+        raise SystemExit(f'El código del Actor pesa {size / 2**20:.1f} MiB y Apify acepta hasta '
+                         f'{PAYLOAD_LIMIT_BYTES / 2**20:.0f} MiB: no se sube nada.')
     actor = find_actor(api)
     if actor is None:
         actor = api.json('POST', 'acts', body={

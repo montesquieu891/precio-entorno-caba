@@ -149,5 +149,5 @@
   "nota": "Precio de publicación (primera vista), no tasación ni precio de cierre. El MAE es el del procedimiento en CV anidada agrupada; la prueba hacia adelante es la confirmación temporal.",
   "dataset_sha256": "e3e63c8dcf9a3e6ce421a573f78ad3702375e54c9e28d20ca3c95d340108a52b",
   "version": "420c822a07bdabcc",
-  "artefacto_sha256": "f74e8a9b87f8d6d988c197819d665a37a981c26b3d812c729431d88abddf72d7"
+  "artefacto_sha256": "7b2c6a00add1eecc229ee97d44c03932a5709eac5c989e3f34684152f8b077f7"
 }
