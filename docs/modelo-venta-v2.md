@@ -251,3 +251,106 @@ duplicados (12 contra 6 con hasta 10 de distancia), porque una inmobiliaria que 
 enseguida. Para subir el recall hace falta otra fuente de evidencia, como un hash de las fotos o el texto de la
 descripción, y hoy la base no guarda ninguna de las dos.
 
+
+## 10. Un solo servicio de valuación (D2, `python -m precio_entorno.valuaciones`)
+
+La web, el Actor y las alertas usan las mismas funciones: `inferencia.predict` y `negocio.compare_with_reference`.
+La web publicada no puede cargar scikit-learn en Vercel. Por eso las valuaciones se calculan en cada captura
+(`actualizar --inferencia`) y quedan en `data/processed/valuaciones/venta.json`, que la API lee y vuelve a leer cuando
+el archivo cambia. Solo hay valuaciones con datos reales, para venta en USD: la demo es ficticia y alquiler todavía no
+tiene modelo.
+
+**Qué ve la persona en cada aviso.** La columna «Precio esperado (modelo)» muestra:
+- el rango P10–P90 en USD, solo para los tipos de unidad cuyo rango acertó con avisos nuevos (§6). En los edificios con 3
+  o más unidades publicadas se muestra solo la estimación;
+- cuánto difiere el precio publicado de esa estimación;
+- los comparables, al lado, como evidencia;
+- la leyenda de que no es tasación, ni precio de cierre, ni dice si conviene;
+- una aclaración si el aviso estuvo en el entrenamiento.
+
+**Errores de carga.** Las reglas de `entrada.LOAD_ERROR_RULES` son las mismas en el entrenamiento y en el servicio:
+- cubierta menor al 50 % de la total;
+- menos de 12 m² por ambiente;
+- precio menor a USD 25.000;
+- cubierta mayor a 2,5 veces la mediana del barrio y los ambientes. Las medianas viajan en el bundle.
+
+Un aviso marcado queda «sin lectura» y fuera de la familia de Benjamini–Hochberg. Ejemplo: un aviso de 323 m² con
+1 ambiente a USD 110.000 salía 92 % por debajo de la referencia, y era un error de carga. Hoy quedan marcados 242 de
+7.834 avisos.
+
+**«Debajo de lo esperado» casi nunca aparece, y es correcto.** Con BH al 10 % por barrio, la corrida del 12/12 no marca
+ningún aviso:
+- 139 avisos están 20 % o más por debajo de la estimación;
+- su p-valor conformal más chico es 0,0017;
+- el percentil 1 de los residuos de calibración es −0,53 en log, así que un aviso tiene que estar alrededor de 40 % por
+  debajo para que sea raro con este modelo.
+
+Un MAE de 400 USD/m² no alcanza para afirmar que un aviso 20 % más barato es una oportunidad. La web lo dice así, en vez
+de inventar gangas. La lectura mejora sola cuando el modelo mejora.
+
+### 10.1 Índice hedónico por barrio (`entrenamiento/indice_barrios.py`)
+
+La mediana cruda de un barrio mezcla tamaños y antigüedades distintos. El índice compara lo mismo en todos los barrios:
+el modelo pone **una unidad estándar** en la ubicación de cada aviso vigente del barrio. La unidad estándar es:
+- 2 ambientes y 50 m² cubiertos;
+- total igual a 50 × la mediana de total/cubierta;
+- antigüedad mediana;
+- unidad suelta, sin cocheras ni rasgos declarados.
+
+El índice es la media geométrica de esas estimaciones.
+
+**Varianza: dos fuentes.**
+- **Ubicación.** Bootstrap de Poisson por edificio (pines redondeados a 4 decimales, unos 10 m): una torre con 20
+  unidades no cuenta 20 veces.
+- **Modelo.** 50 reajustes del modelo sobre remuestreos por bloques. Se calculan al entrenar y viajan en el bundle
+  (`indice_incertidumbre`).
+
+Con solo la primera, los IC salían demasiado angostos: no reconocían que el modelo también se equivoca.
+
+**Contracción empírica de Bayes.** Cada barrio se acerca a la media de CABA con peso τ²/(τ²+v). τ² se estima por
+momentos: es la varianza real entre barrios, sin el ruido de cada estimación.
+
+**Resultado del 12/12 (modelo `420c822a07bdabcc`, 48 barrios).**
+
+| Barrio | Índice USD/m² | IC 95 % | Peso propio |
+|---|---|---|---|
+| Villa Soldati | 1.038 | 888–1.214 | 0,91 |
+| Caballito | 2.141 | 2.036–2.252 | 0,99 |
+| Palermo | 2.876 | 2.710–3.053 | 0,99 |
+| Puerto Madero | 3.007 | 2.498–3.621 | 0,87 (sin contraer: 3.210) |
+
+- El ancho mediano del IC es 16 % del valor (de 9 % a 37 %).
+- Puerto Madero es el que más se contrae: tiene pocos avisos, casi todos en pocas torres.
+
+La web muestra el índice con su IC en la comparación de barrios, al lado de la mediana cruda, que queda como contexto.
+
+### 10.2 Alertas por inmueble
+
+`alertas.dedupe` usa el emparejador (§9) para agrupar los avisos nuevos por `inmueble_id`.
+- Si una búsqueda ya recibió ese inmueble en otra corrida, por otro portal, no se vuelve a alertar.
+- Dentro de una misma corrida queda una alerta, con los otros enlaces en «también en».
+
+La entrada del historial guarda cuántas se omitieron (`alertas_repetidas_por_inmueble`). Si el emparejador no está o
+falla, las alertas salen igual, sin deduplicar.
+
+**Publicado el 12/12/2026.**
+- **Actor:** construcción `77E2rlxl4kUoRFDVV` en la cuenta 2. La prueba con `probar` dio 3.806 referencias con el
+  modelo `420c822a07bdabcc`, ahora con las columnas de rango.
+- **Web en Vercel:** muestra las valuaciones y el índice.
+
+Al publicar aparecieron dos límites del Actor:
+- **Tope de código en línea.** Apify acepta hasta 3 MiB por versión, y el v2 comprimido pesa 5,6 MB. `subir` deja el
+  código en un ZIP dentro del almacén privado `luga-actor-analytics-codigo` de la cuenta. La construcción lo baja con
+  una URL firmada que abre solo ese registro, igual que hace `apify push`. El Actor sigue cargando
+  `modelo/modelo.joblib` y no descarga nada al correr.
+- **Memoria.** La distancia a parques compara cada aviso con 231.708 vértices. Con bloques de 256 avisos, el Actor se
+  quedaba sin memoria (1 GB). Ahora el bloque se ajusta a la cantidad de puntos: el resultado es idéntico y el pico
+  baja a unos 74 MB.
+
+**El modelo no va a Git.** `modelo.joblib` lleva coordenadas y USD/m² de los avisos de entrenamiento, y el repositorio
+es público. Vive en disco y en el ZIP del Actor; en Git quedan su huella y sus métricas (`modelo/evaluacion.json`). Las
+seis pruebas que cargan el modelo real corren donde se empaquetó, y en la CI se saltean. No hay que exportarlo al
+repositorio público de entrega.
+
+Las valuaciones de la web se renuevan con cada `actualizar --inferencia`, y Vercel necesita un nuevo
+`python scripts/preparar_vercel.py --desplegar` para mostrarlas.

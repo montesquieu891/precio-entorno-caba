@@ -11,7 +11,7 @@ from ..bases import ROOT
 from ..contrato import CURRENCIES as CURRENCY_ALIASES
 from ..importing import BARRIOS
 from .busquedas import ALTAS_POR_INSTANCIA, ALTAS_POR_IP, Limite
-from .recursos import Bases, Capas, Delitos
+from .recursos import Bases, Capas, Delitos, Valuaciones
 
 Mode = Literal['demo', 'real']
 Operation = Literal['venta', 'alquiler']
@@ -37,9 +37,10 @@ class Contexto:
 
     def __init__(self, demo_path=None, real_path=None, entorno_dir=None, raw_dir=None, web_dir=None,
                  subscriptions_url=..., post=None, radar_dir=None, interprete=None, lugares=None,
-                 busquedas_en_navegador=False):
+                 busquedas_en_navegador=False, valuaciones_path=None):
         self.capas = Capas(entorno_dir or ROOT / 'data/processed/entorno')
         self.bases = Bases(demo_path, real_path)
+        self.valuaciones = Valuaciones(valuaciones_path or ROOT / 'data/processed/valuaciones/venta.json')
         # El índice de delitos armado se guarda solo con los CSV de siempre; con otra carpeta (las pruebas), no.
         self.delitos = Delitos(raw_dir or ROOT / 'data/raw',
                                ROOT / 'data/local/indice_delitos.json' if raw_dir is None else None, self.bases)

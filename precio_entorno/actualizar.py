@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from precio_entorno import make_webhook
+from precio_entorno.alertas import dedupe
 from precio_entorno.importing import import_listings
 from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, SITES, PoliteClient, run_capture
 from precio_entorno.store import Store, freshness
@@ -40,6 +41,8 @@ def _capture_and_import(store, out, sites, max_listings, client, echo, operation
     report = import_listings(store, (out / 'avisos.json').read_bytes(), 'avisos.json', CATALOGS[operation], operation)
     vigencia = apply_sweeps(store, out / 'vistos.json', log['captura'], echo)
     new_alerts = [a for a in store.alerts() if (a['search_id'], a['id']) not in alerts_before]
+    rows, repeated = dedupe([alert_fields(a, operation) for a in new_alerts], alerts_before,
+                            _inmuebles(store, echo) if new_alerts else {})
     vigentes = freshness(store.listings())
     sites_status = {s: v['estado'] for s, v in log['sitios'].items()}
     return {
@@ -57,12 +60,43 @@ def _capture_and_import(store, out, sites, max_listings, client, echo, operation
                      'dias': vigentes['dias'],
                      'porcentaje_sin_ver': round(100 * vigentes['ocultos'] / max(1, len(vigentes['avisos'])
                                                                                    + vigentes['ocultos']), 1)},
-        # `precio_usd` se conserva por compatibilidad con el escenario de Make; la moneda real va en `moneda`.
-        'alertas': [{'operacion': operation, 'busqueda': a['search_id'], 'aviso': a['id'], 'barrio': a['neighborhood'],
-                     'precio': a['price'], 'moneda': a['currency'], 'precio_usd': a['price'],
-                     'expensas_ars': a.get('expenses'), 'superficie_m2': a['covered_area'], 'ambientes': a['rooms'],
-                     'url': a['url']} for a in new_alerts],
+        'alertas': rows,
+        # Alertas de un inmueble que la búsqueda ya había recibido, o repetido en otro portal en esta corrida.
+        'alertas_repetidas_por_inmueble': repeated,
     }
+
+
+def alert_fields(a, operation):
+    """Lo que viaja de una alerta. `precio_usd` se conserva por compatibilidad con el escenario de Make; la
+    moneda real va en `moneda`."""
+    return {'operacion': operation, 'busqueda': a['search_id'], 'aviso': a['id'], 'barrio': a['neighborhood'],
+            'precio': a['price'], 'moneda': a['currency'], 'precio_usd': a['price'],
+            'expensas_ars': a.get('expenses'), 'superficie_m2': a['covered_area'], 'ambientes': a['rooms'],
+            'url': a['url']}
+
+
+def _inmuebles(store, echo):
+    """{aviso: inmueble} con el emparejador de duplicados (`entrenamiento.entidades`), o {} si no está.
+
+    El emparejador vive solo en esta máquina (`data/processed/entidades/emparejador.joblib`, fuera de Git). Sin él
+    las alertas salen como antes, una por aviso.
+    """
+    try:
+        import joblib
+        import pandas as pd
+        from entrenamiento import entidades
+        bundle = joblib.load(entidades.MATCHER)
+    except (ImportError, FileNotFoundError):
+        return {}
+    frame = pd.DataFrame(store.listings(include_inactive=True)).reindex(columns=entidades.COLUMNS)
+    frame['agency'] = frame['id'].str.split(':').str[0]
+    numeric = [c for c in entidades.COLUMNS if c not in ('id', 'agency', 'neighborhood')]
+    frame[numeric] = frame[numeric].apply(pd.to_numeric, errors='coerce')
+    try:
+        return dict(zip(frame['id'], entidades.group_ids(frame, bundle)))
+    except Exception as error:  # noqa: BLE001 - deduplicar es una mejora: si falla, las alertas salen igual
+        echo(f'Sin deduplicar alertas por inmueble: {type(error).__name__}: {error}')
+        return {}
 
 
 def apply_sweeps(store, seen_path, captured_at, echo=print):
@@ -122,9 +156,9 @@ def update(store, out, sites, max_listings, client=None, history=None, echo=prin
 
 
 def _infer(store, out, operation, echo):
-    """Estima la referencia de publicación de los avisos en USD con el modelo publicado y deja
-    `predicciones.csv` en `out`. Un fallo no invalida la importación ni sus alertas ya persistidas:
-    se devuelve como estado `error`."""
+    """Estima la referencia de publicación de los avisos en USD con el modelo publicado, deja
+    `predicciones.csv` en `out` y renueva las valuaciones que lee la web. Un fallo no invalida la importación
+    ni sus alertas ya persistidas: se devuelve como estado `error`."""
     try:
         if operation != 'venta':
             raise ValueError('La inferencia solo admite venta en USD.')
@@ -133,8 +167,12 @@ def _infer(store, out, operation, echo):
         frame = pd.DataFrame(store.listings())
         frame = frame[frame['currency'].eq('USD')].copy()
         frame['agency'] = frame['id'].str.split(':').str[0]
-        predictions = predict(load(), frame)
+        bundle = load()
+        predictions = predict(bundle, frame)
         predictions.to_csv(out / 'predicciones.csv', index=False)
+        # Lo mismo que lee la web: referencia de cada aviso vigente e índice por barrio (precio_entorno.valuaciones).
+        from precio_entorno import valuaciones
+        valuaciones.write(valuaciones.build(store, bundle))
         return {'estado': 'ok', 'avisos': len(predictions), 'version': predictions['modelo_version'].iloc[0]}
     except (OSError, ValueError, KeyError) as error:
         echo(f'Error en inferencia: {error}')

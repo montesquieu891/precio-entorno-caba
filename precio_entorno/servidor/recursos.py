@@ -9,6 +9,7 @@ Tres clases, una por tipo de dato, y cada una esconde cuándo su copia en memori
 Las rutas no ven claves de caché ni candados: piden el dato y reciben la versión vigente.
 """
 
+import json
 import threading
 from hashlib import sha256
 from pathlib import Path
@@ -186,3 +187,33 @@ class Delitos:
         if key not in self._cells:
             self._cells[key] = entorno.crime_cells(path, period, tipo, bbox)
         return self._cells[key]
+
+
+class Valuaciones:
+    """Valuaciones del modelo (`precio_entorno.valuaciones`): la referencia de cada aviso vigente de venta en USD
+    y el índice por barrio. Se generan en cada captura con el mismo servicio que usa el Actor; acá solo se leen,
+    y se vuelven a leer cuando el archivo cambia. Sin archivo, la web muestra solo los comparables."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self._hit = None  # (mtime_ns, datos)
+
+    def data(self):
+        try:
+            mtime = self.path.stat().st_mtime_ns
+        except FileNotFoundError:
+            return None
+        if self._hit is None or self._hit[0] != mtime:
+            self._hit = (mtime, json.loads(self.path.read_text(encoding='utf-8')))
+        return self._hit[1]
+
+    def for_listing(self, listing_id, modo, operacion):
+        """La valuación de un aviso, solo con datos reales de venta (la demo es ficticia y alquiler no tiene modelo)."""
+        data = self.data() if modo == 'real' and operacion == 'venta' else None
+        found = (data or {}).get('avisos', {}).get(listing_id)
+        return {**found, 'modelo_version': data['modelo_version'], 'generado_utc': data['generado_utc']} if found else None
+
+    def index(self, modo, operacion):
+        data = self.data() if modo == 'real' and operacion == 'venta' else None
+        return (data or {}).get('indice')
+

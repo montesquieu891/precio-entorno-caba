@@ -72,12 +72,15 @@ def neighborhoods(ctx, modo, operacion, pedido):
     for i in listings:
         if (i.get('currency') or 'USD') == pedido.moneda:
             by_barrio.setdefault(i['neighborhood'], []).append(i)
+    index = ctx.valuaciones.index(modo, operacion) if pedido.moneda == 'USD' else None
     rows = [neighborhood_row(name, by_barrio.get(name, []), pedido, summary) for name in OFFICIAL]
+    for row in rows:
+        row['indice'] = (index or {}).get('barrios', {}).get(row['barrio'])
     rows.sort(key=lambda r: (-r['coincidencias'], r['barrio']))
-    return {'moneda': pedido.moneda, 'barrios': rows}
+    return {'moneda': pedido.moneda, 'barrios': rows, 'indice_unidad': (index or {}).get('unidad')}
 
 
-def listing_out(i, modo, location, comparacion):
+def listing_out(i, modo, location, comparacion, valuacion=None):
     """Un aviso para la web. `location`: calidad del punto publicado (`ubicacion.qualities`)."""
     return {
         'id': i['id'], 'precio': i['price'], 'moneda': i.get('currency') or 'USD',
@@ -93,7 +96,9 @@ def listing_out(i, modo, location, comparacion):
         # Rasgos leídos del texto del aviso: 1 lo menciona, 0 el texto no lo menciona, None sin texto.
         'rasgos': {name: i.get(column) for name, column in descripcion.SPANISH_NAMES.items()},
         'antiguedad': i.get('age_years'), 'piso': i.get('floor'),
-        'comparacion': comparacion[i['id']]}
+        'comparacion': comparacion[i['id']],
+        # Referencia del modelo (`precio_entorno.valuaciones`), con su rango cuando el tipo de unidad lo cubre bien.
+        'valuacion': valuacion}
 
 
 def add_proximity(ctx, avisos, capas, nivel):
@@ -123,7 +128,8 @@ def listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel):
     comparacion = ctx.bases.comparisons(store, modo, found, own)
     shape = barrio_shape(ctx.capas.data(), barrio)
     locations = ubicacion.qualities([(i.get('longitude'), i.get('latitude')) for i in found], shape)
-    avisos = [listing_out(i, modo, location, comparacion) for i, location in zip(found, locations)]
+    avisos = [listing_out(i, modo, location, comparacion, ctx.valuaciones.for_listing(i['id'], modo, operacion))
+              for i, location in zip(found, locations)]
     if not capas:
         return {'avisos': avisos}
     return {'avisos': avisos, 'cercania': add_proximity(ctx, avisos, capas, nivel)}

@@ -20,3 +20,7 @@ artifacts/ui-audit/
 
 # Datos de coverage.py (la CI mide la cobertura mínima de los módulos críticos)
 .coverage
+
+# El modelo publicado lleva coordenadas y USD/m² de los avisos de entrenamiento: vive en disco y en el ZIP
+# del Actor en Apify, no en el repositorio público. Su huella y métricas sí van (modelo/evaluacion.json).
+actores/analytics/src/modelo/modelo.joblib

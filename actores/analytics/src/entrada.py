@@ -76,6 +76,46 @@ def validate(df, target=False):
 
 
 # Variables que se derivan de otras columnas del aviso; se calculan igual al entrenar y al predecir.
+# Errores de carga: el entrenamiento no ajusta esos avisos y el servicio no les da lectura (una superficie mal
+# cargada abarata el m² y sería una falsa ganga). Las mismas reglas en los dos lados.
+LOAD_ERROR_RULES = {
+    'cubierta_menor_mitad_total': 'cubierta < 50 % de la total',
+    'menos_12_m2_por_ambiente': 'menos de 12 m² cubiertos por ambiente',
+    'precio_menor_25k': 'precio < USD 25.000',
+    'superficie_2_5_comparables': 'cubierta > 2,5 veces la mediana de su barrio y ambientes',
+}
+
+
+def area_medians(df):
+    """Mediana de la superficie cubierta por barrio y ambientes, con claves 'barrio|ambientes' (para el artefacto)."""
+    medians = df.groupby(['neighborhood', 'rooms'])['covered_area'].median()
+    return {f'{barrio}|{int(rooms)}': float(v) for (barrio, rooms), v in medians.items()}
+
+
+def load_error_flags(df, medians=None):
+    """Una columna booleana por regla de `LOAD_ERROR_RULES`, más `error_de_carga`.
+
+    `medians` son las medianas del entrenamiento (`area_medians`); sin ellas se calculan con el propio frame.
+    """
+    covered = pd.to_numeric(df['covered_area'], errors='coerce')
+    rooms = pd.to_numeric(df['rooms'], errors='coerce')
+    total = pd.to_numeric(df.get('total_area_m2', pd.Series(np.nan, index=df.index)), errors='coerce')
+    price = pd.to_numeric(df.get('price', pd.Series(np.nan, index=df.index)), errors='coerce')
+    if medians is None:
+        reference = covered.groupby([df['neighborhood'], rooms]).transform('median')
+    else:
+        keys = df['neighborhood'].astype(str) + '|' + rooms.astype('Int64').astype(str)
+        reference = keys.map(medians).astype(float)
+    flags = pd.DataFrame({
+        'cubierta_menor_mitad_total': covered.div(total).lt(0.5),
+        'menos_12_m2_por_ambiente': covered.div(rooms.where(rooms > 0)).lt(12),
+        'precio_menor_25k': price.lt(25_000),
+        'superficie_2_5_comparables': covered.gt(2.5 * reference),
+    }, index=df.index)
+    flags['error_de_carga'] = flags.any(axis=1)
+    return flags
+
+
 DERIVED = {'ratio_cubierta': ('covered_area', 'total_area_m2'), 'm2_por_ambiente': ('covered_area', 'rooms')}
 
 
