@@ -39,8 +39,8 @@ por bootstrap de bloques (edificios). «Sí» quiere decir que sin el grupo el e
 | `garages` | edificio | entero | 43 % | NaN si no se informa | Una cochera incluida sube el precio total. Sin ella, ese valor se carga al m². |
 | `new_build` … `rear_facing` (9) | rasgos de la descripción | 1 lo menciona / 0 no | 40 % | NaN sin texto | A estrenar, para reciclar, apto crédito, balcón, terraza, patio, amenities, luminoso, contrafrente: lo que el aviso dice y los campos estructurados no tienen. |
 | `ratio_cubierta` | estructura | cociente | 2 % | cubierta / total, calculada igual al entrenar y al predecir (`entrada.DERIVED`) | Explicita la relación que el árbol tenía que aprender cruzando dos variables. Quitarla: ΔMAE +9,5 [4,2; 14,7]. |
-| `m2_por_ambiente` | estructura | m² | 0 % | cubierta / ambientes (`entrada.DERIVED`) | Ambientes amplios o chicos a igual superficie: un 3 ambientes de 60 m² es otro producto que uno de 90 m². Quitarla: ΔMAE +5,2 [1,8; 8,6]. |
-| `unidades_mismo_edificio` | edificio | conteo | 32 % | avisos con pin exacto en el mismo edificio, vistos hasta el día del aviso (al predecir: la tanda más el entrenamiento); NaN sin pin exacto | Separa la unidad suelta del emprendimiento que lanza 10 unidades juntas, que publica más caro por m². Quitarla: ΔMAE +6,8 [2,3; 11,7]. |
+| `m2_por_ambiente` | estructura | m² | 0 % | cubierta / ambientes (`entrada.DERIVED`) | Ambientes amplios o chicos a igual superficie: un 3 ambientes de 60 m² es otro producto que uno de 90 m². Quitarla: ΔMAE +5,2 [1,8; 8,6] con los inmuebles de la regla, +0,6 [−2,6; 3,5] con los del emparejador: aporte no robusto, queda por el congelamiento (`docs/modelo-venta-v2.md` §4). |
+| `unidades_mismo_edificio` | edificio | conteo | 32 % | avisos con pin exacto en el mismo edificio, vistos hasta el día del aviso (al predecir: la tanda más el entrenamiento); NaN sin pin exacto | Separa la unidad suelta del emprendimiento que lanza 10 unidades juntas, que publica más caro por m². Quitarla: ΔMAE +6,8 [2,3; 11,7] con los inmuebles de la regla, +4,2 [−1,8; 11,0] con los del emparejador. |
 
 **Qué no entra, y por qué:**
 - **Fuente del aviso (`agency`).** Estaba como control. Quitarla no cambia el error: ΔMAE −0,8 [−2,8; 1,1]. Salió
@@ -58,8 +58,8 @@ Cada candidata entra solo si su ΔMAE tiene un intervalo que excluye el 0. Los r
 | Candidata | Definición | Por qué se probó |
 |---|---|---|
 | `vecinos_precio_m2`, `vecinos_n`, `edificio_precio_m2` | mediana de log USD/m² de los 10 pines precisos más cercanos dentro de 500 m, cuántos hay, y la de los de su mismo edificio (25 m); en la evaluación, fuera de pliegue por bloques | Ubicación fina con precios en lugar de coordenadas. ΔMAE −2,0 [−7,3; 3,9]: no entra. Lat/lon y barrio ya capturan casi todo. |
-| `pin_precision_m` | ver arriba | Que el modelo pese menos el entorno cuando el pin es dudoso. ΔMAE +2,2 [−0,7; 5,1]: no entra. |
-| `pin_compartido` | avisos con exactamente el mismo pin | Pines genéricos (el centro del barrio, la oficina). ΔMAE +1,2 [−2,5; 5,1]: no entra. |
+| `pin_precision_m` | ver arriba | Que el modelo pese menos el entorno cuando el pin es dudoso. ΔMAE +2,2 [−0,7; 5,1]; en la segunda corrida −2,8 [−5,7; −0,0], en el borde: no entra (conjunto congelado). |
+| `pin_compartido` | avisos con exactamente el mismo pin | Pines genéricos (el centro del barrio, la oficina). ΔMAE +1,2 [−2,5; 5,1]; en la segunda corrida −3,8 [−7,5; −0,4]: no entra (conjunto congelado). |
 | Entorno solo con pin preciso | variante: distancias y conteos en NaN si el pin está a más de 150 m | Medir si el entorno de un pin redondeado mete ruido. Empeora: ΔMAE +4,6 [1,4; 7,8]. El entorno aproximado sigue sirviendo. |
 | `origen_nuevo` | aviso incremental (nuevo en el mercado) o no | La prueba hacia adelante mostró que el modelo subestima los avisos nuevos (sesgo mediano −186 USD/m²): el precio de entrada al mercado es más alto que el del stock. ΔMAE −0,6 [−2,0; 0,9] y no corrige el sesgo: no entra. |
 

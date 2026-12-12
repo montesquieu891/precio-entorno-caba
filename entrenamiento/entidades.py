@@ -306,6 +306,25 @@ def bootstrap_rates(labeled, predicted, draws=1000, seed=0):
     return {k: [float(rates[k].quantile(0.025)), float(rates[k].quantile(0.975))] for k in rates}
 
 
+def rate_gap(frame):
+    a = weighted_rates(frame['y'], frame['first'], frame['peso'])
+    b = weighted_rates(frame['y'], frame['second'], frame['peso'])
+    return {'precision': a['precision'] - b['precision'], 'recall': a['recall'] - b['recall']}
+
+
+def paired_difference(labeled, first, second, draws=1000, seed=0):
+    """IC 95 % de (precisión, recall) de `first` menos los de `second`, con los mismos remuestreos por estrato."""
+    frame = labeled.assign(first=np.asarray(first, dtype=bool), second=np.asarray(second, dtype=bool))
+    rng = np.random.default_rng(seed)
+    out = []
+    for _ in range(draws):
+        boot = frame.groupby('estrato', group_keys=False).sample(frac=1, replace=True,
+                                                                  random_state=int(rng.integers(2**31)))
+        out.append(rate_gap(boot))
+    diffs = pd.DataFrame(out)
+    return {k: [float(diffs[k].quantile(0.025)), float(diffs[k].quantile(0.975))] for k in diffs}
+
+
 def rule_prediction(pairs):
     """Lo que habría unido la regla anterior (`modelo.duplicate_groups`): fuentes distintas y misma clave."""
     same_key = (pairs['rooms_a'].eq(pairs['rooms_b'])
@@ -331,6 +350,7 @@ def fit(df, labeled, seed=0):
         'emparejador': {**weighted_rates(y, oof >= threshold, keyed['peso']),
                         'ic95': bootstrap_rates(keyed, oof >= threshold, seed=seed)},
         'regla_anterior': {**weighted_rates(y, rule, keyed['peso']), 'ic95': bootstrap_rates(keyed, rule, seed=seed)},
+        'diferencia_ic95': paired_difference(keyed, oof >= threshold, rule, seed=seed),
     }
     coefficients = model[-1].coef_[0][:len(FEATURES)]
     report = {
@@ -393,9 +413,21 @@ def markdown(report):
              'Precisión y recall ponderados por el diseño de la muestra (valen para todos los pares candidatos):', '',
              '| Método | Precisión [IC 95 %] | Recall [IC 95 %] |', '|---|---|---|',
              line('Emparejador', m['emparejador']), line('Regla anterior', m['regla_anterior']), '',
+             *difference_lines(m), '',
              '## Coeficientes estandarizados', '',
              *(f'- `{k}`: {v:+.3f}' for k, v in report['coeficientes_estandarizados'].items()), '']
     return '\n'.join(lines)
+
+
+def difference_lines(m):
+    d = m.get('diferencia_ic95')
+    if not d:
+        return []
+    gap = {k: m['emparejador'][k] - m['regla_anterior'][k] for k in d}
+    return [f"Emparejador menos regla, apareado (mismos remuestreos): precisión {gap['precision']:+.3f} "
+            f"[{d['precision'][0]:+.3f}; {d['precision'][1]:+.3f}], recall {gap['recall']:+.3f} "
+            f"[{d['recall'][0]:+.3f}; {d['recall'][1]:+.3f}]. Un IC que incluye el 0 es una diferencia no "
+            "demostrada."]
 
 
 def labeler_lines(report):

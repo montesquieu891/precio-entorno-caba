@@ -6,178 +6,178 @@
     "regressor__modelo__max_leaf_nodes": 63,
     "regressor__modelo__min_samples_leaf": 10
   },
-  "mae_completo": 402.0,
+  "mae_completo": 403.5,
   "ablacion": {
     "barrio": {
-      "mae": 416.4,
-      "delta_mae": 14.4,
+      "mae": 413.7,
+      "delta_mae": 10.2,
       "ic95": [
-        8.1,
-        20.6
+        3.5,
+        16.9
       ]
     },
     "coordenadas": {
-      "mae": 414.8,
-      "delta_mae": 12.8,
+      "mae": 409.9,
+      "delta_mae": 6.4,
       "ic95": [
-        8.9,
-        16.7
+        2.9,
+        10.0
       ]
     },
     "barrio_y_coordenadas": {
-      "mae": 487.1,
-      "delta_mae": 85.1,
+      "mae": 488.3,
+      "delta_mae": 84.9,
       "ic95": [
-        75.2,
-        94.6
+        74.0,
+        96.7
       ]
     },
     "unidades_mismo_edificio": {
-      "mae": 408.8,
-      "delta_mae": 6.8,
+      "mae": 407.7,
+      "delta_mae": 4.2,
       "ic95": [
-        2.3,
-        11.7
+        -1.8,
+        11.0
       ]
     },
     "entorno_poi": {
-      "mae": 412.4,
-      "delta_mae": 10.4,
+      "mae": 412.7,
+      "delta_mae": 9.2,
       "ic95": [
-        6.0,
-        15.0
+        3.9,
+        14.0
       ]
     },
     "superficie_total": {
-      "mae": 438.7,
-      "delta_mae": 36.8,
+      "mae": 433.9,
+      "delta_mae": 30.4,
       "ic95": [
-        29.7,
-        44.0
+        22.7,
+        38.3
       ]
     },
     "ratio_cubierta": {
-      "mae": 411.5,
-      "delta_mae": 9.5,
+      "mae": 410.6,
+      "delta_mae": 7.1,
       "ic95": [
-        4.2,
-        14.7
+        1.9,
+        12.3
       ]
     },
     "m2_por_ambiente": {
-      "mae": 407.1,
-      "delta_mae": 5.2,
+      "mae": 404.1,
+      "delta_mae": 0.6,
       "ic95": [
-        1.8,
-        8.6
+        -2.6,
+        3.5
       ]
     },
     "edificio": {
-      "mae": 439.5,
-      "delta_mae": 37.5,
+      "mae": 438.4,
+      "delta_mae": 34.9,
       "ic95": [
-        31.1,
-        43.8
+        28.4,
+        41.6
       ]
     },
     "rasgos_descripcion": {
-      "mae": 419.6,
-      "delta_mae": 17.6,
+      "mae": 411.4,
+      "delta_mae": 7.9,
       "ic95": [
-        13.1,
-        22.6
+        2.9,
+        12.8
       ]
     }
   },
   "permutacion_de_grupo": {
     "barrio": {
-      "mae": 767.1,
-      "delta_mae": 365.1,
+      "mae": 764.4,
+      "delta_mae": 360.9,
       "ic95": [
-        350.5,
-        381.6
+        346.3,
+        376.1
       ]
     },
     "coordenadas": {
-      "mae": 469.1,
-      "delta_mae": 67.1,
+      "mae": 475.7,
+      "delta_mae": 72.2,
       "ic95": [
-        61.0,
-        73.5
+        65.8,
+        78.1
       ]
     },
     "barrio_y_coordenadas": {
-      "mae": 819.5,
-      "delta_mae": 417.5,
+      "mae": 833.9,
+      "delta_mae": 430.4,
       "ic95": [
-        402.4,
-        433.7
+        414.9,
+        447.3
       ]
     },
     "unidades_mismo_edificio": {
-      "mae": 418.0,
-      "delta_mae": 16.1,
+      "mae": 418.8,
+      "delta_mae": 15.4,
       "ic95": [
-        12.1,
-        21.2
+        11.0,
+        20.8
       ]
     },
     "entorno_poi": {
-      "mae": 472.0,
-      "delta_mae": 70.1,
+      "mae": 470.7,
+      "delta_mae": 67.3,
       "ic95": [
-        62.9,
-        77.7
+        60.1,
+        74.5
       ]
     },
     "superficie_total": {
-      "mae": 519.1,
-      "delta_mae": 117.1,
+      "mae": 518.3,
+      "delta_mae": 114.8,
       "ic95": [
-        109.6,
-        125.1
+        106.8,
+        123.0
       ]
     },
     "ratio_cubierta": {
-      "mae": 503.2,
-      "delta_mae": 101.2,
+      "mae": 504.8,
+      "delta_mae": 101.3,
       "ic95": [
-        94.2,
-        108.0
+        93.9,
+        108.8
       ]
     },
     "m2_por_ambiente": {
-      "mae": 413.8,
-      "delta_mae": 11.8,
+      "mae": 413.9,
+      "delta_mae": 10.5,
       "ic95": [
-        9.5,
-        14.2
+        8.3,
+        12.8
       ]
     },
     "edificio": {
-      "mae": 563.1,
-      "delta_mae": 161.1,
+      "mae": 561.4,
+      "delta_mae": 157.9,
       "ic95": [
-        153.0,
-        169.8
+        150.2,
+        165.7
       ]
     },
     "rasgos_descripcion": {
-      "mae": 440.8,
-      "delta_mae": 38.8,
+      "mae": 438.6,
+      "delta_mae": 35.1,
       "ic95": [
-        34.1,
-        43.9
+        30.0,
+        40.4
       ]
     }
   },
   "candidatas": {
     "pin_compartido": {
-      "mae": 403.1,
-      "delta_mae": 1.2,
+      "mae": 399.7,
+      "delta_mae": -3.8,
       "ic95": [
-        -2.5,
-        5.1
+        -7.5,
+        -0.4
       ],
       "hacia_adelante": {
         "n": 267,
@@ -186,24 +186,24 @@
       }
     },
     "vecinos": {
-      "mae": 400.0,
-      "delta_mae": -2.0,
+      "mae": 398.3,
+      "delta_mae": -5.1,
       "ic95": [
-        -7.3,
-        3.9
+        -10.6,
+        0.4
       ],
       "hacia_adelante": {
         "n": 267,
-        "mae": 604.8,
-        "sesgo_mediano": -171.0
+        "mae": 567.1,
+        "sesgo_mediano": -104.7
       }
     },
     "precision_pin": {
-      "mae": 404.1,
-      "delta_mae": 2.2,
+      "mae": 400.7,
+      "delta_mae": -2.8,
       "ic95": [
-        -0.7,
-        5.1
+        -5.7,
+        -0.0
       ],
       "hacia_adelante": {
         "n": 267,
@@ -214,11 +214,11 @@
   },
   "variantes": {
     "entorno_solo_pin_preciso": {
-      "mae": 406.6,
-      "delta_mae": 4.6,
+      "mae": 402.3,
+      "delta_mae": -1.1,
       "ic95": [
-        1.4,
-        7.8
+        -4.8,
+        2.7
       ],
       "hacia_adelante": {
         "n": 267,
