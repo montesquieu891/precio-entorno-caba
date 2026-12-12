@@ -174,6 +174,12 @@ class InferenceAndBusinessTests(unittest.TestCase):
             inferencia.check(data, {**report, 'sklearn': '0.0'})
 
 
+# El modelo publicado no está en el repositorio público (lleva datos de avisos): estas pruebas corren donde
+# se empaquetó, y en la CI se saltean.
+needs_published_model = unittest.skipUnless(inferencia.MODELO.exists(),
+                                            'modelo.joblib no está en el repositorio público: vive en disco y en Apify')
+
+
 class ActorPackagingTests(unittest.TestCase):
     def test_actor_folder_is_closed_and_has_no_training(self):
         # El Actor importa solo su src/, la biblioteca estándar, sus dependencias y el contrato de avisos.
@@ -232,6 +238,7 @@ class ActorPackagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'operacion'):
             entrada.read_input({'operacion': 'entrenar', 'contenidoBase64': encoded})
 
+    @needs_published_model
     def test_model_path_is_anchored_published_and_checked(self):
         # C5: ruta anclada a la carpeta del Actor, el archivo existe, se verifica y falla explícito si falta.
         self.assertEqual(inferencia.MODELO, Path(inferencia.__file__).resolve().parent / 'modelo' / 'modelo.joblib')
@@ -269,6 +276,7 @@ class ActorPackagingTests(unittest.TestCase):
             with targets, crimes, self.assertRaisesRegex(SystemExit, 'huella'):
                 apify_analytics.package(folder, folder / 'delitos.csv')
 
+    @needs_published_model
     def test_uploaded_files_and_dockerfile_match_the_actor_folder(self):
         files = {f['name']: f for f in apify_analytics.source_files()}
         self.assertEqual({n for n in files if n.startswith('precio_entorno/')}, set(SHARED))
@@ -317,6 +325,7 @@ class ActorPackagingTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(api.raw)) as archive:
             self.assertEqual(set(archive.namelist()), {f['name'] for f in big})
 
+    @needs_published_model
     def test_delivery_export_is_the_uploaded_actor_and_runs_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)

@@ -27,6 +27,12 @@ def aviso(i, fuente, barrio, price, area=50, rooms=2, captured='2026-11-08T10:00
             'latitude': -34.61, 'longitude': -58.43, **extra}
 
 
+
+# Cargan el modelo publicado, que no está en el repositorio público (lleva datos de avisos): en la CI se saltean.
+needs_published_model = unittest.skipUnless(inferencia.MODELO.exists(),
+                                            'modelo.joblib no está en el repositorio público: vive en disco y en Apify')
+
+
 class PipelineAnalyticsTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -67,6 +73,7 @@ class PipelineAnalyticsTests(unittest.TestCase):
         self.assertEqual(row['periodo_delitos'], '2025-03-02 a 2025-03-06')
         self.assertEqual(row['unidad_delitos'], 'barrio')
 
+    @needs_published_model
     def test_packaged_crime_summary_gives_the_same_clean_csv_as_the_official_file(self):
         # El Actor no descarga el Mapa del Delito: usa el resumen por barrio publicado en su carpeta.
         packaged = Path(self.crimes).with_name('delitos_barrio.json')
@@ -79,11 +86,13 @@ class PipelineAnalyticsTests(unittest.TestCase):
         self.assertEqual({b['barrio'] for b in self.summary['barrios']}, {'Caballito', 'Almagro'})
         self.assertNotIn('Robo', json.dumps(self.summary))  # Solo totales por barrio, sin hechos individuales.
 
+    @needs_published_model
     def test_missing_packaged_crime_summary_fails_clearly(self):
         with mock.patch.object(inferencia, 'DELITOS', Path(self.crimes).with_name('no-existe.json')):
             with self.assertRaisesRegex(FileNotFoundError, 'se publica junto con el modelo'):
                 inferencia.load()
 
+    @needs_published_model
     def test_published_crime_summary_is_anchored_in_the_actor_folder(self):
         self.assertEqual(inferencia.DELITOS, Path(inferencia.__file__).resolve().parent / 'referencias' / 'delitos_barrio.json')
         self.assertTrue(inferencia.DELITOS.exists())

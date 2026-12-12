@@ -347,5 +347,10 @@ Al publicar aparecieron dos límites del Actor:
   quedaba sin memoria (1 GB). Ahora el bloque se ajusta a la cantidad de puntos: el resultado es idéntico y el pico
   baja a unos 74 MB.
 
+**El modelo no va a Git.** `modelo.joblib` lleva coordenadas y USD/m² de los avisos de entrenamiento, y el repositorio
+es público. Vive en disco y en el ZIP del Actor; en Git quedan su huella y sus métricas (`modelo/evaluacion.json`). Las
+seis pruebas que cargan el modelo real corren donde se empaquetó, y en la CI se saltean. No hay que exportarlo al
+repositorio público de entrega.
+
 Las valuaciones de la web se renuevan con cada `actualizar --inferencia`, y Vercel necesita un nuevo
 `python scripts/preparar_vercel.py --desplegar` para mostrarlas.

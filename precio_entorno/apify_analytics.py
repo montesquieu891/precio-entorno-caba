@@ -7,7 +7,9 @@
     python -m precio_entorno.apify_analytics gasto --account 2
 
 `empaquetar` publica en la carpeta del Actor (`actores/analytics/src/`) los artefactos ya hechos
-fuera de él, con la huella verificada, para que queden versionados en Git junto al código:
+fuera de él, con la huella verificada. `evaluacion.json` y el resumen de delitos van a Git; `modelo.joblib`
+no, porque lleva coordenadas y USD/m² de los avisos de entrenamiento y el repositorio es público: vive en
+disco y en el ZIP que `subir` deja en Apify. Tampoco hay que exportarlo a un repositorio público.
 
 - `modelo/`: el modelo entrenado (`data/processed/inferencia/modelo.joblib`, que genera
   `python -m entrenamiento.entrenar entrenar`) y su `evaluacion.json`.
