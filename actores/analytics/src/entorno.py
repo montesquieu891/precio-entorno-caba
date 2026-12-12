@@ -23,6 +23,7 @@ from sklearn.neighbors import KDTree
 
 RADIUS_M = 500
 CHUNK = 256
+CHUNK_CELLS = 2_000_000  # avisos × puntos por bloque: ~16 MB por matriz, también con 231.708 vértices de parques
 M_PER_DEG_LAT = 110_574
 M_PER_DEG_LON = 111_320
 LAT_CABA = -34.61
@@ -49,8 +50,9 @@ def poi_values(lat, lon, pts, kind, radius_m=RADIUS_M):
     ok = np.flatnonzero(~(np.isnan(lat) | np.isnan(lon)))
     if len(pts) == 0:
         return out
-    for start in range(0, len(ok), CHUNK):
-        rows = ok[start:start + CHUNK]
+    step = max(1, min(CHUNK, CHUNK_CELLS // len(pts)))
+    for start in range(0, len(ok), step):
+        rows = ok[start:start + step]
         out[rows] = _chunk_values(lat[rows], lon[rows], pts, kind, radius_m)
     return out
 

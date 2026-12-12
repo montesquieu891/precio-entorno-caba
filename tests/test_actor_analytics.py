@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -281,9 +282,40 @@ class ActorPackagingTests(unittest.TestCase):
         self.assertIn('COPY src ./src', docker)
         self.assertIn('CMD ["python", "main.py"]', docker)
 
-    def test_uploaded_code_fits_in_one_apify_request(self):
-        body = {'versionNumber': apify_analytics.VERSION, 'sourceFiles': apify_analytics.source_files()}
-        self.assertLess(len(json.dumps(body).encode()), apify_analytics.PAYLOAD_LIMIT_BYTES)
+    def test_record_signature_matches_the_apify_client(self):
+        try:
+            from apify_client._utils.crypto import create_hmac_signature
+        except ImportError:
+            self.skipTest('apify-client no está instalado')
+        self.assertEqual(apify_analytics.record_signature('secreto', 'codigo-1.zip'),
+                         create_hmac_signature('secreto', 'codigo-1.zip'))
+
+    def test_code_too_large_for_inline_files_travels_as_a_zip(self):
+        files = apify_analytics.source_files()
+        small = [f for f in files if f['format'] == 'TEXT']
+
+        class FakeApi:
+            calls = []
+
+            def json(self, method, path, **kw):
+                self.calls.append((method, path))
+                return {'id': 'almacen', 'urlSigningSecretKey': 'secreto'}
+
+            def call(self, method, path, raw=None, **kw):
+                self.calls.append((method, path))
+                self.raw = raw
+
+        api = FakeApi()
+        self.assertEqual(apify_analytics.source_version(api, small)['sourceType'], 'SOURCE_FILES')
+        self.assertEqual(api.calls, [])
+        big = [*small, {'name': 'src/modelo/relleno.joblib', 'format': 'BASE64',
+                        'content': base64.b64encode(os.urandom(3 * 2**20)).decode()}]
+        version = apify_analytics.source_version(api, big)
+        self.assertEqual(version['sourceType'], 'TARBALL')
+        self.assertIn('/key-value-stores/almacen/records/codigo-', version['tarballUrl'])
+        self.assertRegex(version['tarballUrl'], r'\?signature=[0-9A-Za-z]+$')
+        with zipfile.ZipFile(io.BytesIO(api.raw)) as archive:
+            self.assertEqual(set(archive.namelist()), {f['name'] for f in big})
 
     def test_delivery_export_is_the_uploaded_actor_and_runs_alone(self):
         with tempfile.TemporaryDirectory() as tmp:

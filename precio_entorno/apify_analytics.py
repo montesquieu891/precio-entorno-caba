@@ -28,8 +28,12 @@ debajo del tope de USD 5. El token nunca se imprime.
 import argparse
 import base64
 import hashlib
+import hmac
+import io
 import json
+import string
 import time
+import zipfile
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -38,7 +42,10 @@ from urllib.request import Request, urlopen
 from precio_entorno.run_pilot import apify_token
 
 ROOT = Path(__file__).resolve().parents[1]
-PAYLOAD_LIMIT_BYTES = 9 * 2**20  # tope de la API de Apify para el cuerpo de una versión (HTTP 413 si se pasa)
+# Apify acepta hasta 3 MiB de código en línea por versión (sourceFilesTooLarge). Más grande, el código va en un
+# ZIP dentro de un almacén de la misma cuenta y la versión lo referencia, como hace `apify push`.
+INLINE_LIMIT_BYTES = 3 * 2**20
+SOURCE_STORE = 'luga-actor-analytics-codigo'
 NAME = 'precio-entorno-analytics'
 VERSION = '0.1'
 ACTOR_DIR = ROOT / 'actores/analytics'
@@ -144,14 +151,47 @@ def find_actor(api):
     return None
 
 
+def source_zip(files):
+    """Los mismos archivos de `source_files`, en un ZIP con la estructura de la carpeta del Actor."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for item in files:
+            content = base64.b64decode(item['content']) if item['format'] == 'BASE64' else item['content'].encode()
+            archive.writestr(item['name'], content)
+    return buffer.getvalue()
+
+
+def source_version(api, files):
+    """La versión del Actor: el código en línea si entra, si no un ZIP en un almacén privado de la cuenta."""
+    version = {'versionNumber': VERSION, 'buildTag': 'latest'}
+    if len(json.dumps(files).encode()) <= INLINE_LIMIT_BYTES:
+        return {**version, 'sourceType': 'SOURCE_FILES', 'sourceFiles': files}
+    packed = source_zip(files)
+    store = api.json('POST', 'key-value-stores', params={'name': SOURCE_STORE})
+    key = f'codigo-{hashlib.sha256(packed).hexdigest()[:16]}.zip'
+    api.call('PUT', f'key-value-stores/{store["id"]}/records/{key}', raw=packed, content_type='application/zip',
+             timeout=300)
+    print(f'Código en un ZIP de {len(packed) / 2**20:.1f} MiB en el almacén {SOURCE_STORE} ({key})')
+    # El almacén es privado: la construcción lo baja con una URL firmada que abre solo este registro.
+    signature = record_signature(store['urlSigningSecretKey'], key)
+    return {**version, 'sourceType': 'TARBALL',
+            'tarballUrl': f'https://api.apify.com/v2/key-value-stores/{store["id"]}/records/{key}?signature={signature}'}
+
+
+def record_signature(secret, key):
+    """Firma de un registro de un almacén privado, igual que `apify_client` (HMAC-SHA256 truncado, en base62)."""
+    number = int(hmac.new(secret.encode(), key.encode(), hashlib.sha256).hexdigest()[:30], 16)
+    digits = string.digits + string.ascii_letters
+    encoded = ''
+    while number:
+        number, rest = divmod(number, 62)
+        encoded = digits[rest] + encoded
+    return encoded or '0'
+
+
 def upload(api):
     check_budget(api)
-    version = {'versionNumber': VERSION, 'sourceType': 'SOURCE_FILES', 'buildTag': 'latest',
-               'sourceFiles': source_files()}
-    size = len(json.dumps(version).encode())
-    if size > PAYLOAD_LIMIT_BYTES:
-        raise SystemExit(f'El código del Actor pesa {size / 2**20:.1f} MiB y Apify acepta hasta '
-                         f'{PAYLOAD_LIMIT_BYTES / 2**20:.0f} MiB: no se sube nada.')
+    version = source_version(api, source_files())
     actor = find_actor(api)
     if actor is None:
         actor = api.json('POST', 'acts', body={
