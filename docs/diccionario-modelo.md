@@ -1,12 +1,12 @@
 # Diccionario de variables del modelo de precios publicados
 
 Datos: `data/processed/dataset-base/dataset_modelo.csv`, armado con `python -m entrenamiento.dataset` desde la base de
-venta. Tiene una fila por aviso y 7.834 avisos en USD (al 10/12/2026). El objetivo es **USD por m² cubierto de la
+venta. Tiene una fila por aviso y 7.834 avisos en USD (al 11/12/2026, modelo v2: `docs/modelo-venta-v2.md`). El objetivo es **USD por m² cubierto de la
 primera publicación vista**. Es un precio de publicación, no un precio de cierre ni una tasación.
 
 La columna «¿Aporta?» sale de la ablación por grupos (`reports/modelo/ablacion.json`, `python -m
 entrenamiento.ablacion`). Para cada grupo se quita ese grupo y se mide el ΔMAE fuera de pliegue, con un IC del 95 %
-por bootstrap de grupos. «Sí» quiere decir que sin el grupo el error sube y que el intervalo excluye el 0.
+por bootstrap de bloques (edificios). «Sí» quiere decir que sin el grupo el error sube y que el intervalo excluye el 0.
 
 ## Objetivo y claves
 
@@ -14,7 +14,10 @@ por bootstrap de grupos. «Sí» quiere decir que sin el grupo el error sube y q
 |---|---|---|---|
 | `precio_m2` | número (USD/m²) | 0 % | Es lo que el modelo predice. Por m² y no en total, para comparar propiedades de distinto tamaño. Precio de la primera vista: la alerta mira avisos nuevos, y un aviso que sigue publicado semanas suele estar caro (sesgo de supervivencia). |
 | `id` | texto `fuente:id` | 0 % | Identifica el aviso. No es variable del modelo. |
-| `grupo` | texto | 0 % | Mismo inmueble publicado en varias fuentes. No es variable: hace que las copias queden del mismo lado de cada partición y que los IC remuestreen el inmueble entero. |
+| `inmueble` | texto | 0 % | Mismo inmueble publicado en varias fuentes o dos veces en la misma (`entrenamiento/entidades.py`): con el emparejador ajustado sobre pares etiquetados si existe; si no, con la regla gruesa anterior. Sirve para deduplicar alertas y conteos. |
+| `edificio` | texto | 0 % | Pines exactos (≤ 15 m de precisión) a menos de 10 m entre sí. Un pin redondeado es su propio edificio: no se puede saber con quién lo comparte. |
+| `grupo` | texto | 0 % | Bloque de partición: une los avisos del mismo inmueble y los del mismo edificio (6.025 bloques). No es variable: hace que un emprendimiento entero quede del mismo lado de cada partición y que los IC remuestreen el edificio. |
+| `pin_precision_m` | metros | 6 % | Precisión del pin según los decimales publicados: 111.320 m × 10^(−decimales). No es variable del modelo (candidata, ver abajo); define qué pines cuentan como exactos. |
 | `entrena` | sí/no | 0 % | Falso si el aviso tiene un probable error de carga. Ese aviso se mide, pero no se ajusta (ver «Outliers» en `docs/modelo-protocolo-unico.md`). |
 | `origen_captura` | stock / incremental / importación | 0 % | Separa los avisos nuevos en el mercado (incremental) del stock viejo. Define la prueba hacia adelante. No es variable del modelo (ver la candidata `origen_nuevo`). |
 
@@ -35,7 +38,9 @@ por bootstrap de grupos. «Sí» quiere decir que sin el grupo el error sube y q
 | `age_years` | edificio | años | 30 % | 0 de Zonaprop → NaN, salvo que la descripción diga «a estrenar» (475 avisos) | Fue la variable más fuerte dentro del barrio en el EDA (rho −0,51). Zonaprop usa 0 por defecto, y tomarlo como «a estrenar» sesgaba el efecto. |
 | `garages` | edificio | entero | 43 % | NaN si no se informa | Una cochera incluida sube el precio total. Sin ella, ese valor se carga al m². |
 | `new_build` … `rear_facing` (9) | rasgos de la descripción | 1 lo menciona / 0 no | 40 % | NaN sin texto | A estrenar, para reciclar, apto crédito, balcón, terraza, patio, amenities, luminoso, contrafrente: lo que el aviso dice y los campos estructurados no tienen. |
-| `ratio_cubierta` | estructura | cociente | 2 % | cubierta / total, calculada igual al entrenar y al predecir (`entrada.DERIVED`) | Explicita la relación que el árbol tenía que aprender cruzando dos variables. Entró por la ablación: ΔMAE −8,5 [−12,6; −4,5]. |
+| `ratio_cubierta` | estructura | cociente | 2 % | cubierta / total, calculada igual al entrenar y al predecir (`entrada.DERIVED`) | Explicita la relación que el árbol tenía que aprender cruzando dos variables. Quitarla: ΔMAE +9,5 [4,2; 14,7]. |
+| `m2_por_ambiente` | estructura | m² | 0 % | cubierta / ambientes (`entrada.DERIVED`) | Ambientes amplios o chicos a igual superficie: un 3 ambientes de 60 m² es otro producto que uno de 90 m². Quitarla: ΔMAE +5,2 [1,8; 8,6] con los inmuebles de la regla, +0,6 [−2,6; 3,5] con los del emparejador: aporte no robusto, queda por el congelamiento (`docs/modelo-venta-v2.md` §4). |
+| `unidades_mismo_edificio` | edificio | conteo | 32 % | avisos con pin exacto en el mismo edificio, vistos hasta el día del aviso (al predecir: la tanda más el entrenamiento); NaN sin pin exacto | Separa la unidad suelta del emprendimiento que lanza 10 unidades juntas, que publica más caro por m². Quitarla: ΔMAE +6,8 [2,3; 11,7] con los inmuebles de la regla, +4,2 [−1,8; 11,0] con los del emparejador. |
 
 **Qué no entra, y por qué:**
 - **Fuente del aviso (`agency`).** Estaba como control. Quitarla no cambia el error: ΔMAE −0,8 [−2,8; 1,1]. Salió
@@ -52,7 +57,13 @@ Cada candidata entra solo si su ΔMAE tiene un intervalo que excluye el 0. Los r
 
 | Candidata | Definición | Por qué se probó |
 |---|---|---|
-| `m2_por_ambiente` | cubierta / ambientes | Ambientes chicos o grandes a igual superficie. ΔMAE −2,3 [−4,8; 0,2]: no entra. |
+| `vecinos_precio_m2`, `vecinos_n`, `edificio_precio_m2` | mediana de log USD/m² de los 10 pines precisos más cercanos dentro de 500 m, cuántos hay, y la de los de su mismo edificio (25 m); en la evaluación, fuera de pliegue por bloques | Ubicación fina con precios en lugar de coordenadas. ΔMAE −2,0 [−7,3; 3,9]: no entra. Lat/lon y barrio ya capturan casi todo. |
+| `pin_precision_m` | ver arriba | Que el modelo pese menos el entorno cuando el pin es dudoso. ΔMAE +2,2 [−0,7; 5,1]; en la segunda corrida −2,8 [−5,7; −0,0], en el borde: no entra (conjunto congelado). |
+| `pin_compartido` | avisos con exactamente el mismo pin | Pines genéricos (el centro del barrio, la oficina). ΔMAE +1,2 [−2,5; 5,1]; en la segunda corrida −3,8 [−7,5; −0,4]: no entra (conjunto congelado). |
+| Entorno solo con pin preciso | variante: distancias y conteos en NaN si el pin está a más de 150 m | Medir si el entorno de un pin redondeado mete ruido. Empeora: ΔMAE +4,6 [1,4; 7,8]. El entorno aproximado sigue sirviendo. |
 | `origen_nuevo` | aviso incremental (nuevo en el mercado) o no | La prueba hacia adelante mostró que el modelo subestima los avisos nuevos (sesgo mediano −186 USD/m²): el precio de entrada al mercado es más alto que el del stock. ΔMAE −0,6 [−2,0; 0,9] y no corrige el sesgo: no entra. |
+
+En la v1, `m2_por_ambiente` dio ΔMAE −2,3 [−4,8; 0,2] y no entró. En la v2, con la partición por edificios,
+quitarla sube el error con un IC que excluye el 0, y entró. Es la misma regla aplicada a datos agrupados de otra forma.
 
 El logaritmo del área no se probó: un árbol de decisión es invariante a transformaciones monótonas de una variable.

@@ -15,7 +15,10 @@ exactamente lo que se guarda acá. El artefacto lleva también:
 - `referencias_poi`: los puntos de interés, para que el Actor calcule las variables de entorno sin leer archivos;
 - `calibracion`: los residuos logarítmicos fuera de pliegue (globales y por fuente), para el p-valor
   conformal de la alerta (`negocio.py`);
-- `ids_entrenamiento`: los avisos usados en el ajuste, para no presentarlos como avisos nuevos.
+- `ids_entrenamiento`: los avisos usados en el ajuste, para no presentarlos como avisos nuevos;
+- `referencias_vecinos`: pines precisos y log(USD/m²) del entrenamiento, para las variables de vecinos;
+- `intervalo`: los modelos P10 y P90 y su ajuste conformal por tipo de unidad (`entrenamiento.intervalos`),
+  con la calibración que eligió la prueba hacia adelante.
 """
 
 import argparse
@@ -32,9 +35,11 @@ from threadpoolctl import threadpool_limits
 
 from actores.analytics.src.entrada import validate
 from actores.analytics.src.inferencia import load, predict
+from entrenamiento import intervalos
 from entrenamiento.comparar_modelos import load_dataset
 from entrenamiento.dataset import DEFAULT_POI, poi_references
-from entrenamiento.evaluar import DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT, model_features, select
+from entrenamiento.evaluar import (DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT, model_features,
+                                   quantile_params, select, training_refs, with_neighbor_split)
 from entrenamiento.modelo import load_osm
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +58,16 @@ def calibration(oof, min_n=MIN_CALIBRATION_BY_SOURCE):
     residual = np.log(rows['precio_m2'] / rows['estimacion'])
     by_source = {str(k): np.sort(v.to_numpy()) for k, v in residual.groupby(rows['agency']) if len(v) >= min_n}
     return {'global': np.sort(residual.to_numpy()), 'por_fuente': by_source}
+
+
+def trusted_segments(ranges):
+    """Tipos de unidad cuyo rango cubrió bien las dos colas en la prueba hacia adelante.
+
+    El servicio muestra el rango solo para esos tipos: un rango que en avisos nuevos deja afuera a uno de cada
+    tres por arriba no se presenta como si fuera del 80 %.
+    """
+    by_type = (ranges.get('cobertura') or {}).get('por_tipo', {})
+    return sorted(kind for kind, c in by_type.items() if intervalos.within_tolerance(c))
 
 
 def headline(evaluation):
@@ -76,8 +91,13 @@ def train(df, oof, evaluation, refs, families=None):
     """Reajusta el procedimiento con todos los avisos aptos y arma el bundle publicado."""
     validate(df, target=True)
     numeric, categorical = model_features(df)
+    ranges = evaluation.get('hacia_adelante', {}).get('rangos') or {}
+    method = ranges.get('metodo_elegido', 'cv')
     with threadpool_limits(limits=1):
-        chosen, model, searches = select(df, numeric, categorical, families)
+        chosen, model, searches = select(with_neighbor_split(df), numeric, categorical, families)
+        interval = intervalos.train_intervals(df, numeric, categorical, quantile_params(searches), method,
+                                              with_neighbor_split)
+    interval['tipos_confiables'] = trusted_segments(ranges)
     fit_rows = df[df['entrena']] if 'entrena' in df else df
     report = {
         'fecha_utc': datetime.now(timezone.utc).isoformat(), 'sklearn': sklearn.__version__,
@@ -86,12 +106,15 @@ def train(df, oof, evaluation, refs, families=None):
         'avisos_ajuste': int(len(fit_rows)), 'avisos_excluidos_por_error_de_carga': int(len(df) - len(fit_rows)),
         'variables_numericas': numeric, 'variables_categoricas': categorical,
         'variables_de_entorno_en_el_artefacto': sorted(refs),
+        'rango': {'alfa_por_cola': interval['alfa_por_cola'], 'calibracion': interval['metodo'],
+                  'ajuste_log': interval['ajuste'], 'tipos_confiables': interval['tipos_confiables']},
         **headline(evaluation),
         'nota': 'Precio de publicación (primera vista), no tasación ni precio de cierre. El MAE es el del '
                 'procedimiento en CV anidada agrupada; la prueba hacia adelante es la confirmación temporal.',
     }
     bundle = {'model': model, 'numeric': numeric, 'categorical': categorical,
               'barrios': sorted(df['neighborhood'].unique()), 'referencias_poi': refs,
+              'referencias_vecinos': training_refs(df), 'intervalo': interval,
               'calibracion': calibration(oof), 'ids_entrenamiento': sorted(fit_rows['id']), 'report': report}
     return bundle, report
 

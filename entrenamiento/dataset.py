@@ -7,7 +7,9 @@ Reglas, y por qué:
 - **Una fila por aviso** (`id`), aunque se haya visto en muchas capturas: un aviso repetido no pesa más.
   Las copias del mismo inmueble comparten `grupo` para que no queden a ambos lados de una partición:
   `inmueble_id` del emparejador (`entrenamiento.entidades`) si ya se ajustó con etiquetas; si no, la regla
-  anterior (`modelo.duplicate_groups`). El manifiesto dice cuál se usó.
+  anterior (`modelo.duplicate_groups`). El manifiesto dice cuál se usó. Además, las unidades de un mismo
+  edificio (pines exactos a menos de 10 m) van al mismo `grupo`: un emprendimiento publica muchas unidades a
+  la vez, con errores correlacionados, y si quedaran a ambos lados la CV sería optimista.
 - **Precio de la primera vista** (`listing_prices`, el más antiguo). La alerta mira avisos nuevos; un
   aviso que sigue publicado semanas suele estar caro, y su precio actual metería sesgo de supervivencia.
 - **Origen de la captura.** `incremental`: el aviso apareció por primera vez en una corrida programada que
@@ -157,7 +159,10 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
     df['agency'] = df['id'].map(lambda i: i.split(':', 1)[0])
     # Pines aproximados, como el modelo publicado: sin precisión declarada, el punto del aviso se usa igual.
     df['pin_para_radio'] = df['latitude'].notna() & df['longitude'].notna()
-    df['grupo'] = entidades.group_ids(df, matcher) if matcher else duplicate_groups(df)
+    df['inmueble'] = entidades.group_ids(df, matcher) if matcher else duplicate_groups(df)
+    df['edificio'] = entidades.building_ids(df)
+    df['unidades_mismo_edificio'] = entidades.units_in_building(df, df['edificio'])
+    df['grupo'] = entidades.partition_blocks(df['inmueble'], df['edificio'])
     df['origen_captura'] = df['id'].map(origins).fillna('importacion')
     zero = df['agency'].eq('zonaprop') & df['age_years'].eq(0) & ~df['new_build'].eq(1)
     df['edad_cero_no_informada'] = zero
@@ -171,6 +176,9 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
                     'fuera_de_ventana': outside},
         'avisos': len(df), 'grupos': int(df['grupo'].nunique()),
         'grupos_segun': 'emparejador' if matcher else 'regla anterior (modelo.duplicate_groups)',
+        'inmuebles': int(df['inmueble'].nunique()),
+        'edificios_con_varias_unidades': int(df['edificio'].duplicated(keep=False).groupby(df['edificio']).any().sum()),
+        'avisos_en_edificios_con_varias_unidades': int(df['edificio'].duplicated(keep=False).sum()),
         'por_fuente': df['agency'].value_counts().to_dict(),
         'por_origen': df['origen_captura'].value_counts().to_dict(),
         'por_mes': df['captured_at'].dt.strftime('%Y-%m').value_counts().sort_index().to_dict(),

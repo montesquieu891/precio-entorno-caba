@@ -76,7 +76,7 @@ def validate(df, target=False):
 
 
 # Variables que se derivan de otras columnas del aviso; se calculan igual al entrenar y al predecir.
-DERIVED = {'ratio_cubierta': ('covered_area', 'total_area_m2')}
+DERIVED = {'ratio_cubierta': ('covered_area', 'total_area_m2'), 'm2_por_ambiente': ('covered_area', 'rooms')}
 
 
 def derived(df, names):

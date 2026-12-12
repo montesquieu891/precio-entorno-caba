@@ -42,8 +42,11 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 from threadpoolctl import threadpool_limits
 
+from actores.analytics.src.entorno import (NEIGHBOR_COLUMNS, building_segment, location, neighbor_features,
+                                          neighbor_refs)
 from actores.analytics.src.entrada import inputs
 from actores.analytics.src.negocio import conformal_p
+from entrenamiento import deriva, intervalos
 from entrenamiento.comparar_modelos import feature_sets, load_dataset
 from entrenamiento.modelo import comparables, OSM_GROUPS
 from precio_entorno.descripcion import PRICE_FIELDS
@@ -59,14 +62,58 @@ REFERENCE = 'Mediana de comparables'
 BASIC_FIELDS = ['covered_area', 'total_area_m2', 'rooms', 'latitude', 'longitude']
 POI_FIELDS = list(OSM_GROUPS)
 CELL_DEG = (0.009, 0.011)  # ~1 km en latitud y longitud en CABA
+EVALUATED_ONLY = {'LightGBM (log)'}
 
 
 def model_features(df):
     """Variables del procedimiento, decididas por la ablación (`reports/modelo/ablacion.json`):
-    las de `comparar_modelos.feature_sets` más `ratio_cubierta`, que baja el MAE con un IC que excluye
-    el 0, y sin la fuente (`agency`), cuyo ΔMAE al quitarla fue −0,2 con IC [−2,3; 2,0]."""
+    las de `comparar_modelos.feature_sets` más `ratio_cubierta`, `m2_por_ambiente` y `unidades_mismo_edificio`,
+    sin la fuente. El conjunto queda congelado para esta versión: la selección de a una variable resultó
+    inestable (el ΔMAE de una variable cambia según cuáles otras están), y seguir iterando sería ajustar a la CV.
+
+    Los vecinos (`NEIGHBOR_COLUMNS`) y la precisión del pin se calculan en cada partición
+    (`with_neighbor_split`) y se evalúan como candidatas, pero no entran: su ΔMAE al quitarlos fue +5,1 con
+    IC [−0,4; 10,4] (y +0,3 la precisión), y la regla fijada antes de mirar es que una variable entra solo si
+    su intervalo excluye el 0. Con más datos el ciclo puede volver a medirlo.
+    """
     numeric, _ = feature_sets(df, control_agency=False)
-    return numeric + ['ratio_cubierta'], ['neighborhood']
+    building = ['unidades_mismo_edificio'] if 'unidades_mismo_edificio' in df else []
+    return numeric + ['ratio_cubierta', 'm2_por_ambiente', *building], ['neighborhood']
+
+
+def training_refs(train):
+    """Referencia de vecinos con los avisos aptos para entrenar (los errores de carga no cuentan como vecinos)."""
+    rows = train[train['entrena']] if 'entrena' in train else train
+    return neighbor_refs(rows, rows['precio_m2'])
+
+
+def cross_fit_neighbors(train, folds=OUTER):
+    """Vecinos de cada aviso de entrenamiento calculados sin su propio grupo, con pliegues por inmueble.
+
+    Si un aviso entrara en la mediana de sus propios vecinos, la variable traería su precio (fuga). Una
+    mediana «dejando uno afuera» también filtra: varía en sentido contrario al precio propio y los árboles
+    lo aprovechan. Por eso se calcula fuera de pliegue, como una codificación de objetivo.
+    """
+    out = pd.DataFrame(np.nan, index=train.index, columns=NEIGHBOR_COLUMNS)
+    splits = GroupKFold(min(folds, train['grupo'].nunique())).split(train, groups=train['grupo'])
+    for a, b in splits:
+        out.iloc[b] = neighbor_features(train.iloc[b], training_refs(train.iloc[a])).to_numpy()
+    return out
+
+
+def with_neighbor_split(train, test=None):
+    """Entrenamiento con vecinos fuera de pliegue y, si se da, prueba con vecinos de todo el entrenamiento."""
+    train = with_precision(train)
+    train = train.assign(**cross_fit_neighbors(train))
+    if test is None:
+        return train
+    test = with_precision(test)
+    return train, test.assign(**neighbor_features(test, training_refs(train)))
+
+
+def with_precision(frame):
+    """La precisión del pin, calculada de los decimales si el frame no la trae (igual que en servicio)."""
+    return frame if 'pin_precision_m' in frame else frame.assign(pin_precision_m=location(frame)[2])
 
 
 def hgb_pipeline(numeric, categorical, loss):
@@ -79,11 +126,25 @@ def hgb_pipeline(numeric, categorical, loss):
         categorical_features=[False] * len(numeric) + [True] * len(categorical)))])
 
 
-def candidates(numeric, categorical):
+def lightgbm_pipeline(numeric, categorical):
+    """LightGBM con el barrio codificado como entero (los árboles lo cortan igual); solo se evalúa."""
+    from lightgbm import LGBMRegressor  # import diferido: no es dependencia del Actor
+    prep = ColumnTransformer([
+        ('num', 'passthrough', numeric),
+        ('cat', OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1), categorical),
+    ])
+    return Pipeline([('prep', prep), ('modelo', LGBMRegressor(
+        n_estimators=400, learning_rate=0.05, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+        random_state=SEED, n_jobs=1, verbose=-1))])
+
+
+def candidates(numeric, categorical, extra=True):
     """Familias fijadas antes de mirar resultados: {nombre: (estimador en USD/m², grilla)}.
 
     Todas predicen USD/m²; las de objetivo logarítmico lo transforman adentro, así el puntaje
-    de la búsqueda interna es siempre el MAE en USD/m².
+    de la búsqueda interna es siempre el MAE en USD/m². Las de `EVALUATED_ONLY` se miden con el mismo
+    protocolo pero el procedimiento no las elige: entrarían al Actor como dependencia nueva, y eso solo se
+    justifica si ganan con un IC que excluye el 0.
     """
     ridge = make_pipeline(ColumnTransformer([
         ('num', make_pipeline(SimpleImputer(strategy='median', add_indicator=True, keep_empty_features=True),
@@ -93,14 +154,31 @@ def candidates(numeric, categorical):
     configs = [dict(modelo__max_leaf_nodes=[leaves], modelo__min_samples_leaf=[leaf],
                     modelo__l2_regularization=[l2]) for leaves, leaf, l2 in
                [(31, 10, 0.0), (15, 20, 1.0), (31, 30, 5.0)]]
+    wide = configs + [dict(modelo__max_leaf_nodes=[leaves], modelo__min_samples_leaf=[leaf],
+                           modelo__learning_rate=[rate], modelo__max_iter=[iters]) for leaves, leaf, rate, iters in
+                      [(63, 10, 0.05, 300), (31, 10, 0.03, 600), (15, 5, 0.1, 300)]]
     log = dict(func=np.log, inverse_func=np.exp, check_inverse=False)
-    return {
+    families = {
         'Ridge (log)': (TransformedTargetRegressor(regressor=ridge, **log),
                         {'regressor__ridge__alpha': [1, 10, 100]}),
         'HGB (USD/m², pérdida absoluta)': (hgb_pipeline(numeric, categorical, 'absolute_error'), configs),
         'HGB (log)': (TransformedTargetRegressor(regressor=hgb_pipeline(numeric, categorical, 'squared_error'), **log),
-                      [prefixed(c, 'regressor__') for c in configs]),
+                      [prefixed(c, 'regressor__') for c in wide]),
     }
+    if extra and lightgbm_available():
+        lgbm = [dict(modelo__num_leaves=[leaves], modelo__min_child_samples=[leaf], modelo__reg_lambda=[l2])
+                for leaves, leaf, l2 in [(31, 10, 0.0), (15, 20, 1.0), (63, 10, 1.0)]]
+        families['LightGBM (log)'] = (TransformedTargetRegressor(regressor=lightgbm_pipeline(numeric, categorical),
+                                                                 **log), [prefixed(c, 'regressor__') for c in lgbm])
+    return families
+
+
+def lightgbm_available():
+    try:
+        import lightgbm  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def prefixed(config, prefix):
@@ -117,17 +195,19 @@ def tune(name, estimator, grid, x, y, groups):
         return search.fit(x, y)
 
 
-def select(train, numeric, categorical, families=None):
+def select(train, numeric, categorical, families=None, extra=False):
     """El procedimiento que se publica: ajusta cada familia y elige la de menor MAE interno.
 
-    Devuelve (nombre elegido, estimador elegido, {familia: búsqueda}). Solo usa `train`.
+    Devuelve (nombre elegido, estimador elegido, {familia: búsqueda}). Solo usa `train`. Con `extra`, también
+    ajusta las familias que solo se evalúan (`EVALUATED_ONLY`), para compararlas; nunca las elige.
     """
     fit_rows = train[train['entrena']] if 'entrena' in train else train
     x = inputs(fit_rows, numeric, categorical)
     searches = {name: tune(name, est, grid, x, fit_rows['precio_m2'], fit_rows['grupo'])
-                for name, (est, grid) in candidates(numeric, categorical).items()
+                for name, (est, grid) in candidates(numeric, categorical, extra=extra).items()
                 if families is None or name in families}
-    best = min(searches, key=lambda n: -searches[n].best_score_)
+    selectable = [n for n in searches if n not in EVALUATED_ONLY] or list(searches)
+    best = min(selectable, key=lambda n: -searches[n].best_score_)
     return best, searches[best].best_estimator_, searches
 
 
@@ -142,10 +222,11 @@ def masked(df, keep):
 
 def fold_rows(train, test, fold, numeric, categorical):
     """Predicciones de un pliegue externo: referencia, cada familia y el procedimiento (con y sin campos)."""
-    chosen, _, searches = select(train, numeric, categorical)
+    train, test = with_neighbor_split(train, test)
+    chosen, _, searches = select(train, numeric, categorical, extra=True)
     x_test = inputs(test, numeric, categorical)
-    base = test[['id', 'grupo', 'agency', 'neighborhood', 'origen_captura', 'entrena', 'precio_m2',
-                 'age_years', 'captured_at']].copy()
+    base = test.reindex(columns=['id', 'grupo', 'agency', 'neighborhood', 'origen_captura', 'entrena', 'precio_m2',
+                                 'age_years', 'captured_at', 'unidades_mismo_edificio']).copy()
     base['fold'] = fold
     ref, _ = comparables(train[train['entrena']], test)
     rows = [base.assign(modelo=REFERENCE, estimacion=ref)]
@@ -210,10 +291,17 @@ def breakdowns(part, draws, min_n=30):
     """MAE, MdAPE y sesgo por fuente, barrio, tercil de precio, origen y completitud."""
     # Tercil de la estimación, no del precio observado: cortar por el objetivo fabrica regresión a la media.
     part = part.assign(tercil=pd.qcut(part['estimacion'], 3, labels=['bajo', 'medio', 'alto']).astype(str),
-                       campos=np.where(part['age_years'].notna(), 'con antigüedad', 'sin antigüedad'))
+                       campos=np.where(part['age_years'].notna(), 'con antigüedad', 'sin antigüedad'),
+                       edificio=building_kind(part))
     cuts = [('agency', 'fuente'), ('neighborhood', 'barrio'), ('tercil', 'tercil_estimacion'),
-            ('origen_captura', 'origen'), ('campos', 'campos')]
+            ('origen_captura', 'origen'), ('campos', 'campos'), ('edificio', 'edificio')]
     return {label: by_group(part, column, draws, min_n) for column, label in cuts}
+
+
+def building_kind(part):
+    """«emprendimiento» si el aviso comparte edificio con 3 o más avisos; si no, «unidad suelta»."""
+    units = part['unidades_mismo_edificio'] if 'unidades_mismo_edificio' in part else pd.Series(np.nan, part.index)
+    return building_segment(units.to_numpy())
 
 
 def by_group(part, column, draws, min_n):
@@ -229,6 +317,8 @@ def summarize_cv(oof, draws):
     for m in models:
         if m != REFERENCE:
             report['modelos'][m]['vs_referencia'] = paired_delta(oof, m, REFERENCE, draws)
+        if m not in (REFERENCE, 'Procedimiento publicado') and not m.startswith('Procedimiento ·'):
+            report['modelos'][m]['vs_procedimiento'] = paired_delta(oof, m, 'Procedimiento publicado', draws)
     chosen = oof.loc[oof['modelo'] == 'Procedimiento publicado', ['fold', 'familia_elegida']].drop_duplicates()
     report['familia_elegida_por_pliegue'] = dict(zip(chosen['fold'].astype(str), chosen['familia_elegida']))
     report['cortes_procedimiento'] = breakdowns(oof[oof['modelo'] == 'Procedimiento publicado'], draws)
@@ -279,9 +369,10 @@ def forward_test(df, numeric, categorical, cut, draws, calibration=None):
     test, exclusions = exclude_seen(new, train)
     if test.empty:
         return {'corte': str(cut)[:10], 'exclusiones': exclusions, 'nota': 'Sin avisos para evaluar.'}
-    chosen, best, _ = select(train, numeric, categorical)
+    train, test = with_neighbor_split(train, test)
+    chosen, best, searches = select(train, numeric, categorical)
     ref, _ = comparables(train[train['entrena']], test)
-    frame = test[['id', 'grupo', 'agency', 'precio_m2', 'entrena']].copy()
+    frame = test.reindex(columns=['id', 'grupo', 'agency', 'precio_m2', 'entrena', 'unidades_mismo_edificio']).copy()
     pred = best.predict(inputs(test, numeric, categorical))
     model_rows = frame.assign(modelo='Procedimiento publicado', error=pred - frame['precio_m2'])
     ref_rows = frame.assign(modelo=REFERENCE, error=ref - frame['precio_m2'])
@@ -291,8 +382,39 @@ def forward_test(df, numeric, categorical, cut, draws, calibration=None):
             'procedimiento': scores(model_rows, draws), 'referencia': scores(ref_rows, draws),
             'vs_referencia': paired_delta(both, 'Procedimiento publicado', REFERENCE, draws),
             'por_fuente': {k: scores(g, draws) for k, g in model_rows.groupby('agency') if len(g) >= 15},
+            'por_edificio': {k: scores(g, draws) for k, g in model_rows.groupby(building_kind(model_rows))
+                             if len(g) >= 15},
+            'edificios_en_la_prueba': int(test['grupo'].nunique()),
             'calibracion_alerta': (alert_calibration(np.log(frame['precio_m2'] / pred), frame['agency'], calibration)
-                                   if calibration else None)}
+                                   if calibration else None),
+            'remedios_deriva': drift_remedies(best, train, test, cut, numeric, categorical, model_rows, draws),
+            'rangos': intervalos.forward_intervals(train, test, numeric, categorical, quantile_params(searches),
+                                                   with_neighbor_split)}
+
+
+def quantile_params(searches):
+    """Estructura del HGB (log) elegido adentro, para que los modelos cuantílicos se le parezcan."""
+    return searches['HGB (log)'].best_params_ if 'HGB (log)' in searches else {}
+
+
+def drift_remedies(best, train, test, cut, numeric, categorical, model_rows, draws):
+    """Cada remedio de `deriva` contra el procedimiento sin remedio, apareado sobre los mismos avisos nuevos.
+
+    `adoptar` es True solo si el ΔMAE tiene un IC 95 % que excluye el 0 hacia abajo."""
+    result = deriva.remedies(clone(best), train, test, cut, numeric, categorical, with_neighbor_split)
+    if result is None:
+        return {'nota': 'Sin avisos nuevos suficientes antes del corte para la validación interna.'}
+    estimates = result.pop('estimaciones')
+    rows = [model_rows] + [model_rows.assign(modelo=name, error=values - model_rows['precio_m2'].to_numpy())
+                           for name, values in estimates.items() if name != 'Sin remedio']
+    both = pd.concat(rows, ignore_index=True)
+    result['por_remedio'] = {name: {**scores(both[both['modelo'] == name], draws),
+                                    'vs_procedimiento': paired_delta(both, name, 'Procedimiento publicado', draws)}
+                             for name in estimates if name != 'Sin remedio'}
+    for remedy in result['por_remedio'].values():
+        upper = remedy['vs_procedimiento']['ic95'][1]
+        remedy['adoptar'] = bool(upper is not None and upper < 0)
+    return result
 
 
 def spatial_cells(df):
@@ -306,10 +428,10 @@ def fixed_oof_errors(df, groups, estimator, numeric, categorical):
     """Errores fuera de pliegue de una configuración fija con los grupos de partición dados."""
     errors = np.empty(len(df))
     for a, b in GroupKFold(OUTER).split(df, groups=groups):
-        train = df.iloc[a]
+        train, test = with_neighbor_split(df.iloc[a], df.iloc[b])
         train = train[train['entrena']]
         model = clone(estimator).fit(inputs(train, numeric, categorical), train['precio_m2'])
-        errors[b] = model.predict(inputs(df.iloc[b], numeric, categorical)) - df['precio_m2'].iloc[b]
+        errors[b] = model.predict(inputs(test, numeric, categorical)) - test['precio_m2']
     return errors
 
 
@@ -386,12 +508,48 @@ def markdown(report):
                      f"- Procedimiento: MAE {p['mae']} [{p['mae_ic95'][0]}, {p['mae_ic95'][1]}], sesgo mediano {p['sesgo_mediano']}\n"
                      f"- Comparables: MAE {r['mae']}\n- ΔMAE: {d['delta_mae']} [{d['ic95'][0]}, {d['ic95'][1]}]\n")
         lines += [calibration_line(key, c) for key, c in (fwd.get('calibracion_alerta') or {}).items()]
+        lines += remedies_lines(fwd.get('remedios_deriva') or {})
+        lines += range_lines(fwd.get('rangos'))
     sp = report.get('sensibilidad_espacial')
     if sp:
         lines.append(f"\n## Sensibilidad espacial\n\nMisma configuración ({sp['familia']}): MAE {sp['grupo']['mae']} con "
                      f"pliegues por grupo y {sp['celda_1km']['mae']} con pliegues por celda de ~1 km "
                      f"(optimismo {sp['optimismo_mae']} USD/m²).\n")
     return ''.join(lines)
+
+
+def remedies_lines(rem):
+    if 'por_remedio' not in rem:
+        return [f"\n{rem['nota']}\n"] if 'nota' in rem else []
+    head = (f"\n### Remedios para la deriva\n\nElegidos con una validación interna anterior al corte "
+            f"({rem['corte_interno']}, {rem['avisos_validacion_interna']} avisos nuevos): vida media "
+            f"{str(rem['vida_media_dias']) + ' días' if rem['vida_media_dias'] else 'sin pesos'}; "
+            f"sesgo log reciente {rem['sesgo_log_reciente']}.\n\n"
+            '| Remedio | MAE | Sesgo mediano | ΔMAE vs procedimiento | ¿Entra? |\n|---|---|---|---|---|\n')
+    return [head] + [remedy_line(name, r) for name, r in rem['por_remedio'].items()]
+
+
+def remedy_line(name, r):
+    d = r['vs_procedimiento']
+    return (f"| {name} | {r['mae']} | {r['sesgo_mediano']} | {d['delta_mae']} [{d['ic95'][0]}, {d['ic95'][1]}] | "
+            f"{'sí' if r['adoptar'] else 'no'} |\n")
+
+
+def range_lines(ranges):
+    if not ranges:
+        return []
+    head = (f"\n### Rangos P10–P90 (CQR)\n\nCalibración elegida: {ranges['metodo_elegido']} "
+            f"({'dentro' if ranges['dentro_de_tolerancia'] else 'fuera'} de ±{ranges['tolerancia']:.0%} por cola).\n\n"
+            '| Calibración | Por debajo | Por encima | Ancho relativo mediano |\n|---|---|---|---|\n')
+    rows = [range_line(name, c) for name, c in ranges['cobertura'].items() if name != 'por_tipo']
+    rows += [range_line(f'cv · {kind}', c) for kind, c in ranges['cobertura'].get('por_tipo', {}).items()]
+    return [head] + rows
+
+
+def range_line(name, c):
+    return (f"| {name} | {c['debajo']:.1%} [{c['debajo_ic95'][0]:.1%}, {c['debajo_ic95'][1]:.1%}] | "
+            f"{c['encima']:.1%} [{c['encima_ic95'][0]:.1%}, {c['encima_ic95'][1]:.1%}] | "
+            f"{c['ancho_relativo_mediano']:.0%} |\n")
 
 
 def prepare(df):

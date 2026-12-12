@@ -20,8 +20,8 @@ FAST = {'Ridge (log)': {'regressor__ridge__alpha': [10]},
 ORIGINAL = evaluar.candidates
 
 
-def fast_candidates(numeric, categorical):
-    return {name: (est, FAST[name]) for name, (est, _) in ORIGINAL(numeric, categorical).items()}
+def fast_candidates(numeric, categorical, extra=False):
+    return {name: (est, FAST[name]) for name, (est, _) in ORIGINAL(numeric, categorical, extra=False).items()}
 
 
 def evaluation():
