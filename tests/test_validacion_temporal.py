@@ -1,11 +1,14 @@
 """Validación temporal: exclusiones, formato de Zonaprop y resumen por segmento, con datos ficticios."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from precio_entorno.validacion_temporal import evaluate, exclude_seen, summarize, zonaprop_rows
+from precio_entorno.validacion_temporal import (evaluate, exclude_seen, in_time_segment, parse_args, summarize,
+                                                zonaprop_rows)
 
 
 def listing(i, barrio='Caballito', rooms=2, area=40.0, price=100_000, captured='2026-11-20', segment='zonaprop_20261120'):
@@ -65,6 +68,22 @@ class TemporalValidationTests(unittest.TestCase):
         self.assertEqual(report['todos']['avisos'], 2)                  # El aviso en pesos no entra.
         self.assertEqual(report['niveles_linea_de_base'], {'barrio_y_ambientes': 1, 'toda_la_muestra': 1})
         self.assertTrue((table['prediccion_usd_m2'] == 2500.0).all())
+
+    def test_cli_names_every_path_main_reads(self):
+        args = parse_args(['--errores', 'x.csv'])
+        self.assertEqual((args.errores, args.reporte.name, args.salida.name),
+                         (Path('x.csv'), 'validacion_temporal.json', 'validacion-temporal'))
+
+    def test_in_time_segment_reads_original_errors_and_tolerates_missing_file(self):
+        train = pd.DataFrame([listing('a'), listing('b', price=120_000), listing('c', barrio='Palermo')])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'errores_prueba.csv'
+            self.assertIsNone(in_time_segment(train, path))
+            pd.DataFrame({'id': ['a', 'c'], 'neighborhood': ['Caballito', 'Palermo'], 'precio_m2': [2500.0, 3000.0],
+                          'prediccion_usd_m2': [2400.0, 3000.0], 'baseline_usd_m2': [2000.0, 3000.0]}).to_csv(path, index=False)
+            result = in_time_segment(train, path)
+        self.assertEqual((result['avisos'], result['mae_modelo'], result['mae_linea_de_base']), (1, 100.0, 500.0))
+        self.assertEqual(result['avisos_entrenamiento'], 2)
 
 
 if __name__ == '__main__':

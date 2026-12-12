@@ -1,139 +1,136 @@
-"""Entrenamiento agrupado y persistencia del modelo de precios publicados de venta en USD.
+"""Entrena y guarda el modelo de precios publicados de venta en USD con el procedimiento del protocolo único.
 
-Este script entrena y guarda el artefacto en `data/processed/inferencia/`; nunca entra en el Actor de
-Apify. Para que el Actor y la app lo usen, se publica en la carpeta del Actor con
-`python -m precio_entorno.apify_analytics empaquetar`. La carga y la predicción viven en
-`actores/analytics/src/inferencia.py`.
+Nunca entra en el Actor de Apify. El artefacto queda en `data/processed/inferencia/` y se publica en la
+carpeta del Actor con `python -m precio_entorno.apify_analytics empaquetar`. La carga y la predicción
+viven en `actores/analytics/src/inferencia.py`.
 
-    python -m entrenamiento.entrenar entrenar --edificio <avisos con edificio> ...
-    python -m entrenamiento.entrenar predecir          # con el modelo publicado en el Actor
+    python -m entrenamiento.dataset            # 1. dataset desde la base
+    python -m entrenamiento.evaluar            # 2. protocolo único: MAE y predicciones fuera de pliegue
+    python -m entrenamiento.entrenar entrenar  # 3. reajuste con todos los datos y artefacto
+    python -m entrenamiento.entrenar predecir  # con el modelo publicado en el Actor
+
+El MAE que acompaña al artefacto es el de la CV anidada de `entrenamiento.evaluar`. Ese número mide el
+procedimiento (elegir familia e hiperparámetros con validación agrupada y reajustar con todo), que es
+exactamente lo que se guarda acá. El artefacto lleva también:
+- `referencias_poi`: los puntos de interés, para que el Actor calcule las variables de entorno sin leer archivos;
+- `calibracion`: los residuos logarítmicos fuera de pliegue (globales y por fuente), para el p-valor
+  conformal de la alerta (`negocio.py`);
+- `ids_entrenamiento`: los avisos usados en el ajuste, para no presentarlos como avisos nuevos.
 """
 
 import argparse
 import hashlib
 import json
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import joblib
 import numpy as np
+import pandas as pd
 import sklearn
-from sklearn.base import clone
-from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.model_selection import GridSearchCV, GroupKFold
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OrdinalEncoder
+from threadpoolctl import threadpool_limits
 
-from actores.analytics.src.entrada import inputs, validate
+from actores.analytics.src.entrada import validate
 from actores.analytics.src.inferencia import load, predict
-from entrenamiento.comparar_modelos import DEFAULT_DATASET, feature_sets, load_dataset, metrics
-from entrenamiento.modelo import comparables, group_split
+from entrenamiento.comparar_modelos import load_dataset
+from entrenamiento.dataset import DEFAULT_POI, poi_references
+from entrenamiento.evaluar import DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT, model_features, select
+from entrenamiento.modelo import load_osm
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / 'data/processed/inferencia'
+PROCEDURE = 'Procedimiento publicado'
+MIN_CALIBRATION_BY_SOURCE = 200
 
 
-def train(df, seed=42, folds=5):
-    """Selecciona en CV de entrenamiento; evalúa una vez y reajusta para operación."""
+def calibration(oof, min_n=MIN_CALIBRATION_BY_SOURCE):
+    """Residuos log(precio / estimación) fuera de pliegue del procedimiento, ordenados.
+
+    Solo avisos sin errores de carga: la calibración describe un aviso «normal», que es la hipótesis
+    nula de la alerta. Por fuente solo si hay al menos `min_n` residuos (Mondrian conformal).
+    """
+    rows = oof[(oof['modelo'] == PROCEDURE) & oof['entrena'].astype(bool)]
+    residual = np.log(rows['precio_m2'] / rows['estimacion'])
+    by_source = {str(k): np.sort(v.to_numpy()) for k, v in residual.groupby(rows['agency']) if len(v) >= min_n}
+    return {'global': np.sort(residual.to_numpy()), 'por_fuente': by_source}
+
+
+def headline(evaluation):
+    """Lo que el artefacto informa de su error, tomado del protocolo único."""
+    models = evaluation['cv_anidada']['modelos']
+    proc = models[PROCEDURE]['todos']
+    fwd = evaluation.get('hacia_adelante', {})
+    return {
+        'protocolo': 'CV anidada agrupada 5×3 (entrenamiento.evaluar)',
+        'mae_procedimiento_cv': proc['mae'], 'mae_procedimiento_cv_ic95': proc['mae_ic95'],
+        'mdape_pct_cv': proc['mdape_pct'], 'dentro_20_pct_cv': proc['dentro_20_pct'],
+        'mae_referencia_cv': models['Mediana de comparables']['todos']['mae'],
+        'mae_campos_basicos_cv': models['Procedimiento · solo campos básicos']['todos']['mae'],
+        'mae_basicos_y_entorno_cv': models['Procedimiento · básicos + entorno']['todos']['mae'],
+        'hacia_adelante': {k: fwd.get(k) for k in ('corte', 'procedimiento', 'referencia', 'vs_referencia')},
+        'evaluacion_generada_utc': evaluation.get('generado_utc'),
+    }
+
+
+def train(df, oof, evaluation, refs, families=None):
+    """Reajusta el procedimiento con todos los avisos aptos y arma el bundle publicado."""
     validate(df, target=True)
-    numeric, categorical = feature_sets(df, control_agency=True)
-    x = inputs(df, numeric, categorical)
-    a, b = group_split(df, seed)
-    dev, test = df.iloc[a], df.iloc[b]
-    n = min(folds, dev['grupo'].nunique())
-    if n < 2:
-        raise ValueError('Se requieren al menos dos grupos de entrenamiento.')
-    prep = ColumnTransformer([
-        ('num', 'passthrough', numeric),
-        ('cat', OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=np.nan), categorical),
-    ])
-    pipe = Pipeline([('prep', prep), ('modelo', HistGradientBoostingRegressor(
-        loss='absolute_error', learning_rate=0.05, max_iter=300, min_samples_leaf=10,
-        early_stopping=False, random_state=seed,
-        categorical_features=[False] * len(numeric) + [True] * len(categorical)))])
-    # Búsqueda acotada: complejidad y regularización; no consulta la prueba.
-    grid = [dict(modelo__max_leaf_nodes=[leaves], modelo__min_samples_leaf=[leaf],
-                 modelo__l2_regularization=[l2]) for leaves, leaf, l2 in
-            [(31, 10, 0.0), (15, 20, 1.0), (31, 30, 5.0)]]
-    splits = list(GroupKFold(n).split(dev, groups=dev['grupo']))
-    start = time.perf_counter()
-    search = GridSearchCV(pipe, grid, scoring='neg_mean_absolute_error', cv=splits,
-                          n_jobs=1, error_score='raise').fit(x.iloc[a], dev['precio_m2'])
-    pred = search.predict(x.iloc[b])
-    baseline, _ = comparables(dev, test)
-    base_cv = [metrics(dev.iloc[j]['precio_m2'].to_numpy(), comparables(dev.iloc[i], dev.iloc[j])[0])['mae']
-               for i, j in splits]
-    evaluated = metrics(test['precio_m2'].to_numpy(), pred)
-    ref = metrics(test['precio_m2'].to_numpy(), baseline)
-    basic_fields = ['id', 'neighborhood', 'agency', 'covered_area', 'total_area_m2', 'rooms', 'latitude', 'longitude']
-    basic_prediction = search.predict(inputs(test.reindex(columns=basic_fields), numeric, categorical))
-    errors = test[['id', 'grupo', 'neighborhood', 'precio_m2']].copy()
-    errors['prediccion_usd_m2'] = pred
-    errors['baseline_usd_m2'] = baseline
-    errors['error_absoluto_usd_m2'] = np.abs(test['precio_m2'].to_numpy() - pred)
-    errors['error_relativo'] = errors['error_absoluto_usd_m2'] / errors['precio_m2']
+    numeric, categorical = model_features(df)
+    with threadpool_limits(limits=1):
+        chosen, model, searches = select(df, numeric, categorical, families)
+    fit_rows = df[df['entrena']] if 'entrena' in df else df
     report = {
         'fecha_utc': datetime.now(timezone.utc).isoformat(), 'sklearn': sklearn.__version__,
-        'semilla': seed, 'entrenamiento': len(dev), 'prueba': len(test), 'pliegues': n,
-        'grupos_compartidos': len(set(dev['grupo']) & set(test['grupo'])),
-        'parametros': search.best_params_, 'variables_numericas': numeric, 'variables_categoricas': categorical,
-        'modelo_prueba': evaluated, 'baseline_prueba': ref,
-        'prueba_solo_campos_importador': metrics(test['precio_m2'].to_numpy(), basic_prediction),
-        'configuracion_fija': {'loss': 'absolute_error', 'learning_rate': 0.05, 'max_iter': 300,
-                              'early_stopping': False, 'random_state': seed},
-        'mae_entrenamiento': metrics(dev['precio_m2'].to_numpy(), search.predict(x.iloc[a]))['mae'],
-        'mae_cv': -float(search.best_score_), 'baseline_mae_cv': float(np.mean(base_cv)),
-        'candidatos': [{'parametros': p, 'mae_cv': -float(m), 'desvio_cv': float(s)}
-                       for p, m, s in zip(search.cv_results_['params'], search.cv_results_['mean_test_score'],
-                                           search.cv_results_['std_test_score'])],
-        'mejora_mae_prueba_pct': 100 * (1 - evaluated['mae'] / ref['mae']),
-        'dentro_20_pct_prueba': float((errors['error_relativo'] <= .20).mean()),
-        'baseline_dentro_20_pct_prueba': float((np.abs(test['precio_m2'].to_numpy() - baseline)
-                                                    / test['precio_m2'].to_numpy() <= .20).mean()),
-        'errores_por_barrio': errors.groupby('neighborhood')['error_absoluto_usd_m2'].agg(['size', 'mean']).reset_index().to_dict('records'),
-        'nota': 'Prueba histórica ya explorada; no mide generalización temporal. Requiere captura futura independiente.',
+        'familia': chosen, 'parametros': searches[chosen].best_params_,
+        'mae_interno_por_familia': {n: round(-s.best_score_, 1) for n, s in searches.items()},
+        'avisos_ajuste': int(len(fit_rows)), 'avisos_excluidos_por_error_de_carga': int(len(df) - len(fit_rows)),
+        'variables_numericas': numeric, 'variables_categoricas': categorical,
+        'variables_de_entorno_en_el_artefacto': sorted(refs),
+        **headline(evaluation),
+        'nota': 'Precio de publicación (primera vista), no tasación ni precio de cierre. El MAE es el del '
+                'procedimiento en CV anidada agrupada; la prueba hacia adelante es la confirmación temporal.',
     }
-    # La evaluación es del modelo ajustado con dev; el artefacto operativo usa todos los datos.
-    deployed = clone(search.best_estimator_).fit(x, df['precio_m2'])
-    report['segundos_entrenamiento_total'] = time.perf_counter() - start
-    bundle = {'model': deployed, 'numeric': numeric, 'categorical': categorical,
-              'barrios': sorted(df['neighborhood'].unique()), 'report': report}
-    return bundle, report, errors
+    bundle = {'model': model, 'numeric': numeric, 'categorical': categorical,
+              'barrios': sorted(df['neighborhood'].unique()), 'referencias_poi': refs,
+              'calibracion': calibration(oof), 'ids_entrenamiento': sorted(fit_rows['id']), 'report': report}
+    return bundle, report
 
 
-def save(bundle, report, errors, out):
+def save(bundle, report, out):
     out.mkdir(parents=True, exist_ok=True)
-    version = hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()[:16]
+    version = hashlib.sha256(json.dumps(report, sort_keys=True, default=str).encode()).hexdigest()[:16]
     bundle['version'] = report['version'] = version
     joblib.dump(bundle, out / 'modelo.joblib')
     report['artefacto_sha256'] = hashlib.sha256((out / 'modelo.joblib').read_bytes()).hexdigest()
-    (out / 'evaluacion.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-    errors.to_csv(out / 'errores_prueba.csv', index=False)
+    (out / 'evaluacion.json').write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str),
+                                         encoding='utf-8')
+    return version
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('operacion', choices=['entrenar', 'predecir'])
     parser.add_argument('--dataset', type=Path, default=DEFAULT_DATASET)
-    parser.add_argument('--edificio', nargs='*', type=Path, default=[])
+    parser.add_argument('--evaluacion', type=Path, default=DEFAULT_REPORT / 'evaluacion.json')
+    parser.add_argument('--oof', type=Path, default=DEFAULT_EVAL / 'predicciones_oof.csv')
+    parser.add_argument('--poi', type=Path, nargs='+', default=list(DEFAULT_POI))
     parser.add_argument('--salida', type=Path, default=DEFAULT_OUT)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        df = load_dataset(args.dataset, args.edificio)
+        df = load_dataset(args.dataset)
+        if 'entrena' in df:
+            df['entrena'] = df['entrena'].astype(bool)
         if args.operacion == 'entrenar':
-            bundle, report, errors = train(df)
-            report['fuentes'] = [{'archivo': str(p.resolve().relative_to(ROOT)) if p.resolve().is_relative_to(ROOT) else p.name,
-                                 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
-                                for p in [args.dataset] + args.edificio]
-            report['capturas'] = sorted(df['captured_at'].dropna().astype(str).unique()) if 'captured_at' in df else []
-            save(bundle, report, errors, args.salida)
-            print(json.dumps(report['modelo_prueba'], indent=2))
+            evaluation = json.loads(args.evaluacion.read_text(encoding='utf-8'))
+            oof = pd.read_csv(args.oof)
+            bundle, report = train(df, oof, evaluation, poi_references(load_osm(*args.poi)))
+            report['dataset_sha256'] = hashlib.sha256(args.dataset.read_bytes()).hexdigest()
+            version = save(bundle, report, args.salida)
+            print(f"Modelo {version}: {report['familia']} · MAE CV {report['mae_procedimiento_cv']} USD/m2")
         else:
             bundle = load()
         args.salida.mkdir(parents=True, exist_ok=True)
-        predict(bundle, df).to_csv(args.salida / 'predicciones.csv', index=False)
+        predict(bundle, df).to_csv(path_or_buf=args.salida / 'predicciones.csv', index=False)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f'Error: {error}\n')
 

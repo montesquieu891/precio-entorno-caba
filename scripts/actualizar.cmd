@@ -11,6 +11,10 @@ echo ===== %date% %time% venta >> data\local\actualizar.log
 set INFERENCIA=
 if exist actores\analytics\src\modelo\modelo.joblib set INFERENCIA=--inferencia
 %PY% -m precio_entorno.actualizar --operacion venta --autorizacion-confirmada --barrido-cada-dias 7 %INFERENCIA% >> data\local\actualizar.log 2>&1
+rem Ciclo del modelo: si hay 300 avisos nuevos o mas, entrena un retador y lo compara con el publicado.
+rem Si gana, queda como candidato en data\processed\inferencia\candidatos; publicarlo es manual.
+echo ===== %date% %time% ciclo del modelo >> data\local\actualizar.log
+%PY% -m entrenamiento.ciclo >> data\local\actualizar.log 2>&1
 echo ===== %date% %time% alquiler >> data\local\actualizar.log
 if exist data\local\real-alquiler.sqlite3 %PY% -m precio_entorno.actualizar --operacion alquiler --autorizacion-confirmada --barrido-cada-dias 7 >> data\local\actualizar.log 2>&1
 rem Chequeo de salud: avisa al equipo si la captura no corre o un escenario de Make se apago.

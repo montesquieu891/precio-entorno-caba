@@ -9,9 +9,12 @@ Revisa:
    publicado en Make coincida con lo que genera `make_escenarios.py`;
 3. la capacidad (fase 5, docs/PERFORMANCE.md): que Make no pase el 80 % de sus créditos del mes, que la última
    corrida de alertas no se acerque a los 300 s en que Apify corta la espera de Make y que las búsquedas activas no
-   se acerquen al tope de 200 que leen Make y el Actor. De la 201 en adelante quedarían sin alertas, sin error.
+   se acerquen al tope de 200 que leen Make y el Actor. De la 201 en adelante quedarían sin alertas, sin error;
+4. el modelo (`data/local/ciclo.json`, que deja `python -m entrenamiento.ciclo`): que el último ciclo no haya fallado,
+   que no haya un candidato aprobado por la compuerta esperando publicación y que el modelo publicado no subestime ni
+   sobrestime los avisos nuevos en más de 150 USD/m² de mediana.
 
-Con `--sin-historial` saltea el punto 1: así corre en GitHub Actions, con MAKE_API_TOKEN, MAKE_EQUIPO_EMAIL y
+Con `--sin-historial` saltea los puntos 1 y 4: así corre en GitHub Actions, con MAKE_API_TOKEN, MAKE_EQUIPO_EMAIL y
 APIFY_ALERTAS_TOKEN como secretos (`.github/workflows/salud.yml`).
 
 Con `--avisar` manda el resultado al equipo por el webhook de búsquedas (ruta `salud` del escenario de Make, que lo
@@ -34,6 +37,9 @@ from precio_entorno.contrato import OPERATIONS
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY = ROOT / 'data/local/actualizaciones.jsonl'
 STATE = ROOT / 'data/local/salud.json'
+CYCLE = ROOT / 'data/local/ciclo.json'
+PUBLISHED = ROOT / 'actores/analytics/src/modelo/evaluacion.json'
+MAX_BIAS = 150  # USD/m²: sesgo mediano del modelo publicado en avisos nuevos antes de avisar
 MAX_DAYS = 3  # sin una corrida que termine (ok o parcial) en este plazo, se avisa
 STOPPED_RUNS = 2  # un sitio detenido en esta cantidad de corridas seguidas se avisa
 MAX_STALE_PCT = 50  # más de esta proporción de avisos vigentes sin ver hace 21 días
@@ -101,6 +107,25 @@ def check_operation(entries, now, operation):
     if stale.get('porcentaje_sin_ver', 0) > MAX_STALE_PCT:
         problems.append(f"En {operation}, {stale['porcentaje_sin_ver']} % de los avisos vigentes no se ven hace "
                         f"más de {stale.get('dias', 21)} días: la web no los muestra.")
+    return problems
+
+
+def check_model(cycle=CYCLE, published=PUBLISHED):
+    """Problemas del ciclo de reentrenamiento: falla, candidato sin publicar o sesgo alto en avisos nuevos."""
+    if not cycle.exists():
+        return []
+    entry = json.loads(cycle.read_text(encoding='utf-8'))
+    version = json.loads(published.read_text(encoding='utf-8')).get('version') if published.exists() else None
+    problems = []
+    if entry.get('estado') == 'error':
+        problems.append(f"El ciclo de reentrenamiento falló: {entry.get('error') or 'sin detalle'}")
+    if entry.get('estado') == 'candidato' and entry.get('candidato') != version:
+        problems.append(f"Hay un modelo candidato ({entry['candidato']}) que supera al publicado en avisos nuevos: "
+                        f"revisá su informe y publicalo con `empaquetar --candidato {entry['candidato']}`.")
+    bias = ((entry.get('comparacion') or {}).get('deriva') or {}).get('sesgo_mediano_campeon')
+    if bias is not None and abs(bias) > MAX_BIAS and entry.get('campeon') == version:
+        problems.append(f'El modelo publicado tiene un sesgo mediano de {bias:+.0f} USD/m² en los avisos nuevos: '
+                        'el mercado se movió; conviene reentrenar.')
     return problems
 
 
@@ -242,10 +267,10 @@ def should_send(problems, state, now):
     return bool(problems) or bool(previous and state.get('problemas')), signature
 
 
-def check(now=None, history=HISTORY, make=make_problems):
-    """`history=None` saltea la captura local: en GitHub Actions no está el historial de esta PC."""
+def check(now=None, history=HISTORY, make=make_problems, cycle=CYCLE):
+    """`history=None` saltea la captura local y el ciclo del modelo: en GitHub Actions no está esta PC."""
     now = now or datetime.now(timezone.utc)
-    return (check_runs(read_history(history), now) if history else []) + make()
+    return (check_runs(read_history(history), now) + check_model(cycle) if history else []) + make()
 
 
 def notify(problems, now, url, state_path=STATE, **send_options):

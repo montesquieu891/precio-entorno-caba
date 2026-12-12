@@ -4,13 +4,39 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from unittest import mock
 
 from actores.analytics.src import inferencia
 from actores.analytics.src.inferencia import load, predict_clean
-from entrenamiento.entrenar import predict, save, train
+from entrenamiento import evaluar
+from entrenamiento.entrenar import PROCEDURE, calibration, predict, save, train
 from test_comparar_modelos import synthetic
+
+FAST = {'Ridge (log)': {'regressor__ridge__alpha': [10]},
+        'HGB (USD/m², pérdida absoluta)': [{'modelo__max_iter': [30]}],
+        'HGB (log)': [{'regressor__modelo__max_iter': [30]}]}
+ORIGINAL = evaluar.candidates
+
+
+def fast_candidates(numeric, categorical):
+    return {name: (est, FAST[name]) for name, (est, _) in ORIGINAL(numeric, categorical).items()}
+
+
+def evaluation():
+    score = {'mae': 100.0, 'mae_ic95': [90.0, 110.0], 'mdape_pct': 5.0, 'dentro_20_pct': 0.9}
+    names = [PROCEDURE, 'Mediana de comparables', 'Procedimiento · solo campos básicos',
+             'Procedimiento · básicos + entorno']
+    return {'generado_utc': '2026-12-10', 'cv_anidada': {'modelos': {n: {'todos': score} for n in names}},
+            'hacia_adelante': {'corte': '2026-11-29'}}
+
+
+def fake_oof(df, sources=('ficticio',)):
+    rng = np.random.default_rng(1)
+    return pd.DataFrame({'modelo': PROCEDURE, 'entrena': True, 'agency': np.resize(sources, len(df)),
+                         'precio_m2': df['precio_m2'].to_numpy(),
+                         'estimacion': df['precio_m2'].to_numpy() * np.exp(rng.normal(0, 0.1, len(df)))})
 
 
 def published(folder):
@@ -21,19 +47,42 @@ def published(folder):
 class InferenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.df = synthetic(20)
-        cls.bundle, cls.report, cls.errors = train(cls.df, folds=2)
+        cls.df = synthetic(20).assign(entrena=True)
+        cls.df.loc[0, 'entrena'] = False
+        refs = {'dist_transporte_m': ('nearest', np.array([[-34.6, -58.43]]))}
+        with mock.patch.object(evaluar, 'candidates', fast_candidates):
+            cls.bundle, cls.report = train(cls.df, fake_oof(cls.df), evaluation(), refs)
 
-    def test_groups_and_holdout_predictions(self):
-        self.assertEqual(self.report['grupos_compartidos'], 0)
-        self.assertEqual(len(self.errors), self.report['prueba'])
-        self.assertGreater(self.report['baseline_prueba']['mae'], 0)
-        self.assertEqual(len(self.report['candidatos']), 3)
+    def test_bundle_carries_procedure_calibration_poi_and_training_ids(self):
+        self.assertIn(self.report['familia'], FAST)
+        self.assertEqual(self.report['mae_procedimiento_cv'], 100.0)
+        self.assertEqual(self.report['avisos_excluidos_por_error_de_carga'], 1)
+        self.assertNotIn(self.df.loc[0, 'id'], self.bundle['ids_entrenamiento'])
+        self.assertIn('dist_transporte_m', self.bundle['referencias_poi'])
+        cal = self.bundle['calibracion']['global']
+        self.assertTrue(np.all(np.diff(cal) >= 0))
+        out = predict(self.bundle, self.df)
+        self.assertTrue(out['en_entrenamiento'].iloc[1:].all() and not out['en_entrenamiento'].iloc[0])
+
+    def test_inference_recomputes_environment_from_the_artifact_points(self):
+        df = self.df.iloc[:3].copy()
+        df['dist_transporte_m'] = np.nan
+        with mock.patch.object(self.bundle['model'], 'predict', wraps=self.bundle['model'].predict) as spy:
+            predict(self.bundle, df)
+        x = spy.call_args.args[0]
+        if 'dist_transporte_m' in x:
+            self.assertTrue(x['dist_transporte_m'].notna().all())
+
+    def test_calibration_by_source_needs_enough_residuals(self):
+        df = synthetic(60)
+        cal = calibration(fake_oof(df, ('a', 'a', 'b')), min_n=150)
+        self.assertEqual(set(cal['por_fuente']), {'a'})
+        self.assertEqual(len(cal['global']), len(df))
 
     def test_roundtrip_and_tamper_detection(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            save(self.bundle, self.report, self.errors, out)
+            save(self.bundle, self.report, out)
             with published(out):
                 restored = load()
             np.testing.assert_allclose(predict(self.bundle, self.df)['referencia_publicacion_usd_m2'],
@@ -69,7 +118,7 @@ class InferenceTests(unittest.TestCase):
         clean = self.df.rename(columns={'neighborhood': 'barrio', 'rooms': 'ambientes',
                                        'covered_area': 'superficie_cubierta_m2', 'agency': 'fuente'})
         with tempfile.TemporaryDirectory() as tmp:
-            save(self.bundle, self.report, self.errors, Path(tmp))
+            save(self.bundle, self.report, Path(tmp))
             with published(Path(tmp)):
                 result, skipped = predict_clean(clean, load())
         self.assertEqual(skipped, 0)

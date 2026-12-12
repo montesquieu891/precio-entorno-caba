@@ -114,6 +114,8 @@ def evaluate(new, train, bundle):
 
 def in_time_segment(train, errors_path):
     """Error del mismo segmento angosto en la prueba original (modelo ajustado sin esos avisos)."""
+    if not errors_path.exists():
+        return None
     errors = pd.read_csv(errors_path).merge(train[['id', 'rooms', 'price']].drop_duplicates('id'), on='id')
     part = errors[errors['neighborhood'].isin(['Caballito', 'Almagro']) & errors['rooms'].eq(2)
                   & errors['price'].le(165_000)]
@@ -142,11 +144,17 @@ def load_new():
     return amenities(data, load_osm(*OSM)), {'zonaprop': z_summary, 'inmobiliarias': a_summary}
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--reporte', type=Path, default=ROOT / 'reports/validacion_temporal.json')
     parser.add_argument('--salida', type=Path, default=ROOT / 'data/processed/validacion-temporal')
-    args = parser.parse_args()
+    parser.add_argument('--errores', type=Path, default=ROOT / 'data/processed/inferencia/errores_prueba.csv',
+                        help='errores de la prueba original, que deja `entrenamiento.entrenar`')
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
     bundle = load()  # el modelo publicado en el Actor
     train = load_dataset(DEFAULT_DATASET)
     new, loaded = load_new()
@@ -165,7 +173,7 @@ def main():
         'modelo_mae': round(bundle['report']['modelo_prueba']['mae'], 1),
         'linea_de_base_mae': round(bundle['report']['baseline_prueba']['mae'], 1),
         'solo_campos_importador_mae': round(bundle['report']['prueba_solo_campos_importador']['mae'], 1),
-        'mismo_segmento_zonaprop': in_time_segment(train, args.modelo / 'errores_prueba.csv')}
+        'mismo_segmento_zonaprop': in_time_segment(train, args.errores)}
     report['nota'] = ('Avisos publicados después del entrenamiento, sin reentrenar. Precios de publicación, no de '
                       'cierre. La captura de Zonaprop es un segmento angosto y no trae rasgos de edificio ni de '
                       'descripción; por eso cada segmento se informa por separado.')

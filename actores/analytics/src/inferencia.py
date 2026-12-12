@@ -1,7 +1,7 @@
 """Inferencia: carga el modelo ya entrenado y estima la referencia de publicación de cada aviso.
 
 No entrena, no reajusta y no itera por lotes: recibe el CSV limpio entero y lo pasa una vez por el
-pipeline guardado (codificador + HistGradientBoostingRegressor). El artefacto se entrena fuera del
+pipeline guardado (codificador + el modelo elegido por el protocolo único). El artefacto se entrena fuera del
 Actor (`python -m entrenamiento.entrenar entrenar`) y se publica en esta carpeta con
 `python -m precio_entorno.apify_analytics empaquetar`: queda en `modelo/modelo.joblib`, junto con
 `modelo/evaluacion.json`. El Actor no lo crea ni lo descarga: lo lee de ahí.
@@ -19,10 +19,11 @@ import joblib
 import pandas as pd
 import sklearn
 
+from .entorno import with_poi
 from .entrada import inputs, model_frame, validate
 
 # Artefactos dentro de la carpeta del Actor, anclados a este archivo: el modelo, su evaluación y el resumen
-# de delitos por barrio con el que el ETL calcula las variables de delitos del modelo.
+# de delitos por barrio con el que el ETL agrega columnas de contexto (los delitos no entran al modelo).
 MODELO = Path(__file__).resolve().parent / 'modelo/modelo.joblib'
 EVALUACION = Path(__file__).resolve().parent / 'modelo/evaluacion.json'
 DELITOS = Path(__file__).resolve().parent / 'referencias/delitos_barrio.json'
@@ -40,8 +41,8 @@ def check(model_bytes, report):
 def load():
     """Modelo publicado en la carpeta del Actor → bundle listo para predecir.
 
-    El bundle trae también su catálogo, `delitos_barrio`: el resumen por barrio del Mapa del Delito con el que
-    el ETL calcula las variables de delitos que el modelo espera.
+    El bundle trae también `delitos_barrio`: el resumen por barrio del Mapa del Delito con el que el ETL
+    agrega delitos registrados como contexto. Los delitos no entran al modelo: no superaron al placebo.
     """
     if not MODELO.exists():
         raise FileNotFoundError(f'Falta el modelo en {MODELO}: publicalo con '
@@ -57,8 +58,13 @@ def load():
 
 
 def predict(bundle, df):
-    """Avisos con nombres del modelo → referencia de publicación en USD/m² y en USD."""
+    """Avisos con nombres del modelo → referencia de publicación en USD/m² y en USD.
+
+    Las variables de entorno se recalculan con los puntos que trae el artefacto, igual que en el
+    entrenamiento. `en_entrenamiento` marca los avisos que el modelo ya vio al ajustarse.
+    """
     validate(df)
+    df = with_poi(df, bundle.get('referencias_poi'))
     x = inputs(df, bundle['numeric'], bundle['categorical'])
     pred = bundle['model'].predict(x)
     out = df[['id', 'neighborhood']].copy()
@@ -66,6 +72,7 @@ def predict(bundle, df):
     out['referencia_publicacion_usd'] = pred * pd.to_numeric(df['covered_area'])
     out['barrio_no_visto'] = ~df['neighborhood'].isin(bundle['barrios'])
     out['variables_numericas_faltantes'] = x[bundle['numeric']].isna().sum(axis=1)
+    out['en_entrenamiento'] = df['id'].isin(set(bundle.get('ids_entrenamiento', ())))
     out['modelo_version'] = bundle.get('version', 'sin_version')
     out['fecha_prediccion_utc'] = datetime.now(timezone.utc).isoformat()
     return out

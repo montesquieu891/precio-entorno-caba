@@ -429,7 +429,8 @@ else:
     assert hashlib.sha256(BUNDLE.read_bytes()).hexdigest()==manifiesto['datos']['sha256_bundle']
     assert hashlib.sha256(OOF_PATH.read_bytes()).hexdigest()==manifiesto['predicciones_oof_sha256']
     for nombre,digest in manifiesto['codigo_sha256'].items():
-        assert hashlib.sha256((TRABAJO/'precio_entorno'/nombre).read_bytes()).hexdigest()==digest
+        ruta=next(p for p in (TRABAJO/'entrenamiento'/nombre, TRABAJO/'precio_entorno'/nombre) if p.exists())
+        assert hashlib.sha256(ruta.read_bytes()).hexdigest()==digest, f'Cambió {nombre}: regenerá la auditoría'
     origen_resultados='EVIDENCIA HISTÓRICA AUDITADA · NO REENTRENADA EN ESTA CELDA'
 
 oof=pd.read_csv(OOF_PATH)
