@@ -2,6 +2,7 @@
 
     python -m entrenamiento.historia                         # venta → data/processed/dataset-base/historia.csv
     python -m entrenamiento.historia --base data/local/real-alquiler.sqlite3 --salida data/processed/alquiler
+    python -m entrenamiento.historia --marcados data/processed/inferencia/marcados.csv   # chequeo de la alerta
 
 Sirve para tres cosas:
 - **Deriva:** cuánto y en qué sentido se mueven los precios de los avisos que siguen publicados.
@@ -116,17 +117,37 @@ def summary(history):
     }
 
 
+def alert_check(history, flagged_ids):
+    """¿Los avisos marcados dejan de publicarse antes? Solo con las fuentes donde la baja es observable.
+
+    Devuelve la mediana de días hasta la baja (Kaplan–Meier) de cada grupo y la prueba log-rank.
+    """
+    observable = history[history['fuente'].isin(summary(history)['fuentes_con_bajas_observables'])]
+    flagged = observable['id'].isin(set(flagged_ids))
+    out = {'avisos': len(observable), 'marcados': int(flagged.sum()),
+           'logrank': logrank(observable['dias_publicado'], observable['dado_de_baja'], flagged)}
+    for label, rows in (('marcados', observable[flagged]), ('resto', observable[~flagged])):
+        curve = kaplan_meier(rows['dias_publicado'], rows['dado_de_baja'])
+        below = curve[curve['supervivencia'] <= 0.5]
+        out[f'mediana_dias_{label}'] = float(below['t'].iloc[0]) if len(below) else None
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--base', type=Path, default=DEFAULT_DB)
     parser.add_argument('--salida', type=Path, default=DEFAULT_OUT)
+    parser.add_argument('--marcados', type=Path, help='CSV con una columna `id` de avisos marcados por la alerta')
     args = parser.parse_args(argv)
     if not args.base.exists():
         parser.exit(1, f'Error: no existe la base {args.base}\n')
     history = build(*read_events(args.base))
     args.salida.mkdir(parents=True, exist_ok=True)
     history.to_csv(args.salida / 'historia.csv', index=False)
-    print(json.dumps(summary(history), ensure_ascii=False, indent=2))
+    result = summary(history)
+    if args.marcados:
+        result['chequeo_alerta'] = alert_check(history, pd.read_csv(args.marcados)['id'])
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == '__main__':

@@ -204,8 +204,12 @@ def table(mapping, first='Fuente'):
     frame = pd.DataFrame(mapping).T.fillna(0)
     header = f'| {first} | ' + ' | '.join(map(str, frame.columns)) + ' |'
     rule = '|' + '---|' * (len(frame.columns) + 1)
-    body = [f'| {idx} | ' + ' | '.join(f'{v:g}' for v in row) + ' |' for idx, row in frame.iterrows()]
+    body = [table_row(idx, row) for idx, row in frame.iterrows()]
     return '\n'.join([header, rule, *body])
+
+
+def table_row(label, values):
+    return f'| {label} | ' + ' | '.join(f'{v:g}' for v in values) + ' |'
 
 
 def markdown(report, deltas):
