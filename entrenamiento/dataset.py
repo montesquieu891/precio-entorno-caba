@@ -5,8 +5,9 @@
 
 Reglas, y por qué:
 - **Una fila por aviso** (`id`), aunque se haya visto en muchas capturas: un aviso repetido no pesa más.
-  Las copias entre fuentes comparten `grupo` (`modelo.duplicate_groups`) para que no queden a ambos
-  lados de una partición.
+  Las copias del mismo inmueble comparten `grupo` para que no queden a ambos lados de una partición:
+  `inmueble_id` del emparejador (`entrenamiento.entidades`) si ya se ajustó con etiquetas; si no, la regla
+  anterior (`modelo.duplicate_groups`). El manifiesto dice cuál se usó.
 - **Precio de la primera vista** (`listing_prices`, el más antiguo). La alerta mira avisos nuevos; un
   aviso que sigue publicado semanas suele estar caro, y su precio actual metería sesgo de supervivencia.
 - **Origen de la captura.** `incremental`: el aviso apareció por primera vez en una corrida programada que
@@ -20,6 +21,8 @@ Reglas, y por qué:
   que la alerta tiene que encontrar.
 - **Antigüedad 0 en Zonaprop** se toma como no informada (el sitio la usa por defecto), salvo que la
   descripción diga «a estrenar»; la marca `edad_cero_no_informada` lo deja a la vista.
+- **Contrato de datos** (`entrenamiento.contrato_datos`): si una regla dura falla, el dataset no se arma.
+  Suma `pin_calidad`, `pin_precision_m` (deducida de los decimales publicados) y `pin_compartido`.
 
 Son precios de publicación, no de cierre ni tasaciones. Solo avisos en USD.
 """
@@ -34,9 +37,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+import joblib
 import pandas as pd
 
 from actores.analytics.src.entorno import with_poi
+from entrenamiento import contrato_datos, entidades
 from entrenamiento.modelo import OSM_GROUPS, available, duplicate_groups, load_osm
 from precio_entorno.descripcion import PRICE_FIELDS
 
@@ -135,9 +140,11 @@ def load_error_flags(df):
     return flags
 
 
-def build(store_rows, origins, points, window_days=VENTANA_DIAS):
+def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, matcher=None):
     """Del volcado de la base al dataset del modelo, con las columnas que espera `comparar_modelos.load_dataset`."""
-    df = store_rows.copy()
+    pins, contract = contrato_datos.check(store_rows, 'venta', shapes)
+    contrato_datos.validate(contract)
+    df = pd.concat([store_rows, pins], axis=1)
     df['captured_at'] = pd.to_datetime(df['captured_at'], format='ISO8601', utc=True).dt.tz_convert(None)
     end = df['captured_at'].max()
     start = end - pd.Timedelta(days=window_days)
@@ -150,7 +157,7 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS):
     df['agency'] = df['id'].map(lambda i: i.split(':', 1)[0])
     # Pines aproximados, como el modelo publicado: sin precisión declarada, el punto del aviso se usa igual.
     df['pin_para_radio'] = df['latitude'].notna() & df['longitude'].notna()
-    df['grupo'] = duplicate_groups(df)
+    df['grupo'] = entidades.group_ids(df, matcher) if matcher else duplicate_groups(df)
     df['origen_captura'] = df['id'].map(origins).fillna('importacion')
     zero = df['agency'].eq('zonaprop') & df['age_years'].eq(0) & ~df['new_build'].eq(1)
     df['edad_cero_no_informada'] = zero
@@ -163,6 +170,7 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS):
         'ventana': {'dias': window_days, 'desde': str(start)[:10], 'hasta': str(end)[:10],
                     'fuera_de_ventana': outside},
         'avisos': len(df), 'grupos': int(df['grupo'].nunique()),
+        'grupos_segun': 'emparejador' if matcher else 'regla anterior (modelo.duplicate_groups)',
         'por_fuente': df['agency'].value_counts().to_dict(),
         'por_origen': df['origen_captura'].value_counts().to_dict(),
         'por_mes': df['captured_at'].dt.strftime('%Y-%m').value_counts().sort_index().to_dict(),
@@ -172,6 +180,9 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS):
             'fuera_del_entrenamiento': int(flags['error_de_carga'].sum())},
         'edad_cero_zonaprop_como_faltante': int(zero.sum()),
         'con_cambios_de_precio': int(df['cambios_de_precio'].gt(0).sum()),
+        'contrato': {'blandas': contract['blandas'], 'calidad_pin_verificada': contract['calidad_pin_verificada']},
+        'pin_impreciso_por_fuente': df[df['pin_precision_m'].gt(contrato_datos.PIN_PRECISO_M)]['agency']
+                                     .value_counts().to_dict(),
     }
     return df, summary
 
@@ -182,12 +193,14 @@ def main(argv=None):
     parser.add_argument('--capturas', type=Path, default=DEFAULT_RAW)
     parser.add_argument('--poi', type=Path, nargs='+', default=list(DEFAULT_POI))
     parser.add_argument('--ventana-dias', type=int, default=VENTANA_DIAS)
+    parser.add_argument('--barrios', type=Path, default=contrato_datos.DEFAULT_BARRIOS)
     parser.add_argument('--salida', type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
     if not args.base.exists():
         parser.exit(1, f'Error: no existe la base {args.base}\n')
     df, summary = build(read_store(args.base), capture_origins(args.capturas), load_osm(*args.poi),
-                        args.ventana_dias)
+                        args.ventana_dias, contrato_datos.shapes_by_barrio(args.barrios),
+                        joblib.load(entidades.MATCHER) if entidades.MATCHER.exists() else None)
     args.salida.mkdir(parents=True, exist_ok=True)
     path = args.salida / 'dataset_modelo.csv'
     df.to_csv(path, index=False)
