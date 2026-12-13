@@ -61,6 +61,29 @@ class StoreDatasetTests(unittest.TestCase):
         self.assertEqual(origins, {'century21:1': 'stock', 'century21:2': 'stock',
                                    'century21:3': 'incremental', 'century21:4': 'stock'})
 
+    def test_origin_treats_wide_reads_and_earlier_sightings_as_stock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+
+            def capture(name, ids, seen=None, max_avisos=None):
+                folder = raw / f'inmobiliarias-{name}'
+                folder.mkdir()
+                (folder / 'avisos.json').write_text(json.dumps([{'listing_id': i} for i in ids]), encoding='utf-8')
+                if seen is not None:
+                    (folder / 'vistos.json').write_text(json.dumps(seen), encoding='utf-8')
+                if max_avisos is not None:
+                    (folder / 'registro.json').write_text(json.dumps({'max_avisos': max_avisos}), encoding='utf-8')
+
+            capture('20261107', ['mob:1'])
+            capture('20261113-0900', ['mob:2', 'mob:3'], seen={'mob': {'barrido_completo': False, 'ids': ['mob:2']}})
+            wide = [f'mob:{i}' for i in range(10, 13)]   # Mob nunca prueba un barrido completo, pero leyó todo
+            capture('20261207-1510', wide, seen={'mob': {'barrido_completo': False, 'ids': wide}}, max_avisos=2)
+            origins = capture_origins(raw, first_seen={'mob:3': '2026-11-08T13:33:32+00:00',  # carga inicial
+                                                       'mob:2': '2026-11-13T12:02:00+00:00'})
+        self.assertEqual(origins['mob:2'], 'incremental')
+        self.assertEqual(origins['mob:3'], 'stock')
+        self.assertEqual({origins[i] for i in wide}, {'stock'})
+
     def test_build_keeps_load_errors_out_of_training_only_and_zonaprop_zero_age_as_missing(self):
         rows = pd.DataFrame([
             row('century21:1'), row('century21:2', price=120_000),

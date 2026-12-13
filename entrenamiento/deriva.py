@@ -55,7 +55,8 @@ def inner_split(train, split_neighbors):
     cut = new.iloc[int(len(new) * (1 - INNER_SHARE))].normalize()
     before = train[train['captured_at'] < cut]
     after, _ = exclude_seen(train[(train['captured_at'] >= cut) & (train['origen_captura'] == 'incremental')], before)
-    if len(after) < MIN_INNER:
+    # El corte cae en el primer día si casi todo lo `incremental` es de ese día: sin pasado, no hay validación.
+    if len(after) < MIN_INNER or len(before) < MIN_INNER:
         return None
     before, after = split_neighbors(before, after)
     return cut, before, after

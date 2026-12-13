@@ -710,7 +710,7 @@ def run_capture(sites, max_listings, out, client=None, known=frozenset(), echo=p
     captured_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     client = client or PoliteClient()
     listings, log = [], {'catalogo': CATALOGS[operation], 'operacion': operation, 'captura': captured_at,
-                         'user_agent': USER_AGENT, 'sitios': {}}
+                         'max_avisos': max_listings, 'user_agent': USER_AGENT, 'sitios': {}}
     seen = {}
     for site in sites:
         before, start = dict(client.log), time.monotonic()
