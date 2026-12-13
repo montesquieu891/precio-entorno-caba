@@ -36,8 +36,10 @@ VIGENTES = ('activo', 'no_visto')
 # señal de baja. Un aviso vigente que no se vio en los DIAS_SIN_VER días previos a la última captura de la base no
 # se muestra. Se cuenta desde la última captura y no desde hoy, para que una copia publicada no se vacíe sola.
 DIAS_SIN_VER = 21
-# Si en un barrido completo falta más de esta proporción de los avisos vigentes de la fuente, se
-# supone una falla del sitio o del lector (no una ola de ventas) y no se cambia ninguna vigencia.
+# Si en un barrido completo falta más de esta proporción de los avisos vigentes de la fuente vistos hace poco (en los
+# DIAS_SIN_VER días previos al barrido), se supone una falla del sitio o del lector y no se cambia ninguna vigencia.
+# Solo cuentan los vistos hace poco: un aviso viejo que nunca se dio de baja no prueba nada, y contarlo hacía de la
+# guarda un trinquete (cuanto más bloqueaba, más avisos viejos se acumulaban y más bloqueaba: C21 alquiler, 07/12).
 MAX_FALTANTES = 0.3
 
 
@@ -225,24 +227,31 @@ class Store:
         Los avisos de la fuente (`prefix:...`) que se vieron quedan `activo`. Los vigentes que no se vieron
         pasan de `activo` a `no_visto` y de `no_visto` a `baja`: hace falta faltar en dos barridos seguidos.
         Solo se debe llamar con barridos completos: en una captura de los más recientes, faltar no
-        significa que el aviso se haya dado de baja.
+        significa que el aviso se haya dado de baja. La guarda contra fallas de la fuente mira solo los avisos vistos
+        en los DIAS_SIN_VER días previos (ver MAX_FALTANTES).
         """
         pattern = prefix + ':%'
+        cutoff = (datetime.fromisoformat(seen_at) - timedelta(days=DIAS_SIN_VER)).isoformat()
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("CREATE TEMP TABLE seen (id TEXT PRIMARY KEY)")
             db.executemany("INSERT OR IGNORE INTO seen VALUES (?)", ((i,) for i in seen_ids))
             marks = ','.join('?' * len(VIGENTES))
-            vigentes = db.execute(f"SELECT COUNT(*) FROM listings WHERE id LIKE ? AND status IN ({marks})",
-                                  (pattern, *VIGENTES)).fetchone()[0]
-            missing = db.execute(f"""
-                SELECT COUNT(*) FROM listings WHERE id LIKE ? AND status IN ({marks})
-                    AND id NOT IN (SELECT id FROM seen)
-            """, (pattern, *VIGENTES)).fetchone()[0]
-            result = {'vigentes': vigentes, 'faltantes': missing, 'no_vistos': 0, 'bajas': 0, 'reactivados': 0}
-            if vigentes and missing > MAX_FALTANTES * vigentes:
+            counts = db.execute(f"""
+                SELECT COUNT(*), SUM(id NOT IN (SELECT id FROM seen)),
+                       SUM(last_seen IS NULL OR last_seen >= ?),
+                       SUM((last_seen IS NULL OR last_seen >= ?) AND id NOT IN (SELECT id FROM seen))
+                FROM listings WHERE id LIKE ? AND status IN ({marks})
+            """, (cutoff, cutoff, pattern, *VIGENTES)).fetchone()
+            vigentes, missing, recent, recent_missing = (n or 0 for n in counts)
+            result = {'vigentes': vigentes, 'faltantes': missing, 'vigentes_recientes': recent,
+                      'faltantes_recientes': recent_missing, 'no_vistos': 0, 'bajas': 0, 'reactivados': 0}
+            if vigentes and not seen_ids:
+                return {**result, 'aplicado': False, 'motivo': 'El barrido no vio ningún aviso: se supone una falla.'}
+            if recent and recent_missing > MAX_FALTANTES * recent:
                 return {**result, 'aplicado': False,
-                        'motivo': f'Faltan {missing} de {vigentes} avisos vigentes: se supone una falla de la fuente.'}
+                        'motivo': f'Faltan {recent_missing} de {recent} avisos vistos en los últimos {DIAS_SIN_VER} '
+                                  'días: se supone una falla de la fuente.'}
             result['reactivados'] = db.execute("""
                 UPDATE listings SET status = 'activo', status_at = ? WHERE id LIKE ? AND status != 'activo'
                     AND id IN (SELECT id FROM seen)
