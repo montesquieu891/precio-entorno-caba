@@ -287,6 +287,13 @@ python -m precio_entorno.zonaprop_apify --barrios Caballito Almagro --max-avisos
 ```
 
 - **Costo:** la tarifa es de USD 0,001 por aviso y USD 0,001 por ficha de detalle. Antes de cada corrida, el comando verifica que la tarifa no haya subido. Cada corrida lleva `maxTotalChargeUsd`, y el total de una ejecución no puede superar los USD 5 de la cuenta.
+- **Volver a ver la base (`--sin-ficha --max-avisos 0`):** lee solo el listado, a USD 0,001 por aviso, y trae todos los avisos de cada barrio. Para los avisos ya cargados, la importación solo actualiza la última vista, el estado y el precio. `--usar-resto` achica la última corrida de cada cuenta a su saldo. El saldo de cada cuenta suma lo cobrado por evento, porque el uso que informa Apify llega con minutos de atraso.
+- **Barrios grandes (`--partir-ambientes`):** el portal devuelve como mucho unos 1.000 avisos por búsqueda. Con esta opción, cada barrio se busca en tramos de 1, 2, 3 y 4 o más ambientes. El registro marca con `tope_portal` las búsquedas que llegaron al máximo.
+
+```powershell
+python -m precio_entorno.zonaprop_apify --barrios Caballito Palermo --operacion alquiler --max-avisos 0 --sin-ficha --partir-ambientes --tope-usd 1 --usar-resto --cuentas 5 --margen-usd 0.1
+```
+
 - **Privacidad:** el actor devuelve el nombre, los correos y los teléfonos del anunciante. El adaptador nunca los escribe: solo guarda los campos del contrato en `avisos.json`, junto con el registro de costos en `registro.json`.
 - **Piloto del 8 de noviembre de 2026:**
   - **Captura:** 25 departamentos en venta por barrio en Caballito y Almagro, con ficha, en la cuenta 1 de Apify, por unos USD 0,05.

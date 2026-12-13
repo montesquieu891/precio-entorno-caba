@@ -12,12 +12,19 @@ la ficha) y `--max-avisos 0` trae todos los avisos del barrio. Sirve para volver
 avisos que ya están en la base: la importación solo actualiza su última vista, su estado y su
 precio. Sin ficha, el barrio sale de la dirección y los rasgos que el resumen no menciona
 quedan sin dato, no en 0.
+
+El portal devuelve como mucho unos 1.000 avisos por búsqueda (`PORTAL_MAX`). Con
+`--partir-ambientes`, cada barrio se busca en cuatro tramos (1, 2, 3 y 4 o más ambientes), cada
+uno con su propio tope, para leer completos los barrios grandes. Los avisos sin ambientes
+declarados no entran en ningún tramo. La corrida que llega al máximo queda marcada en el registro
+(`tope_portal`): esa búsqueda no se leyó completa.
 """
 
 import argparse
 import json
 import re
 from datetime import datetime, timezone
+from itertools import product
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -35,6 +42,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_EVENT_USD = 0.002          # Tarifa verificada el 8/11/2026: USD 0,001 por evento.
 MAX_RUN_USD = 5.0              # Tope de cada cuenta de Apify.
 MIN_RUN_USD = 0.05             # Una corrida con menos saldo que esto no vale el arranque.
+PORTAL_MAX = 1000              # Avisos por búsqueda que devuelve el portal (Caballito, Palermo... el 13/12).
+ROOM_BANDS = ((1, 1), (2, 2), (3, 3), (4, 0))   # (mínimo, máximo) de ambientes; 0 es sin máximo.
 PILOT_BARRIOS = ('Caballito', 'Almagro')
 CABA_BARRIOS = tuple(sorted(set(BARRIOS.values())))
 ACCOUNT_LIMIT_USD = 5.0
@@ -65,10 +74,20 @@ def check_pricing(client):
     return highest
 
 
-def payload(barrio, operation, max_items, details=True):
-    return {'maxItems': max_items, 'fetchDetails': details, 'operation': OPERATIONS[operation][0],
+def payload(barrio, operation, max_items, details=True, rooms=None):
+    body = {'maxItems': max_items, 'fetchDetails': details, 'operation': OPERATIONS[operation][0],
             'location': barrio, 'locationType': 'neighborhood', 'propertyType': 'apartment',
             'sortBy': 'newest'}
+    if rooms:
+        body.update(minRooms=rooms[0], maxRooms=rooms[1])
+    return body
+
+
+def rooms_label(rooms):
+    """(2, 2) -> '2'; (4, 0) -> '4+'; sin tramo -> None."""
+    if not rooms:
+        return None
+    return f'{rooms[0]}+' if not rooms[1] else (str(rooms[0]) if rooms[0] == rooms[1] else f'{rooms[0]}-{rooms[1]}')
 
 
 def features(item):
@@ -219,8 +238,9 @@ def pick_account(accounts, cap_usd, margin_usd, use_rest=False, ledger=None):
     return None, None, None
 
 
-def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25, details=True, use_rest=False):
-    """Una corrida por barrio, rotando de cuenta cuando una se acerca a su tope.
+def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25, details=True, use_rest=False,
+        split_rooms=False):
+    """Una corrida por barrio (o por barrio y tramo de ambientes), rotando de cuenta cuando una se acerca a su tope.
 
     `accounts` es una lista de (número de cuenta, ApifyClient). Guarda solo avisos
     adaptados y el registro de costos.
@@ -231,29 +251,32 @@ def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25, 
     listings, log = [], {'actor': ACTOR, 'catalogo': CATALOGS[operation], 'operacion': operation,
                          'captura': captured_at, 'cuentas': [n for n, _ in accounts],
                          'tope_por_corrida_usd': cap_usd, 'margen_por_cuenta_usd': margin_usd, 'con_ficha': details,
-                         'corridas': []}
-    for barrio in barrios:
+                         'partir_ambientes': split_rooms, 'corridas': []}
+    for barrio, rooms in product(barrios, ROOM_BANDS if split_rooms else (None,)):
+        label = barrio + (f' ({rooms_label(rooms)} amb.)' if rooms else '')
         account, client, cap = pick_account(accounts, cap_usd, margin_usd, use_rest, ledger)
         if client is None:
-            log['detenido'] = f'Sin saldo en las cuentas antes de {barrio}.'
+            log['detenido'] = f'Sin saldo en las cuentas antes de {label}.'
             write_json(out / 'registro.json', log)
             print(log['detenido'], flush=True)
             break
         run_ = client.request(f'{ACTOR_PATH}/runs', params={'maxTotalChargeUsd': cap, 'timeout': 1800,
                                                            'memory': 1024},
-                              payload=payload(barrio, operation, max_items, details))['data']
+                              payload=payload(barrio, operation, max_items, details, rooms))['data']
         run_ = client.wait(run_['id'], max_seconds=1900)
         # Lo cobrado sale de los eventos: `usageTotalUsd` también llega atrasado.
         ledger[account][1] += sum((run_.get('chargedEventCounts') or {}).values()) * unit
         items = client.request(f"datasets/{run_['defaultDatasetId']}/items", params={'format': 'json', 'clean': 'true'})
         batch, skipped = adapt_all(items, captured_at, operation)
         listings += not_in(batch, listings)
-        log['corridas'].append({'barrio': barrio, 'cuenta': account, 'estado': run_['status'], 'recibidos': len(items),
+        log['corridas'].append({'barrio': barrio, 'ambientes': rooms_label(rooms), 'cuenta': account,
+                                'estado': run_['status'], 'recibidos': len(items), 'tope_portal': len(items) >= PORTAL_MAX,
                                 'avisos': len(batch), 'omitidos': skipped, 'eventos': run_.get('chargedEventCounts'),
                                 'tope_usd': cap, 'uso_usd': run_.get('usageTotalUsd'), 'run_id': run_['id']})
         write_json(out / 'avisos.json', listings)
         write_json(out / 'registro.json', log)
-        print(f"{barrio}: {run_['status']} · {len(batch)} avisos", flush=True)
+        print(f"{label}: {run_['status']} · {len(batch)} avisos" + (' · llegó al tope del portal' if len(items) >= PORTAL_MAX
+                                                                  else ''), flush=True)
     return listings, log
 
 
@@ -336,6 +359,8 @@ def main():
     parser.add_argument('--max-avisos', type=int, default=25, help='Avisos por barrio (0: todos)')
     parser.add_argument('--sin-ficha', action='store_true',
                         help='Lee solo el listado, para volver a ver avisos de la base a menor costo')
+    parser.add_argument('--partir-ambientes', action='store_true',
+                        help='Busca cada barrio en tramos de 1, 2, 3 y 4+ ambientes, para pasar el tope del portal')
     parser.add_argument('--usar-resto', action='store_true',
                         help='Achica la última corrida de cada cuenta a lo que le queda de saldo')
     parser.add_argument('--tope-usd', type=float, default=0.5, help='Tope de gasto de cada corrida')
@@ -369,10 +394,12 @@ def main():
     if args.barrios == ['todos']:
         args.barrios = [SEARCH_NAMES.get(name, name) for name in CABA_BARRIOS]
     per_listing = 0.001 if args.sin_ficha else 2 * 0.001
-    estimate = len(args.barrios) * (0.001 + (args.max_avisos * per_listing if args.max_avisos else args.tope_usd))
+    searches = len(args.barrios) * (len(ROOM_BANDS) if args.partir_ambientes else 1)
+    estimate = searches * (0.001 + (args.max_avisos * per_listing if args.max_avisos else args.tope_usd))
     plan = {'actor': ACTOR, 'operacion': args.operacion, 'barrios': args.barrios, 'avisos_por_barrio': args.max_avisos,
-            'tope_por_corrida_usd': args.tope_usd, 'estimado_usd': round(estimate, 3),
-            'entrada': payload(args.barrios[0], args.operacion, args.max_avisos, not args.sin_ficha)}
+            'busquedas': searches, 'tope_por_corrida_usd': args.tope_usd, 'estimado_maximo_usd': round(estimate, 3),
+            'entrada': payload(args.barrios[0], args.operacion, args.max_avisos, not args.sin_ficha,
+                               ROOM_BANDS[0] if args.partir_ambientes else None)}
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if not args.ejecutar:
         return
@@ -387,7 +414,7 @@ def main():
         accounts = [(n, ApifyClient(tokens[n - 1])) for n in args.cuentas]
         out = args.salida or ROOT / f"data/raw/zonaprop-{args.operacion}-{datetime.now():%Y%m%d-%H%M}"
         listings, log = run(accounts, out, args.barrios, args.operacion, args.max_avisos,
-                            args.tope_usd, args.margen_usd, not args.sin_ficha, args.usar_resto)
+                            args.tope_usd, args.margen_usd, not args.sin_ficha, args.usar_resto, args.partir_ambientes)
     except (ValueError, RuntimeError, OSError) as error:
         parser.exit(1, f'Error: {error}\n')
     print(f'Avisos: {len(listings)} · Archivo: {out / "avisos.json"}')
