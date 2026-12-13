@@ -69,7 +69,7 @@ OPERACIONES = {
     'alquiler': {'base': ROOT / 'data/local/real-alquiler.sqlite3', 'salida': ROOT / 'data/processed/dataset-alquiler',
                  'capturas': 'inmobiliarias-alquiler-', 'moneda': 'ARS', 'precio_minimo': 100_000},
 }
-REVIEW_ONLY_RULES = {'p01_barrio': 'USD/m² en el 1 % más bajo del barrio (solo revisar)'}
+REVIEW_ONLY_RULES = {'p01_barrio': 'precio por m² en el 1 % más bajo del barrio (solo revisar)'}
 
 QUERY = f"""
     SELECT l.id, l.neighborhood, l.covered_area, l.rooms, l.status, l.status_at, l.last_seen,
@@ -87,10 +87,15 @@ QUERY = f"""
 
 
 def read_store(path, operation='venta'):
-    """Lee la base en modo solo lectura: el dataset nunca modifica la base de avisos. Venta: solo USD."""
+    """Lee la base en modo solo lectura: el dataset nunca modifica la base de avisos. Venta: solo USD.
+
+    El precio es el de la primera vista, y su moneda también: en alquiler, 13 avisos cambiaron de moneda después
+    de publicarse. Así lo leen igual el dataset, el contrato de datos y su informe de calidad.
+    """
     query = QUERY + ("    WHERE d.currency = 'USD'\n" if operation == 'venta' else '')
     with closing(sqlite3.connect(f'file:{Path(path).as_posix()}?mode=ro', uri=True)) as db:
-        return pd.read_sql_query(query, db)
+        rows = pd.read_sql_query(query, db)
+    return rows.assign(currency=rows['moneda_primera'].fillna(rows['currency']))
 
 
 def read_capture(folder, prefix='inmobiliarias-'):
@@ -168,9 +173,6 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
 
     En alquiler, `rates` es la serie de `cotizaciones.load()` y el objetivo queda en ARS/m² por mes.
     """
-    # El precio es el de la primera vista: su moneda también (13 alquileres cambiaron de moneda después).
-    if 'moneda_primera' in store_rows:
-        store_rows = store_rows.assign(currency=store_rows['moneda_primera'].fillna(store_rows['currency']))
     pins, contract = contrato_datos.check(store_rows, operation, shapes)
     contrato_datos.validate(contract)
     df = pd.concat([store_rows, pins], axis=1)
