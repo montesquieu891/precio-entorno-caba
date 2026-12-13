@@ -206,6 +206,16 @@ class ZonapropTests(unittest.TestCase):
         self.assertEqual((body['fetchDetails'], body['maxItems']), (False, 0))
         self.assertEqual(listings[0]['neighborhood'], 'Mataderos')
         self.assertFalse(log['con_ficha'])
+    def test_counts_its_own_charges_when_the_reported_usage_lags(self):
+        lagging = FakeClient([zp_item(20)], usage=4.0)  # Apify sigue informando 4,0 después de cada corrida
+        lagging.wait = lambda run_id, max_seconds=0: {
+            'id': run_id, 'status': 'SUCCEEDED', 'defaultDatasetId': 'ds1',
+            'chargedEventCounts': {'apify-actor-start': 1, 'apify-default-dataset-item': 599}}
+        with tempfile.TemporaryDirectory() as temp:
+            _, log = run([(1, lagging)], Path(temp) / 'a', ['Caballito', 'Almagro'], 'venta', 0, 0.6, 0.1,
+                         details=False)
+        self.assertEqual([c['barrio'] for c in log['corridas']], ['Caballito'])  # 4,0 + 0,6 cobrado: sin saldo
+        self.assertIn('Almagro', log['detenido'])
 
 if __name__ == '__main__':
     unittest.main()

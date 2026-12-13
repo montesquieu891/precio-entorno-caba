@@ -85,6 +85,11 @@ Zonaprop autorizó por escrito la consulta automatizada. Sus avisos se obtienen 
   - **Carpeta:** `data/raw/zonaprop-exclusividad-20261120/`, con `avisos.json` (solo ID, enlace, barrio, precio, moneda, ambientes, m² y coordenadas; sin contactos ni descripción), `registro.json` y `cruce.json`. No se importó a la base.
   - **Resultado:** 874 avisos en Caballito y 705 en Almagro; ninguna corrida llegó al tope. El cruce está en [jtbd.md](jtbd.md#52-la-contratación-que-hay-que-vencer).
   - **Costo:** USD 1,49, con una prueba previa de 5 avisos. La cuenta 5 quedó en USD 3,81 y el total del proyecto en unos USD 22,50 de USD 25.
+- **Renovación de alquiler sin ficha del 13 de diciembre de 2026:** todos los departamentos en alquiler de cada barrio, **sin ficha** (`--sin-ficha --max-avisos 0`), en las cuentas 1 y 2 con su crédito mensual renovado, de menor a mayor oferta. El objetivo era volver a ver los avisos que las tandas de «25 más nuevos» nunca repetían: tenían más de 21 días sin verse y la web los ocultaba.
+  - **Carpetas:** `data/raw/zonaprop-alquiler-20261213-prueba/` (Villa Real, 7 avisos) y `-sin-ficha/` (44 barrios, 10.122 avisos adaptados).
+  - **Sin correr o incompletos:** Nueva Pompeya, Liniers y Retiro fallaron dentro del actor, y Recoleta y Palermo quedaron sin saldo. Caballito cortó en 1.000 avisos, probablemente el límite de páginas del portal, y Balvanera, San Nicolás y Belgrano en el resto de saldo de la cuenta.
+  - **Resultado:** entraron 7.790 avisos nuevos a `real-alquiler.sqlite3` y se volvieron a ver 1.757 (344 con precio nuevo). Los avisos ocultos de Zonaprop bajaron de 2.740 a 1.770: 286 están en los barrios sin correr, 263 en los incompletos y 1.221 en barrios leídos completos, donde ya no figuran en el listado. Sin ficha, el barrio sale de la dirección y los rasgos que el resumen no nombra quedan sin dato.
+  - **Costo:** la cuenta 1 quedó en USD 5,04 y la 2 en USD 5,30, por encima del corte de USD 4,90: el uso que informa Apify llega con minutos de atraso y el comando decidió con saldos viejos. Desde entonces suma lo cobrado en cada corrida a partir de sus eventos.
 
 ### Catálogo de alquileres
 

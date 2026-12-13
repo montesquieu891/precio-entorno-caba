@@ -50,16 +50,19 @@ SEARCH_NAMES = {'Montserrat': 'Monserrat', 'Núñez': 'Nuñez', 'Nueva Pompeya':
 
 
 def check_pricing(client):
-    """Detiene la corrida si la tarifa del actor subió desde que se verificó."""
+    """Detiene la corrida si la tarifa del actor subió desde que se verificó. Devuelve el evento más caro."""
     price = client.request(ACTOR_PATH)['data']['pricingInfos'][-1]
     if price.get('pricingModel') != 'PAY_PER_EVENT':
         raise RuntimeError('Cambió el modelo de cobro del actor. Revisá la tarifa.')
+    highest = 0.0
     for name, event in price['pricingPerEvent']['actorChargeEvents'].items():
         unit = event.get('eventPriceUsd')
         if unit is None:
             unit = (event.get('eventTieredPricingUsd') or {}).get('FREE', {}).get('tieredEventPriceUsd')
         if type(unit) not in (int, float) or unit > MAX_EVENT_USD:
             raise RuntimeError(f'La tarifa del evento {name} cambió ({unit}). Revisá los topes.')
+        highest = max(highest, unit)
+    return highest
 
 
 def payload(barrio, operation, max_items, details=True):
@@ -194,14 +197,21 @@ def account_usage(client):
     return float(client.request('users/me/limits')['data'].get('current', {}).get('monthlyUsageUsd') or 0)
 
 
-def pick_account(accounts, cap_usd, margin_usd, use_rest=False):
+def pick_account(accounts, cap_usd, margin_usd, use_rest=False, ledger=None):
     """(cuenta, cliente, tope de la corrida) de la primera cuenta con saldo para correr.
 
     Por defecto, la cuenta tiene que poder pagar una corrida completa más el margen sin pasar
     USD 5. Con `use_rest`, la última corrida de cada cuenta se achica a lo que le queda.
+
+    El uso que informa Apify llega con minutos de atraso: el 13/12 dos cuentas pasaron el corte
+    por decidir con saldos viejos. `ledger` ({cuenta: [uso al empezar, cobrado desde entonces]})
+    lleva la cuenta propia, y manda la mayor de las dos.
     """
+    ledger = {} if ledger is None else ledger
     for number_, client in accounts:
-        room = ACCOUNT_LIMIT_USD - margin_usd - account_usage(client)
+        live = account_usage(client)
+        start, charged = ledger.setdefault(number_, [live, 0.0])
+        room = ACCOUNT_LIMIT_USD - margin_usd - max(live, start + charged)
         if room >= cap_usd:
             return number_, client, cap_usd
         if use_rest and room >= MIN_RUN_USD:
@@ -216,14 +226,14 @@ def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25, 
     adaptados y el registro de costos.
     """
     out.mkdir(parents=True, exist_ok=False)
-    check_pricing(accounts[0][1])
+    unit, ledger = check_pricing(accounts[0][1]), {}
     captured_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     listings, log = [], {'actor': ACTOR, 'catalogo': CATALOGS[operation], 'operacion': operation,
                          'captura': captured_at, 'cuentas': [n for n, _ in accounts],
                          'tope_por_corrida_usd': cap_usd, 'margen_por_cuenta_usd': margin_usd, 'con_ficha': details,
                          'corridas': []}
     for barrio in barrios:
-        account, client, cap = pick_account(accounts, cap_usd, margin_usd, use_rest)
+        account, client, cap = pick_account(accounts, cap_usd, margin_usd, use_rest, ledger)
         if client is None:
             log['detenido'] = f'Sin saldo en las cuentas antes de {barrio}.'
             write_json(out / 'registro.json', log)
@@ -233,6 +243,8 @@ def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25, 
                                                            'memory': 1024},
                               payload=payload(barrio, operation, max_items, details))['data']
         run_ = client.wait(run_['id'], max_seconds=1900)
+        # Lo cobrado sale de los eventos: `usageTotalUsd` también llega atrasado.
+        ledger[account][1] += sum((run_.get('chargedEventCounts') or {}).values()) * unit
         items = client.request(f"datasets/{run_['defaultDatasetId']}/items", params={'format': 'json', 'clean': 'true'})
         batch, skipped = adapt_all(items, captured_at, operation)
         listings += not_in(batch, listings)
