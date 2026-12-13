@@ -1,0 +1,146 @@
+{
+  "operacion": "alquiler",
+  "avisos": 5680,
+  "por_fuente": {
+    "zonaprop": 3812,
+    "mob": 1316,
+    "century21": 468,
+    "migliorisi": 59,
+    "remax": 25
+  },
+  "duras": {
+    "id_repetido": 0,
+    "moneda_invalida": 0,
+    "precio_fuera_de_rango": 0,
+    "cubierta_fuera_de_rango": 0,
+    "ambientes_fuera_de_rango": 0,
+    "captura_ilegible_o_futura": 0,
+    "coordenadas_fuera_de_caba": 0
+  },
+  "duras_ejemplos": {},
+  "blandas": {
+    "total_menor_cubierta": 0,
+    "precio_m2_fuera_de_rango": 0,
+    "pin_fuera_del_barrio": 131,
+    "pin_impreciso": 30,
+    "pin_compartido": 144
+  },
+  "blandas_por_fuente": {
+    "century21": {
+      "total_menor_cubierta": 0,
+      "precio_m2_fuera_de_rango": 0,
+      "pin_fuera_del_barrio": 5,
+      "pin_impreciso": 28,
+      "pin_compartido": 1
+    },
+    "migliorisi": {
+      "total_menor_cubierta": 0,
+      "precio_m2_fuera_de_rango": 0,
+      "pin_fuera_del_barrio": 0,
+      "pin_impreciso": 0,
+      "pin_compartido": 0
+    },
+    "mob": {
+      "total_menor_cubierta": 0,
+      "precio_m2_fuera_de_rango": 0,
+      "pin_fuera_del_barrio": 22,
+      "pin_impreciso": 0,
+      "pin_compartido": 51
+    },
+    "remax": {
+      "total_menor_cubierta": 0,
+      "precio_m2_fuera_de_rango": 0,
+      "pin_fuera_del_barrio": 0,
+      "pin_impreciso": 0,
+      "pin_compartido": 0
+    },
+    "zonaprop": {
+      "total_menor_cubierta": 0,
+      "precio_m2_fuera_de_rango": 0,
+      "pin_fuera_del_barrio": 104,
+      "pin_impreciso": 2,
+      "pin_compartido": 92
+    }
+  },
+  "faltantes_pct_por_fuente": {
+    "century21": {
+      "total_area_m2": 7.9,
+      "latitude": 1.3,
+      "expenses": 100.0,
+      "age_years": 79.9,
+      "garages": 75.9
+    },
+    "migliorisi": {
+      "total_area_m2": 0.0,
+      "latitude": 100.0,
+      "expenses": 98.3,
+      "age_years": 76.3,
+      "garages": 100.0
+    },
+    "mob": {
+      "total_area_m2": 100.0,
+      "latitude": 7.6,
+      "expenses": 12.6,
+      "age_years": 100.0,
+      "garages": 100.0
+    },
+    "remax": {
+      "total_area_m2": 0.0,
+      "latitude": 0.0,
+      "expenses": 28.0,
+      "age_years": 100.0,
+      "garages": 100.0
+    },
+    "zonaprop": {
+      "total_area_m2": 0.4,
+      "latitude": 3.9,
+      "expenses": 11.5,
+      "age_years": 3.4,
+      "garages": 29.1
+    }
+  },
+  "precision_pin_por_fuente": {
+    "century21": {
+      "≤ 2 m": 272,
+      "≤ 15 m": 5,
+      "≤ 150 m": 157,
+      "≤ 1,5 km": 22,
+      "> 1,5 km": 6,
+      "sin pin": 6
+    },
+    "migliorisi": {
+      "≤ 2 m": 0,
+      "≤ 15 m": 0,
+      "≤ 150 m": 0,
+      "≤ 1,5 km": 0,
+      "> 1,5 km": 0,
+      "sin pin": 59
+    },
+    "mob": {
+      "≤ 2 m": 1214,
+      "≤ 15 m": 2,
+      "≤ 150 m": 0,
+      "≤ 1,5 km": 0,
+      "> 1,5 km": 0,
+      "sin pin": 100
+    },
+    "remax": {
+      "≤ 2 m": 25,
+      "≤ 15 m": 0,
+      "≤ 150 m": 0,
+      "≤ 1,5 km": 0,
+      "> 1,5 km": 0,
+      "sin pin": 0
+    },
+    "zonaprop": {
+      "≤ 2 m": 3641,
+      "≤ 15 m": 9,
+      "≤ 150 m": 10,
+      "≤ 1,5 km": 2,
+      "> 1,5 km": 0,
+      "sin pin": 150
+    }
+  },
+  "calidad_pin_verificada": true,
+  "generado_utc": "2026-12-13T00:20:31+00:00"
+}

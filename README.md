@@ -145,15 +145,14 @@ Además, `RESUMEN_INFERENCIA` trae los conteos por lectura y el error que aplica
 
 ## Métricas
 
-**Del modelo (medidas).** Es un modelo de **regresión**: estima USD/m², así que se mide con error en USD/m² y R², no con accuracy.
+**De los modelos (medidas).** Son modelos de **regresión**: estiman el precio de publicación por m², así que se miden con error absoluto en esa unidad y con un intervalo de confianza por bootstrap de edificios, no con accuracy. Cada modelo tiene su **tarjeta** en [docs/tarjetas/](docs/tarjetas/README.md), con datos, métricas e IC, cobertura del rango, limitaciones y uso permitido. Se regeneran desde los informes con `python -m entrenamiento.tarjetas`.
 
-| Métrica | Valor | Qué significa |
-| --- | ---: | --- |
-| MAE (métrica principal) | 402,6 USD/m² | Error medio absoluto del mejor modelo del benchmark |
-| R² | 0,736 | Explica el 74 % de la variación de precios |
-| Mejora frente a la mediana de comparables | −31,2 % | 585,6 → 402,6 USD/m² |
-| Modelo operativo del Actor, prueba 80/20 | MAE 442,7 · R² 0,689 · 70,2 % dentro de ±20 % | El artefacto que corre en Apify |
-| Avisos posteriores al entrenamiento (13 al 20/11) | MAE 528,7, un 9 % mejor que comparables | [Validación temporal](docs/entrega-inferencia.md#validación-temporal--20112026): el R² baja por la menor dispersión de esa muestra |
+| Modelo | CV anidada agrupada: MAE [IC 95 %] | Contra la mediana de comparables | Avisos nuevos en el mercado: MAE (n) | ΔMAE hacia adelante [IC 95 %] |
+| --- | ---: | ---: | ---: | ---: |
+| [Venta](docs/tarjetas/modelo-venta.md), USD/m² | 404,3 [390,7–419,5] · MdAPE 11,4 % | 636,1 → 404,3 (−36 %) | 588,4 (267, desde el 29/11) | −184,1 [−293,1; −73,6] |
+| [Alquiler](docs/tarjetas/modelo-alquiler.md), ARS/m² por mes | 3.493,9 [3.340,8–3.642,1] · MdAPE 11,6 % | 4.562,9 → 3.493,9 (−23 %) | 4.078,8 (321, desde el 07/12) | −1.172,3 [−1.540,5; −813,5] |
+
+El rango P10–P90 deja afuera, en avisos nuevos, el 5,6 % por debajo y el 12,4 % por encima en venta, y el 7,5 % y el 6,9 % en alquiler (lo nominal es 10 % por cola). El [emparejador de duplicados](docs/tarjetas/emparejador.md) tiene una precisión de 0,967 [0,883–1,000]. El [índice por barrio](docs/tarjetas/indice-barrios.md) compara la misma unidad estándar en los 48 barrios, con su IC. El [notebook de reproducción](notebooks/reproduccion.ipynb) rehace todo desde las bases y compara las cifras.
 
 **De negocio (definidas, todavía no medidas).**
 
@@ -457,7 +456,7 @@ python -m precio_entorno.eda_delitos
 
 ## Evaluación del modelo
 
-> Resultado vigente: la comparación de cinco familias con validación anidada, en [Funciones del pipeline](#funciones-del-pipeline) (HistGradientBoosting, MAE 402,6 USD/m², R² 0,736). Esta sección y la siguiente documentan las corridas exploratorias anteriores, del 8 y el 14 de noviembre.
+> Resultado vigente: las [tarjetas de los modelos](docs/tarjetas/README.md) (venta: HGB, MAE 404,3 USD/m² en CV anidada agrupada; alquiler: HGB, MAE 3.493,9 ARS/m² por mes). Esta sección y la siguiente documentan las corridas exploratorias anteriores, del 8 y el 14 de noviembre.
 
 El [pipeline del modelo](docs/modelo.md) cruza los avisos con los delitos de los 12 meses previos a cada captura, por barrio y en un radio de 500 m cuando el pin lo permite. Compara el MAE en USD/m² de la mediana de comparables, un modelo inmobiliario y el mismo modelo con entorno, con la misma partición por aviso, y lo contrasta con un placebo. Con la base ampliada del 8 de noviembre de 2026 (3.806 avisos: inmobiliarias, Clarín y Zonaprop), el cruce por barrio no muestra ningún aporte de los delitos registrados. Con pines aproximados, el pequeño aporte inicial desaparece al sumar transporte, parques, hospitales, escuelas y gastronomía cercanos. Los posibles duplicados entre fuentes comparten grupo en la partición. El mejor modelo tiene un MAE de 469 USD/m² en la validación cruzada. El detalle está en [docs/modelo.md](docs/modelo.md).
 
