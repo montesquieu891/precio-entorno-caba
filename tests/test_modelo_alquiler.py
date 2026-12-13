@@ -23,6 +23,14 @@ class ExchangeTests(unittest.TestCase):
         self.assertEqual(rates[:2].tolist(), [1500.0, 1530.0])
         self.assertTrue(np.isnan(rates[2]))
 
+    def test_a_stale_series_leaves_later_listings_unconverted_and_fails_the_latest_quote(self):
+        rates = cotizaciones.rate_on(['2026-11-14', '2026-11-16'], SERIES)
+        self.assertEqual(rates[0], 1530.0)          # 4 días después del último dato: fin de semana largo
+        self.assertTrue(np.isnan(rates[1]))         # 6 días: la serie dejó de actualizarse
+        self.assertEqual(cotizaciones.latest(SERIES, today='2026-11-12')[1], 1530.0)
+        with self.assertRaises(ValueError):
+            cotizaciones.latest(SERIES, today='2026-11-20')
+
     def test_the_saved_series_reads_back_with_its_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = cotizaciones.save({'2026-11-06': 1500.0, '2026-11-09': 1510.0}, Path(tmp) / 'usd.json',

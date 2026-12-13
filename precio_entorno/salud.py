@@ -10,9 +10,19 @@ Revisa:
 3. la capacidad (fase 5, docs/PERFORMANCE.md): que Make no pase el 80 % de sus créditos del mes, que la última
    corrida de alertas no se acerque a los 300 s en que Apify corta la espera de Make y que las búsquedas activas no
    se acerquen al tope de 200 que leen Make y el Actor. De la 201 en adelante quedarían sin alertas, sin error;
-4. el modelo (`data/local/ciclo.json`, que deja `python -m entrenamiento.ciclo`): que el último ciclo no haya fallado,
-   que no haya un candidato aprobado por la compuerta esperando publicación y que el modelo publicado no subestime ni
-   sobrestime los avisos nuevos en más de 150 USD/m² de mediana.
+4. los modelos de venta y de alquiler (`data/local/ciclo.json` y `ciclo-alquiler.json`, que deja
+   `python -m entrenamiento.ciclo`). Avisa si:
+   - el último ciclo falló, incluido un dataset que no cumple el contrato de datos;
+   - hay un candidato aprobado por la compuerta esperando publicación;
+   - el modelo publicado subestima o sobrestima los avisos nuevos en más del 5 % de mediana (sin el dato relativo,
+     150 USD/m² en venta);
+   - alguna variable clave tiene una deriva alta (PSI > 0,25);
+   - una cola del rango publicado se aleja de lo nominal (10 %) más de 5 puntos, con un intervalo de Wilson que lo
+     confirma;
+   - una regla de calidad de datos subió más de 2 puntos desde el ciclo anterior;
+   - el emparejador de duplicados quedó por debajo de su precisión objetivo en etiquetas posteriores a su ajuste.
+   En la captura, además, avisa si una corrida trajo muchas más alertas que lo habitual (una fuente duplicada o un
+   cambio de formato suelen verse así).
 
 Con `--sin-historial` saltea los puntos 1 y 4: así corre en GitHub Actions, con MAKE_API_TOKEN, MAKE_EQUIPO_EMAIL y
 APIFY_ALERTAS_TOKEN como secretos (`.github/workflows/salud.yml`).
@@ -39,7 +49,15 @@ HISTORY = ROOT / 'data/local/actualizaciones.jsonl'
 STATE = ROOT / 'data/local/salud.json'
 CYCLE = ROOT / 'data/local/ciclo.json'
 PUBLISHED = ROOT / 'actores/analytics/src/modelo/evaluacion.json'
-MAX_BIAS = 150  # USD/m²: sesgo mediano del modelo publicado en avisos nuevos antes de avisar
+# Por operación: estado del último ciclo y evaluación del modelo publicado (alquiler no va al Actor).
+MODELS = {'venta': (CYCLE, PUBLISHED),
+          'alquiler': (CYCLE.with_name('ciclo-alquiler.json'), ROOT / 'data/processed/inferencia-alquiler/evaluacion.json')}
+UNITS = {'venta': 'USD/m²', 'alquiler': 'ARS/m² por mes'}
+MAX_BIAS = 150  # USD/m²: sesgo mediano en avisos nuevos, solo si el ciclo no informa el relativo (anteriores a D4)
+MAX_BIAS_SHARE = 0.05  # sesgo mediano relativo al precio por m² mediano de los avisos nuevos
+PSI_HIGH = 0.25
+RANGE_TAIL, RANGE_TOLERANCE = 0.10, 0.05  # cada cola del rango P10–P90 y la tolerancia de la compuerta
+ALERT_SURGE, ALERT_FLOOR, ALERT_BASELINE_RUNS = 5, 20, 8  # alertas > 5 × la mediana de las 8 corridas previas
 MAX_DAYS = 3  # sin una corrida que termine (ok o parcial) en este plazo, se avisa
 STOPPED_RUNS = 2  # un sitio detenido en esta cantidad de corridas seguidas se avisa
 MAX_STALE_PCT = 50  # más de esta proporción de avisos vigentes sin ver hace 21 días
@@ -103,6 +121,7 @@ def check_operation(entries, now, operation):
             reason = recent[-1]['sitios'][site].split(':', 1)[0]
             problems.append(f'{site} lleva {STOPPED_RUNS} o más corridas de {operation} sin completarse '
                             f'({reason}).')
+    problems += check_alert_surge(runs, operation)
     stale = (finished[-1].get('frescura') or {}) if finished else {}
     if stale.get('porcentaje_sin_ver', 0) > MAX_STALE_PCT:
         problems.append(f"En {operation}, {stale['porcentaje_sin_ver']} % de los avisos vigentes no se ven hace "
@@ -110,22 +129,82 @@ def check_operation(entries, now, operation):
     return problems
 
 
-def check_model(cycle=CYCLE, published=PUBLISHED):
-    """Problemas del ciclo de reentrenamiento: falla, candidato sin publicar o sesgo alto en avisos nuevos."""
+def check_alert_surge(runs, operation):
+    """Una corrida con muchas más alertas que lo habitual: más de ALERT_SURGE veces la mediana de las corridas
+    previas y al menos ALERT_FLOOR. Suele ser una fuente que se duplicó o que cambió su formato."""
+    counts = [r['alertas'] for r in runs if isinstance(r.get('alertas'), int)]
+    if len(counts) < 2:
+        return []
+    last, baseline = counts[-1], sorted(counts[-ALERT_BASELINE_RUNS - 1:-1])
+    typical = baseline[len(baseline) // 2]
+    if last < max(ALERT_FLOOR, ALERT_SURGE * typical):
+        return []
+    return [f'La última corrida de {operation} generó {last} alertas, contra una mediana de {typical} en las '
+            'corridas anteriores: revisá si una fuente se duplicó o cambió su formato antes de que lleguen correos.']
+
+
+def check_models(models=None):
+    """Problemas de los ciclos de venta y de alquiler."""
+    problems = []
+    for operation, (cycle, published) in (models or MODELS).items():
+        problems += check_model(cycle, published, operation)
+    return problems
+
+
+def check_model(cycle=CYCLE, published=PUBLISHED, operation='venta'):
+    """Problemas del último ciclo de una operación (ver el punto 4 del docstring del módulo)."""
     if not cycle.exists():
         return []
     entry = json.loads(cycle.read_text(encoding='utf-8'))
     version = json.loads(published.read_text(encoding='utf-8')).get('version') if published.exists() else None
+    label = 'reentrenamiento' if operation == 'venta' else f'reentrenamiento de {operation}'
     problems = []
     if entry.get('estado') == 'error':
-        problems.append(f"El ciclo de reentrenamiento falló: {entry.get('error') or 'sin detalle'}")
+        problems.append(f"El ciclo de {label} falló: {entry.get('error') or 'sin detalle'}")
     if entry.get('estado') == 'candidato' and entry.get('candidato') != version:
-        problems.append(f"Hay un modelo candidato ({entry['candidato']}) que supera al publicado en avisos nuevos: "
-                        f"revisá su informe y publicalo con `empaquetar --candidato {entry['candidato']}`.")
-    bias = ((entry.get('comparacion') or {}).get('deriva') or {}).get('sesgo_mediano_campeon')
-    if bias is not None and abs(bias) > MAX_BIAS and entry.get('campeon') == version:
-        problems.append(f'El modelo publicado tiene un sesgo mediano de {bias:+.0f} USD/m² en los avisos nuevos: '
-                        'el mercado se movió; conviene reentrenar.')
+        how = (f"publicalo con `empaquetar --candidato {entry['candidato']}`" if operation == 'venta' else
+               'copialo a data/processed/inferencia-alquiler y regenerá `valuaciones --operacion alquiler`')
+        problems.append(f"Hay un modelo de {operation} candidato ({entry['candidato']}) que supera al publicado en "
+                        f"avisos nuevos: revisá su informe y {how}.")
+    comparison = entry.get('comparacion') or {}
+    if entry.get('campeon') == version:
+        problems += champion_problems(comparison, operation)
+    return problems + monitor_problems(entry.get('monitores') or {}, operation)
+
+
+def champion_problems(comparison, operation):
+    """Sesgo, deriva y cobertura del modelo publicado medidos en los avisos nuevos del ciclo."""
+    drift = comparison.get('deriva') or {}
+    problems = []
+    bias, share = drift.get('sesgo_mediano_campeon'), drift.get('sesgo_relativo_campeon')
+    if bias is not None and (abs(share) > MAX_BIAS_SHARE if share is not None else abs(bias) > MAX_BIAS):
+        detail = f' ({100 * share:+.1f} %)' if share is not None else ''
+        problems.append(f'El modelo de {operation} publicado tiene un sesgo mediano de {bias:+.0f} {UNITS[operation]}'
+                        f'{detail} en los avisos nuevos: el mercado se movió; conviene reentrenar.')
+    high = {k: v for k, v in (drift.get('psi') or {}).items() if v is not None and v > PSI_HIGH}
+    if high:
+        problems.append(f"En {operation}, los avisos nuevos se alejan del entrenamiento en "
+                        f"{', '.join(f'{k} (PSI {v})' for k, v in high.items())}: el modelo puede estar fuera de su dominio.")
+    ranges = comparison.get('rangos_campeon') or {}
+    for tail, text in (('debajo', 'por debajo'), ('encima', 'por encima')):
+        low, high_ci = ranges.get(f'{tail}_ic95') or (None, None)
+        if low is not None and (low > RANGE_TAIL + RANGE_TOLERANCE or high_ci < RANGE_TAIL - RANGE_TOLERANCE):
+            problems.append(f"El rango publicado de {operation} deja {100 * ranges[tail]:.1f} % de los avisos nuevos "
+                            f"{text} (esperado {100 * RANGE_TAIL:.0f} %): hay que recalibrarlo.")
+    return problems
+
+
+def monitor_problems(monitors, operation):
+    """Calidad de datos que empeoró entre ciclos y precisión del emparejador en etiquetas nuevas."""
+    problems = [f"En {operation}, «{rule}» pasó de {before} % a {now} % de los avisos desde el ciclo anterior: "
+                'revisá si una fuente cambió su formato.'
+                for rule, (before, now) in ((monitors.get('calidad') or {}).get('subas') or {}).items()]
+    matcher = monitors.get('entidades') or {}
+    upper = (matcher.get('precision_ic95') or [None, None])[1]
+    if matcher.get('marcados', 0) >= 10 and upper is not None and upper < matcher['precision_objetivo']:
+        problems.append(f"El emparejador de duplicados acierta {matcher['aciertos']} de {matcher['marcados']} pares "
+                        f"en etiquetas nuevas (precisión {matcher['precision']}, objetivo "
+                        f"{matcher['precision_objetivo']}): reajustalo con `python -m entrenamiento.entidades`.")
     return problems
 
 
@@ -267,10 +346,10 @@ def should_send(problems, state, now):
     return bool(problems) or bool(previous and state.get('problemas')), signature
 
 
-def check(now=None, history=HISTORY, make=make_problems, cycle=CYCLE):
-    """`history=None` saltea la captura local y el ciclo del modelo: en GitHub Actions no está esta PC."""
+def check(now=None, history=HISTORY, make=make_problems, models=None):
+    """`history=None` saltea la captura local y los ciclos de los modelos: en GitHub Actions no está esta PC."""
     now = now or datetime.now(timezone.utc)
-    return (check_runs(read_history(history), now) + check_model(cycle) if history else []) + make()
+    return (check_runs(read_history(history), now) + check_models(models) if history else []) + make()
 
 
 def notify(problems, now, url, state_path=STATE, **send_options):

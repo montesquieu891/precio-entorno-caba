@@ -248,7 +248,8 @@ def latest_exchange(path=None):
     from entrenamiento import cotizaciones
 
     series, meta = cotizaciones.load(path or cotizaciones.DEFAULT_PATH)
-    return {'fecha': str(series.index[-1].date()), 'ars_por_usd': float(series.iloc[-1]), 'fuente': meta['fuente']}
+    day, rate = cotizaciones.latest(series)  # una serie vieja es un error, no una conversión silenciosa
+    return {'fecha': str(day.date()), 'ars_por_usd': rate, 'fuente': meta['fuente']}
 
 
 def write(data, path=OUT):

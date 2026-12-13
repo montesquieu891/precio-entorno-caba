@@ -22,13 +22,13 @@ def run(operation, days_ago, estado='ok', sitios=None, **extra):
 
 
 class ModelCycleTests(unittest.TestCase):
-    def check(self, entry, published_version='v1'):
+    def check(self, entry, published_version='v1', operation='venta'):
         with tempfile.TemporaryDirectory() as tmp:
             cycle, published = Path(tmp) / 'ciclo.json', Path(tmp) / 'evaluacion.json'
             if entry is not None:
                 cycle.write_text(json.dumps(entry), encoding='utf-8')
             published.write_text(json.dumps({'version': published_version}), encoding='utf-8')
-            return salud.check_model(cycle, published)
+            return salud.check_model(cycle, published, operation)
 
     def test_no_cycle_or_quiet_cycle_has_no_problems(self):
         self.assertEqual(self.check(None), [])
@@ -41,6 +41,31 @@ class ModelCycleTests(unittest.TestCase):
         self.assertEqual(self.check({'estado': 'candidato', 'candidato': 'v2'}, published_version='v2'), [])
         biased = {'estado': 'rechazado', 'campeon': 'v1', 'comparacion': {'deriva': {'sesgo_mediano_campeon': -186}}}
         self.assertIn('-186 USD/m²', self.check(biased)[0])
+
+    def test_relative_bias_is_measured_against_the_price_level_of_each_operation(self):
+        rent = {'estado': 'rechazado', 'campeon': 'v1',
+                'comparacion': {'deriva': {'sesgo_mediano_campeon': -670, 'sesgo_relativo_campeon': -0.035}}}
+        self.assertEqual(self.check(rent, operation='alquiler'), [])
+        rent['comparacion']['deriva'].update(sesgo_mediano_campeon=-1300, sesgo_relativo_campeon=-0.068)
+        problem = self.check(rent, operation='alquiler')[0]
+        self.assertIn('-1300 ARS/m² por mes (-6.8 %)', problem)
+        self.assertIn('alquiler', problem)
+
+    def test_drift_range_coverage_quality_and_matcher_monitors(self):
+        entry = {'estado': 'rechazado', 'campeon': 'v1', 'comparacion': {
+            'deriva': {'psi': {'precio_m2': 0.31, 'covered_area': 0.04}},
+            'rangos_campeon': {'debajo': 0.22, 'debajo_ic95': [0.17, 0.28], 'encima': 0.09, 'encima_ic95': [0.05, 0.14]}},
+            'monitores': {'calidad': {'subas': {'pin_fuera_del_barrio': [1.7, 6.2]}},
+                          'entidades': {'marcados': 20, 'aciertos': 14, 'precision': 0.7, 'precision_ic95': [0.48, 0.85],
+                                        'precision_objetivo': 0.95}}}
+        problems = self.check(entry)
+        self.assertEqual(len(problems), 4)
+        self.assertIn('precio_m2 (PSI 0.31)', problems[0])
+        self.assertIn('22.0 % de los avisos nuevos por debajo', problems[1])
+        self.assertIn('«pin_fuera_del_barrio» pasó de 1.7 % a 6.2 %', problems[2])
+        self.assertIn('14 de 20', problems[3])
+        # Un modelo distinto del publicado no se juzga por su cobertura ni su deriva; la calidad de datos sí cuenta.
+        self.assertEqual(len(self.check(entry, published_version='v2')), 2)
 
 
 class RunsTests(unittest.TestCase):
@@ -57,6 +82,12 @@ class RunsTests(unittest.TestCase):
         self.assertIn('61.0 % de los avisos vigentes', problems[2])
         self.assertEqual(len(problems), 3)
         self.assertEqual(salud.check_runs([], NOW, ('venta',)), ['No hay ninguna corrida de venta en el historial.'])
+
+    def test_a_run_with_far_more_alerts_than_usual(self):
+        usual = [run('venta', d, alertas=a) for d, a in ((6, 3), (5, 0), (4, 4), (3, 2), (2, 5))]
+        self.assertEqual(salud.check_operation(usual + [run('venta', 1, alertas=15)], NOW, 'venta'), [])
+        problems = salud.check_operation(usual + [run('venta', 1, alertas=40)], NOW, 'venta')
+        self.assertIn('generó 40 alertas, contra una mediana de 3', problems[0])
 
     def test_a_site_stopped_in_consecutive_runs(self):
         blocked = {'century21': 'completo', 'remax': 'detenido: respondió HTTP 403 o un desafío'}
@@ -146,7 +177,7 @@ class MakeTests(unittest.TestCase):
     def test_github_actions_skips_the_local_history(self):
         with tempfile.TemporaryDirectory() as temp:
             missing = Path(temp) / 'no-existe.jsonl'
-            self.assertTrue(salud.check(NOW, history=missing, make=lambda: [], cycle=missing))  # sin historial: la captura no corrió
+            self.assertTrue(salud.check(NOW, history=missing, make=lambda: [], models={'venta': (missing, missing)}))  # sin historial: la captura no corrió
             self.assertEqual(salud.check(NOW, history=None, make=lambda: ['de Make']), ['de Make'])
 
 
