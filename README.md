@@ -488,7 +488,20 @@ La tarea de Windows **PrecioEntornoCABA\Actualizar avisos** corre cada 2 días a
 - **Importación:** guarda el lote en `data/local/real.sqlite3`, donde se generan las alertas.
 - **Historial:** agrega una línea a `data/local/actualizaciones.jsonl` con avisos nuevos y alertas. La salida completa queda en `data/local/actualizar.log`.
 
-Las alertas se ven en la app, en **Datos reales**. Para administrar la tarea desde PowerShell:
+Las alertas se ven en la app, en **Datos reales**.
+
+La tarea se crea o se rehace con [scripts/programar-actualizar.ps1](scripts/programar-actualizar.ps1):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\programar-actualizar.ps1
+```
+
+Así queda configurada desde el 12/12/2026:
+- **Corre sin ventana**, mediante [scripts/sin-ventana.vbs](scripts/sin-ventana.vbs). Con una consola visible, cerrarla cortaba la captura a mitad de camino.
+- **Si la computadora estaba apagada a las 9:00, corre apenas se pueda.** Antes esa corrida se perdía: entre el 9/11 y el 11/12 no llegaron a empezar 7 de las 17 corridas previstas.
+- **Espera a que haya red** y tiene un tope de 4 horas.
+
+Para administrar la tarea desde PowerShell:
 
 ```powershell
 schtasks /Query /TN "PrecioEntornoCABA\Actualizar avisos"
