@@ -15,8 +15,11 @@ Reglas, y por qué:
   aviso que sigue publicado semanas suele estar caro, y su precio actual metería sesgo de supervivencia.
 - **Origen de la captura.** `incremental`: el aviso apareció por primera vez en una corrida programada que
   lee los más recientes de su fuente, así que es nuevo en el mercado. `stock`: apareció en la primera
-  lectura de la fuente o en un barrido completo (aviso viejo, nuevo solo para nosotros). `importacion`:
-  entró por un archivo importado (Zonaprop, Clarín). La prueba hacia adelante usa solo `incremental`.
+  lectura de la fuente, en un barrido completo o en una lectura amplia (un sitio que aportó más avisos que una
+  corrida de recientes, como Mob en un barrido, que nunca puede probarse completo), o la base ya lo había visto
+  antes por otra vía (la carga inicial de Mob está en `mob-alquiler-20261108/`). Son avisos viejos, nuevos solo
+  para nosotros. `importacion`: entró por un archivo importado (Zonaprop, Clarín). La prueba hacia adelante usa
+  solo `incremental`.
 - **Ventana móvil** sobre la primera vista, para no mezclar mercados de momentos distintos.
 - **Errores de carga.** Se marcan con reglas que no dependen del precio por m² del propio barrio, y
   salen del ajuste (`entrena=False`) pero no de la medición. «USD/m² en el 1 % más bajo del barrio»
@@ -62,6 +65,7 @@ DEFAULT_OUT = ROOT / 'data/processed/dataset-base'
 # Las mismas capas de puntos de interés del modelo publicado (resultados.json de `ampliado`).
 DEFAULT_POI = (ROOT / 'data/raw/osm-20261107', ROOT / 'data/processed/poi-badata')
 VENTANA_DIAS = 180
+RECENT_MAX = 200  # --max-avisos por defecto de precio_entorno.actualizar: una corrida de recientes no trae más
 # Por operación: base, salida, prefijo de las carpetas de captura, moneda del objetivo y precio mínimo plausible.
 OPERACIONES = {
     'venta': {'base': DEFAULT_DB, 'salida': DEFAULT_OUT, 'capturas': 'inmobiliarias-', 'moneda': 'USD',
@@ -99,24 +103,30 @@ def read_store(path, operation='venta'):
 
 
 def read_capture(folder, prefix='inmobiliarias-'):
-    """Carpeta de captura → carpeta, si fue programada, barridos completos por sitio e IDs leídos."""
+    """Carpeta de captura → carpeta, si fue programada, sitios leídos de punta a punta e IDs leídos.
+
+    Un sitio se leyó de punta a punta si su barrido fue completo o si aportó más IDs que una corrida de
+    recientes (`max_avisos` del registro; las carpetas viejas no lo guardan y valen las 200 por defecto).
+    """
     avisos = folder / 'avisos.json'
     if not avisos.exists():
         return None
-    sweeps = folder / 'vistos.json'
-    complete = ({site: bool(v.get('barrido_completo')) for site, v in
-                 json.loads(sweeps.read_text(encoding='utf-8')).items()} if sweeps.exists() else {})
+    sweeps, log = folder / 'vistos.json', folder / 'registro.json'
+    seen = json.loads(sweeps.read_text(encoding='utf-8')) if sweeps.exists() else {}
+    recent_max = (json.loads(log.read_text(encoding='utf-8')).get('max_avisos') if log.exists() else None) or RECENT_MAX
+    wide = {site: bool(v.get('barrido_completo')) or len(v.get('ids') or ()) > recent_max for site, v in seen.items()}
     ids = [r.get('listing_id') or r.get('id') for r in json.loads(avisos.read_text(encoding='utf-8'))]
     scheduled = re.fullmatch(re.escape(prefix) + r'\d{8}-\d{4}', folder.name)
     return {'carpeta': folder.name[len(prefix):], 'programada': bool(scheduled),
-            'barridos': complete, 'id': ids}
+            'barridos': wide, 'id': ids}
 
 
-def capture_origins(raw, prefix='inmobiliarias-'):
+def capture_origins(raw, prefix='inmobiliarias-', first_seen=None):
     """{id: origen} según la primera carpeta de captura de la operación en la que aparece cada aviso.
 
-    `incremental` si esa carpeta es una corrida programada posterior al primer día de la fuente y no
-    fue un barrido completo; si no, `stock`.
+    `incremental` si esa carpeta es una corrida programada posterior al primer día de la fuente, el sitio
+    no se leyó de punta a punta en ella y la base no había visto el aviso antes (`first_seen`: {id:
+    primera vista ISO}, de `read_store`); si no, `stock`.
     """
     folders = sorted(Path(raw).glob(f'{prefix}2*'))
     captures = [c for c in map(read_capture, folders, [prefix] * len(folders)) if c]
@@ -129,7 +139,9 @@ def capture_origins(raw, prefix='inmobiliarias-'):
     swept = np.array([b.get(site, False) for b, site in zip(rows['barridos'], rows['sitio'])], dtype=bool)
     scheduled = rows['programada'].astype(bool) & (rows['dia'] > first_day) & ~swept
     rows['origen'] = np.where(scheduled, 'incremental', 'stock')
-    first = rows.drop_duplicates('id', keep='first')  # las carpetas van en orden cronológico
+    first = rows.drop_duplicates('id', keep='first').copy()  # las carpetas van en orden cronológico
+    seen_day = first['id'].map(first_seen or {}).fillna('').astype(str).str[:10].str.replace('-', '')
+    first.loc[seen_day.ne('') & seen_day.lt(first['dia']), 'origen'] = 'stock'
     return dict(zip(first['id'], first['origen']))
 
 
@@ -252,7 +264,9 @@ def assemble(operation='venta', base=None, captures=DEFAULT_RAW, poi=DEFAULT_POI
     # El emparejador se ajustó con pares de venta: en alquiler no está validado y se usa la regla anterior.
     matcher = joblib.load(entidades.MATCHER) if operation == 'venta' and entidades.MATCHER.exists() else None
     shapes = contrato_datos.shapes_by_barrio(barrios or contrato_datos.DEFAULT_BARRIOS)
-    df, summary = build(read_store(base, operation), capture_origins(captures, config['capturas']),
+    store = read_store(base, operation)
+    first_seen = dict(zip(store['id'], store['primera_vista']))
+    df, summary = build(store, capture_origins(captures, config['capturas'], first_seen),
                         load_osm(*poi), window_days, shapes, matcher, operation, rates)
     summary.update(base=base.name, puntos_de_interes=[Path(p).name for p in poi])
     return df, summary
