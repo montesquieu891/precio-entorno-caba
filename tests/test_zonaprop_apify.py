@@ -7,7 +7,7 @@ from pathlib import Path
 
 from precio_entorno.importing import parse_listings
 from precio_entorno.inmobiliarias import CATALOG
-from precio_entorno.zonaprop_apify import adapt, adapt_all, check_pricing, reread, run
+from precio_entorno.zonaprop_apify import PORTAL_MAX, ROOM_BANDS, adapt, adapt_all, check_pricing, reread, run
 
 CAPTURED = '2026-11-08T12:00:00+00:00'
 
@@ -216,6 +216,26 @@ class ZonapropTests(unittest.TestCase):
                          details=False)
         self.assertEqual([c['barrio'] for c in log['corridas']], ['Caballito'])  # 4,0 + 0,6 cobrado: sin saldo
         self.assertIn('Almagro', log['detenido'])
+    def test_splits_each_barrio_by_rooms_and_flags_the_portal_cap(self):
+        full = [zp_item(n) for n in range(100, 100 + PORTAL_MAX)]   # una búsqueda que llega al máximo del portal
+        client = FakeClient(full)
+        with tempfile.TemporaryDirectory() as temp:
+            listings, log = run([(1, client)], Path(temp) / 'a', ['Caballito'], 'venta', 0, 1.0, 0.1,
+                                details=False, split_rooms=True)
+        bodies = [c[2] for c in client.calls if c[0].endswith('/runs')]
+        self.assertEqual([(b['minRooms'], b['maxRooms']) for b in bodies], list(ROOM_BANDS))
+        self.assertEqual([c['ambientes'] for c in log['corridas']], ['1', '2', '3', '4+'])
+        self.assertTrue(all(c['tope_portal'] for c in log['corridas']))
+        self.assertEqual(len(listings), PORTAL_MAX)               # los repetidos entre tramos cuentan una vez
+        self.assertTrue(log['partir_ambientes'])
+
+    def test_without_split_the_search_has_no_room_filter(self):
+        client = FakeClient([zp_item(21)])
+        with tempfile.TemporaryDirectory() as temp:
+            _, log = run([(1, client)], Path(temp) / 'a', ['Caballito'], 'venta', 1, 0.5)
+        body = [c[2] for c in client.calls if c[0].endswith('/runs')][0]
+        self.assertNotIn('minRooms', body)
+        self.assertEqual((log['corridas'][0]['ambientes'], log['corridas'][0]['tope_portal']), (None, False))
 
 if __name__ == '__main__':
     unittest.main()
