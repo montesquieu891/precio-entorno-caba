@@ -1,0 +1,130 @@
+# Modelo de alquiler
+
+Cifras al 12/12/2026, sobre la base de alquiler: 5.680 avisos de 48 barrios, vistos por primera vez entre el 8/11 y el
+7/12/2026. Son **alquileres mensuales publicados**, no contratos firmados ni tasaciones. Los delitos registrados no
+entran al modelo.
+
+El protocolo es el mismo que el de venta ([`docs/modelo-protocolo-unico.md`](modelo-protocolo-unico.md) y
+[`docs/modelo-venta-v2.md`](modelo-venta-v2.md)): CV anidada agrupada 5×3 por bloques de edificio, prueba hacia
+adelante con avisos nuevos en el mercado, rango CQR calibrado y la misma lectura conformal con Benjamini–Hochberg.
+Este documento cuenta solo lo que cambia en alquiler.
+
+Informes y artefactos:
+- [`reports/modelo-alquiler/evaluacion.md`](../reports/modelo-alquiler/evaluacion.md): la evaluación;
+- `data/processed/dataset-alquiler/manifiesto.json`: el dataset (fuentes, monedas, reglas de carga);
+- `data/processed/inferencia-alquiler/`: el modelo. No va al Actor de Apify ni a Git (tiene coordenadas e ids de
+  avisos, y el repositorio es público).
+
+```
+python -m entrenamiento.cotizaciones --desde 2026-10-01          # 1. serie oficial del BCRA (una vez, y al ampliar)
+python -m entrenamiento.dataset --operacion alquiler             # 2. dataset en ARS/m² por mes
+python -m entrenamiento.evaluar --dataset data/processed/dataset-alquiler/dataset_modelo.csv \
+    --informe reports/modelo-alquiler --salida data/processed/evaluacion-alquiler
+python -m entrenamiento.entrenar entrenar --dataset data/processed/dataset-alquiler/dataset_modelo.csv \
+    --evaluacion reports/modelo-alquiler/evaluacion.json \
+    --oof data/processed/evaluacion-alquiler/predicciones_oof.csv --salida data/processed/inferencia-alquiler
+python -m precio_entorno.valuaciones --operacion alquiler        # 3. lo que lee la web
+```
+
+## 1. Moneda: un solo objetivo en pesos
+
+El 81 % de los avisos se publica en pesos (4.605) y el 19 % en dólares (1.075). El objetivo es **ARS por m² cubierto
+por mes**.
+- **Conversión.** Un aviso en USD se convierte con el tipo de cambio oficial del BCRA (API pública de Estadísticas
+  Cambiarias) del día de su primera vista. Un fin de semana o feriado usa el último día hábil anterior, y nunca se
+  inventa una cotización hacia atrás. Ningún aviso quedó sin cotización.
+- **El original se conserva.** `precio_publicado`, `moneda` y `cotizacion` quedan en el dataset: la conversión es una
+  vista derivada, con su fuente y su fecha.
+- **La moneda es variable del modelo.** Un alquiler en dólares es otro segmento: se concentra en Palermo, Puerto Madero
+  y Recoleta, y se publica más caro por m² aun convertido (mediana en Palermo: 21.394 ARS/m² en pesos contra 30.910 en
+  dólares convertidos).
+- **Por qué el oficial y no el MEP.** El BCRA no publica el MEP. En una ventana de un mes la brecha casi no se mueve, y
+  la variable `moneda` absorbe la diferencia de nivel. Hay que revisarlo cuando los datos cubran varios meses.
+- **La moneda de la primera vista.** 13 avisos cambiaron de moneda después de publicarse. Se usa la de la primera
+  vista, igual que el precio.
+
+El contrato de entrada (`entrada.validate`) separa las operaciones: un frame con `moneda` (precio en pesos) no entra
+al modelo de venta, y uno con `currency` no entra al de alquiler.
+
+## 2. Datos y errores de carga
+
+- **Duplicados.** No hay pares etiquetados de alquiler, y el emparejador se ajustó con pares de venta. Por eso los
+  grupos salen de la regla anterior (`duplicate_groups`) más los bloques de edificio: 4.487 grupos.
+- **Errores de carga.** Las reglas son las de venta, con un mínimo de **ARS 100.000 por mes** en lugar de USD 25.000.
+  Quedan 78 avisos fuera del ajuste: 37 con la cubierta menor a la mitad de la total, 27 con superficie imposible para
+  su barrio, 13 con menos de 12 m² por ambiente y 2 bajo el mínimo. Se miden igual.
+- **Ajuste del contrato.** El indicador `ajuste_frecuente` (mensual, bimestral o trimestral) se lee desde el
+  12/12/2026, sin guardar el texto. Los avisos anteriores no lo tienen, así que todavía no es variable. Entra como
+  candidata cuando haya cobertura.
+- **Sin deflactar.** Con un mes de datos, deflactar por IPC agrega ruido. Ver la deriva en §4.
+
+## 3. Resultados: CV anidada agrupada
+
+| Modelo | MAE (ARS/m² por mes) | IC 95 % | MdAPE | ±20 % | ΔMAE contra comparables |
+|---|---|---|---|---|---|
+| Mediana de comparables | 4.562,9 | 4.368–4.745 | 15,8 % | 61 % | — |
+| Ridge (log) | 3.709,7 | 3.560–3.854 | 12,5 % | 70 % | −853 [−958; −758] |
+| HGB (objetivo crudo, pérdida absoluta) | 3.503,4 | 3.348–3.646 | 11,7 % | 73 % | −1.060 [−1.152; −967] |
+| HGB (log) | 3.490,8 | 3.344–3.627 | 11,5 % | 73 % | −1.072 [−1.174; −966] |
+| LightGBM (log) · solo evaluado | 3.486,9 | 3.337–3.624 | 11,7 % | 74 % | −1.076 [−1.190; −969] |
+| **Procedimiento publicado** | **3.493,9** | **3.341–3.642** | **11,6 %** | **73 %** | **−1.069 [−1.165; −973]** |
+
+En los informes, la familia de objetivo crudo se llama «HGB (USD/m², pérdida absoluta)». El nombre viene de venta y es
+la clave de los informes publicados. En alquiler esa familia predice ARS/m².
+
+- La búsqueda interna eligió el HGB de objetivo crudo en 4 pliegues y el HGB (log) en 1. El reajuste final con todos los
+  datos eligió HGB (log). LightGBM no gana, igual que en venta.
+- **Qué aporta cada grupo de variables:** solo los campos básicos dan 3.797,9; con el entorno, 3.689,0; con todo
+  (vecinos, edificio, rasgos, calidad del pin, moneda), 3.493,9.
+- **Dónde erra más:** Puerto Madero (MAE 11.177, MdAPE 18 %), Palermo (5.934) y Retiro (5.299), donde se mezclan los dos
+  segmentos de moneda. Los barrios del oeste y del sur erran entre 1.700 y 2.600 (MdAPE 7–11 %).
+- **Sensibilidad espacial:** con pliegues por celda de ~1 km el MAE sube 74 ARS/m². El optimismo por cercanía es chico.
+
+## 4. Prueba hacia adelante y deriva
+
+Entrena con 4.384 avisos vistos antes del 7/12 y prueba con 321 avisos nuevos en el mercado desde esa fecha.
+
+- Procedimiento: MAE 4.078,8 [3.526; 4.727]. Comparables: 5.251,1. **ΔMAE −1.172 [−1.541; −814]**: el modelo gana con
+  significancia también en avisos que nunca vio.
+- **Sesgo mediano +670 ARS/m²** (~3 %): los avisos nuevos se publican por encima de lo que espera un modelo ajustado con
+  avisos de semanas anteriores. Es lo esperable con alquileres en pesos e inflación mensual.
+- Los dos remedios de venta no entran. Los pesos por recencia empeoran: +103 [−65; 285]. La corrección por el sesgo
+  reciente no cambia nada: −1,1 [−2,1; 0,0]. El sesgo de la ventana interna anterior al corte era nulo, y la deriva
+  apareció después.
+- **Pendiente:** con varios meses de datos, evaluar el objetivo deflactado por IPC, o una tendencia temporal, con la
+  misma prueba hacia adelante.
+
+## 5. Rango P10–P90 y lectura
+
+- **Rango.** Con la calibración `cv`, cada cola quedó dentro de ±5 puntos de lo nominal en avisos nuevos. Por debajo
+  queda el 7,5 % [5,1; 10,9] y por encima el 6,9 % [4,6; 10,2], así que el rango es algo conservador. El ancho relativo
+  mediano es 56 %. Se muestra para unidades sueltas y avisos sin pin exacto. En los emprendimientos la cola superior
+  cubrió de más (2,3 %), así que se muestra solo la estimación.
+- **Lectura conformal.** En avisos nuevos, el 13,7 % [10,4; 17,9] tiene p < 0,10 (se esperaba 10 %): la alerta daría
+  algo más de falsas gangas que las prometidas. Eso viene de la deriva de §4. Con Benjamini–Hochberg por barrio, la
+  corrida del 12/12 no marca ningún aviso como «debajo de lo esperado».
+
+## 6. Valuaciones en la web (`data/processed/valuaciones/alquiler.json`)
+
+- **Cada aviso se muestra en su moneda.** Un aviso en USD se compara en pesos con la última cotización oficial guardada
+  (11/12/2026: ARS 1.629). Su estimación y su rango vuelven a USD con esa misma cotización. El archivo y la web dicen qué
+  cotización se usó.
+- **Redondeo según la escala:** miles de pesos y decenas de dólares.
+- **Índice por barrio en ARS/m² por mes**, para la misma unidad estándar de venta, publicada en pesos. Se calcula solo
+  sobre las ubicaciones de los avisos en pesos de cada barrio. Ejemplo: Puerto Madero tiene 171 alquileres, pero solo
+  6 en pesos. Evaluar la unidad en pesos en las 171 ubicaciones sería una extrapolación del modelo con un IC angosto de
+  mentira. Con 6 puntos, la varianza es grande y el barrio se contrae hacia la media de CABA. La web muestra el índice
+  solo en búsquedas en pesos.
+- **El índice de alquiler en pesos es plano, y es lo que muestran los datos.** Un 2 ambientes de 40–60 m² se publica en
+  una mediana de 17.442 ARS/m² en Villa Lugano y 20.783 en Palermo: una diferencia del 19 %, contra el 2× que hay en
+  venta. El índice queda por debajo de esas medianas porque la unidad estándar no declara rasgos (balcón, amenities) y
+  tiene la antigüedad mediana.
+
+## 7. Limitaciones
+
+- Un mes de datos, con una deriva de precios en pesos que el modelo todavía no corrige (§4).
+- El MEP no está disponible en el BCRA. Con brechas que se mueven, la conversión al oficial puede sesgar el segmento en
+  dólares.
+- No hay pares de duplicados etiquetados en alquiler.
+- El modelo no va al Actor de Apify. Alquiler no pasa por Sheets ni por Looker: solo lo usan la web y
+  `actualizar --operacion alquiler --inferencia`.

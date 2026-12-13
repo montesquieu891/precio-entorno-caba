@@ -1,0 +1,95 @@
+{
+  "pares_candidatos": 169766,
+  "etiquetados": 288,
+  "positivos": 104,
+  "etiquetador": {
+    "persona": 173,
+    "regla": 115
+  },
+  "umbral": 0.897023866484192,
+  "precision_objetivo": 0.95,
+  "medicion": {
+    "emparejador": {
+      "precision": 0.9673999808423001,
+      "recall": 0.27955858200003686,
+      "ic95": {
+        "precision": [
+          0.8831056117260973,
+          1.0
+        ],
+        "recall": [
+          0.20408554213193408,
+          0.37912375663461373
+        ]
+      }
+    },
+    "regla_anterior": {
+      "precision": 0.9303575792131629,
+      "recall": 0.21078078576832937,
+      "ic95": {
+        "precision": [
+          0.8290016604504747,
+          1.0
+        ],
+        "recall": [
+          0.13492937277300937,
+          0.30075252829737364
+        ]
+      }
+    },
+    "diferencia_ic95": {
+      "precision": [
+        0.0,
+        0.10354868369859137
+      ],
+      "recall": [
+        -0.017754830947375677,
+        0.16205985245761667
+      ]
+    }
+  },
+  "coeficientes_estandarizados": {
+    "misma_fuente": -0.143,
+    "misma_ambientes": -0.03,
+    "dif_cubierta": -1.538,
+    "dif_total": -1.339,
+    "dif_precio_log": -2.845,
+    "dif_expensas": -0.405,
+    "dif_edad": 0.012,
+    "misma_cocheras": 0.408,
+    "rasgos_coinciden": 0.154,
+    "distancia_log": -1.344,
+    "pines_precisos": 0.457
+  },
+  "fecha_utc": "2026-12-12T01:49:39+00:00",
+  "auditoria_regla": {
+    "n": 17,
+    "acuerdos": 16,
+    "acuerdo": 0.9411764705882353,
+    "ic95": [
+      0.73,
+      0.99
+    ],
+    "desacuerdos": [
+      {
+        "id_a": "century21:384173",
+        "id_b": "migliorisi:a33274",
+        "motivo": "dos fuentes con ambientes, superficie y precio iguales"
+      }
+    ]
+  },
+  "sin_decidir": {
+    "total": 12,
+    "por_motivo": {
+      "no_se_caido": 6,
+      "no_se": 6
+    },
+    "por_estrato": {
+      "0": 2,
+      "1": 2,
+      "2": 3,
+      "3": 3,
+      "4": 2
+    }
+  }
+}

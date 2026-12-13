@@ -108,12 +108,15 @@ class FailureCharacterizationTests(unittest.TestCase):
         logged = json.loads((self.dir / 'h.jsonl').read_text(encoding='utf-8'))
         self.assertEqual((logged['estado'], logged['make']['enviado']), ('error', True))
 
-    def test_inference_on_rentals_is_reported_as_unsupported(self):
-        with patch.object(actualizar, '_capture_and_import', return_value={'estado': 'ok', 'alertas': []}):
+    def test_inference_on_rentals_without_a_rent_model_is_an_error_not_a_failed_run(self):
+        from precio_entorno import valuaciones
+        with patch.object(actualizar, '_capture_and_import', return_value={'estado': 'ok', 'alertas': []}), \
+                patch.object(valuaciones, 'RENT_MODEL', self.dir / 'sin-modelo'):
             entry = update(self.store, self.dir / 'c1', ['ficticia'], 10, client=PoliteClient(),
                            echo=lambda line: None, operation='alquiler', infer=True)
         self.assertEqual(entry['estado'], 'ok')
-        self.assertEqual(entry['inferencia'], {'estado': 'error', 'error': 'La inferencia solo admite venta en USD.'})
+        self.assertEqual(entry['inferencia']['estado'], 'error')
+        self.assertIn('Todavía no hay modelo de alquiler', entry['inferencia']['error'])
 
     def test_make_test_runs_are_fictitious_and_cover_each_route(self):
         error, searches = actualizar.test_run('error', 'venta')

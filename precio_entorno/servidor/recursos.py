@@ -9,6 +9,7 @@ Tres clases, una por tipo de dato, y cada una esconde cuándo su copia en memori
 Las rutas no ven claves de caché ni candados: piden el dato y reciben la versión vigente.
 """
 
+import json
 import threading
 from hashlib import sha256
 from pathlib import Path
@@ -186,3 +187,40 @@ class Delitos:
         if key not in self._cells:
             self._cells[key] = entorno.crime_cells(path, period, tipo, bbox)
         return self._cells[key]
+
+
+class Valuaciones:
+    """Valuaciones del modelo (`precio_entorno.valuaciones`): la referencia de cada aviso vigente y el índice por
+    barrio, un archivo por operación (`venta.json`, `alquiler.json`). Se generan en cada captura con el mismo
+    servicio que usa el Actor; acá solo se leen, y se vuelven a leer cuando el archivo cambia. Sin archivo, la web
+    muestra solo los comparables."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self._hits = {}  # operación → (mtime_ns, datos)
+
+    def data(self, operacion='venta'):
+        path = self.folder / f'{operacion}.json'
+        try:
+            mtime = path.stat().st_mtime_ns
+        except FileNotFoundError:
+            return None
+        hit = self._hits.get(operacion)
+        if hit is None or hit[0] != mtime:
+            hit = self._hits[operacion] = (mtime, json.loads(path.read_text(encoding='utf-8')))
+        return hit[1]
+
+    def for_listing(self, listing_id, modo, operacion):
+        """La valuación de un aviso, solo con datos reales (la demo es ficticia)."""
+        data = self.data(operacion) if modo == 'real' else None
+        found = (data or {}).get('avisos', {}).get(listing_id)
+        if not found:
+            return None
+        return {**found, 'modelo_version': data['modelo_version'], 'generado_utc': data['generado_utc'],
+                'cotizacion': data.get('cotizacion')}
+
+    def index(self, modo, operacion, moneda):
+        """El índice por barrio si la búsqueda está en la moneda del modelo (USD en venta, ARS en alquiler)."""
+        data = self.data(operacion) if modo == 'real' else None
+        index = (data or {}).get('indice')
+        return index if index and index['unidad'].get('moneda', 'USD') == moneda else None

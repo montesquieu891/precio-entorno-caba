@@ -5,6 +5,9 @@ Responde la devolución de Ciencia de Datos del 3/12/2026 (4,0/5; Feature Engine
 no tasaciones ni precios de cierre. Los delitos registrados no entran al modelo: se muestran como contexto, con su
 período y su unidad geográfica.
 
+> **Actualización 11/12/2026:** el modelo vigente es la v2 ([`docs/modelo-venta-v2.md`](modelo-venta-v2.md)), con
+> partición por edificio, rango de precio y dos variables nuevas. Este documento conserva las cifras de la v1.
+
 Informes que respaldan este documento:
 - [`reports/modelo/evaluacion.md`](../reports/modelo/evaluacion.md): el protocolo único.
 - [`reports/modelo/ablacion.json`](../reports/modelo/ablacion.json): la ablación.

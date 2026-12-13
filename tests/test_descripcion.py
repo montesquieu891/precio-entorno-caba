@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from precio_entorno.descripcion import DESCRIPTION_FIELDS, traits
+from precio_entorno.descripcion import DESCRIPTION_FIELDS, PRICE_FIELDS, traits
 from precio_entorno.importing import parse_listings
 from precio_entorno.store import Store
 from precio_entorno.zonaprop_apify import adapt, complete_base
@@ -21,6 +21,12 @@ class TraitsTest(unittest.TestCase):
         self.assertEqual(found['bright'], 1)
         self.assertEqual(found['amenities'], 1)
         self.assertEqual(found['rear_facing'], 0)
+
+    def test_ajuste_frecuente_del_contrato_de_alquiler(self):
+        self.assertEqual(traits('Contrato de 2 años con ajuste trimestral por IPC')['frequent_adjustment'], 1)
+        self.assertEqual(traits('Se actualiza cada 3 meses')['frequent_adjustment'], 1)
+        self.assertEqual(traits('Ajuste anual por ICL')['frequent_adjustment'], 0)
+        self.assertNotIn('frequent_adjustment', PRICE_FIELDS)
 
     def test_negaciones_no_cuentan(self):
         found = traits('No apto crédito. No tiene balcón. Sin amenities. Poco luminoso.')

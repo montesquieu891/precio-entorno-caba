@@ -44,6 +44,13 @@ def _link(url):
     return ''
 
 
+def _copies(alert):
+    """Enlaces a las otras publicaciones del mismo inmueble, si las hay."""
+    links = [_link(url).replace('Ver aviso', 'otra publicación') for url in alert.get('tambien_en') or []]
+    links = [link for link in links if link]
+    return f" · también en {', '.join(links)}" if links else ''
+
+
 def group(alerts, searches=()):
     """Agrupa las alertas por búsqueda y arma asunto, texto y HTML para un solo correo por búsqueda."""
     known = {s['id']: s for s in searches}
@@ -57,7 +64,7 @@ def search_email(search_id, items, search):
     """Asunto, texto y HTML del correo de una búsqueda con sus avisos nuevos."""
     description = describe_search(search) if search else f'Búsqueda {search_id}'
     noun = 'aviso nuevo' if len(items) == 1 else 'avisos nuevos'
-    rows = ''.join(f'<li>{html.escape(_line(a))} {_link(a.get("url"))}</li>' for a in items)
+    rows = ''.join(f'<li>{html.escape(_line(a))} {_link(a.get("url"))}{_copies(a)}</li>' for a in items)
     return {
         'busqueda': search_id, 'descripcion': description, 'cantidad': len(items),
         'asunto': f'{len(items)} {noun} · {description}',
@@ -68,6 +75,33 @@ def search_email(search_id, items, search):
     }
 
 
+def dedupe(alerts, previous, inmueble_of):
+    """Una alerta por inmueble y búsqueda: (alertas que quedan, cuántas se descartaron).
+
+    El mismo departamento publicado en dos portales, o dos veces en uno, es un solo aviso nuevo para quien busca.
+    - Si la búsqueda ya recibió ese inmueble en una corrida anterior (`previous`: pares (búsqueda, aviso)), la
+      alerta se descarta: no es nuevo.
+    - Si llega varias veces en la misma corrida, queda la primera (por ID) con los enlaces de las otras en
+      `tambien_en`.
+    `inmueble_of` es {aviso: inmueble} (`entrenamiento.entidades`); un aviso que no está es su propio inmueble.
+    Sin mapa (vacío) no se deduplica nada.
+    """
+    if not inmueble_of:
+        return list(alerts), 0
+    seen = {(search, inmueble_of.get(listing, listing)) for search, listing in previous}
+    groups = {}
+    for alert in sorted(alerts, key=lambda a: str(a['aviso'])):
+        groups.setdefault((alert['busqueda'], inmueble_of.get(alert['aviso'], alert['aviso'])), []).append(alert)
+    kept = [with_copies(items) for key, items in groups.items() if key not in seen]
+    return kept, len(alerts) - len(kept)
+
+
+def with_copies(items):
+    """La primera alerta de un inmueble, con los enlaces de sus otras publicaciones."""
+    return {**items[0], 'tambien_en': [a['url'] for a in items[1:] if a.get('url')]}
+
+
 def alert_row(alert):
-    """Solo los campos de una alerta que viajan a Make."""
-    return {k: alert.get(k) for k in ALERT_FIELDS}
+    """Solo los campos de una alerta que viajan a Make (y las otras publicaciones del inmueble, si las hay)."""
+    copies = {'tambien_en': alert['tambien_en']} if alert.get('tambien_en') else {}
+    return {**{k: alert.get(k) for k in ALERT_FIELDS}, **copies}

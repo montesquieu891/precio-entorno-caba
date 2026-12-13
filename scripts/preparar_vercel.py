@@ -34,6 +34,7 @@ OUT = ROOT / '.vercel-build'
 CODE = ('precio_entorno', 'web', 'data/fixtures')
 DATA = {
     'data/processed/entorno': '*',
+    'data/processed/valuaciones': '*.json',  # referencias del modelo e índice por barrio (precio_entorno.valuaciones)
     'data/local/radar': '**/*',
     'data/local': 'cocheras.json',  # catálogo autorizado de cocheras mensuales (docs/cocheras.md)
     'data/raw': 'delitos_20[0-9][0-9].csv',

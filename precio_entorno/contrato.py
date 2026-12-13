@@ -55,6 +55,11 @@ TRAITS = {
                                      r'\bpor escaleras?\b(?! (y|o) (por )?(ascensor|elevador))')),
     'step_free': ('acceso_sin_escalones', (r'\bsin escalones\b', r'\bacceso a nivel\b', r'\brampa de (acceso|ingreso)\b',
                                            r'\b(apto|accesible|preparado) (para )?(silla de ruedas|personas con movilidad reducida)\b')),
+    # Alquiler: el contrato ajusta cada tres meses o menos. Se lee desde el 12/12/2026, solo lo usa el modelo
+    # de alquiler cuando haya cobertura (ver RENT_FIELDS en descripcion.py) y no entra en los análisis de venta.
+    'frequent_adjustment': ('ajuste_frecuente', (
+        r'\b(ajust\w*|actualiza\w*|aumento\w*)\s+(mensual|bimestral|trimestral)(es)?\b',
+        r'\b(ajust\w*|actualiza\w*|aumenta\w*)\s+cada\s+(1|2|3|un|uno|dos|tres)\s+mes(es)?\b')),
 }
 
 # Rangos plausibles para departamentos en venta en CABA. Un separador de miles
