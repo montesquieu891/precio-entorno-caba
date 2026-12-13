@@ -15,8 +15,14 @@ rem Ciclo del modelo: si hay 300 avisos nuevos o mas, entrena un retador y lo co
 rem Si gana, queda como candidato en data\processed\inferencia\candidatos; publicarlo es manual.
 echo ===== %date% %time% ciclo del modelo >> data\local\actualizar.log
 %PY% -m entrenamiento.ciclo >> data\local\actualizar.log 2>&1
+echo ===== %date% %time% cotizaciones del BCRA >> data\local\actualizar.log
+if exist data\raw\bcra-cotizaciones\usd-oficial.json %PY% -m entrenamiento.cotizaciones >> data\local\actualizar.log 2>&1
 echo ===== %date% %time% alquiler >> data\local\actualizar.log
-if exist data\local\real-alquiler.sqlite3 %PY% -m precio_entorno.actualizar --operacion alquiler --autorizacion-confirmada --barrido-cada-dias 7 >> data\local\actualizar.log 2>&1
+set INFERENCIA_ALQUILER=
+if exist data\processed\inferencia-alquiler\modelo.joblib set INFERENCIA_ALQUILER=--inferencia
+if exist data\local\real-alquiler.sqlite3 %PY% -m precio_entorno.actualizar --operacion alquiler --autorizacion-confirmada --barrido-cada-dias 7 %INFERENCIA_ALQUILER% >> data\local\actualizar.log 2>&1
+echo ===== %date% %time% ciclo del modelo de alquiler >> data\local\actualizar.log
+if exist data\processed\inferencia-alquiler\modelo.joblib %PY% -m entrenamiento.ciclo --operacion alquiler >> data\local\actualizar.log 2>&1
 rem Chequeo de salud: avisa al equipo si la captura no corre o un escenario de Make se apago.
 echo ===== %date% %time% salud >> data\local\actualizar.log
 %PY% -m precio_entorno.salud --avisar >> data\local\actualizar.log 2>&1

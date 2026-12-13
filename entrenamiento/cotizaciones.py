@@ -2,6 +2,7 @@
 
     python -m entrenamiento.cotizaciones --desde 2026-11-01            # baja la serie una vez
     python -m entrenamiento.cotizaciones --desde 2026-11-01 --hasta 2026-12-31
+    python -m entrenamiento.cotizaciones                               # la extiende hasta hoy (tarea programada)
 
 Fuente: API pública de Estadísticas Cambiarias del BCRA (`/estadisticascambiarias/v1.0/Cotizaciones/USD`),
 sin clave y sin robots.txt que la restrinja. Se guarda en `data/raw/bcra-cotizaciones/usd-oficial.json`
@@ -13,7 +14,8 @@ modelo la absorbe con la variable `moneda`. Cuando la base cubra meses, conviene
 
 La conversión es una vista derivada: el precio publicado y su moneda se conservan en el dataset.
 Cada aviso usa la cotización del día de su primera vista; un día sin cotización (fin de semana o feriado)
-usa la del último día hábil anterior.
+usa la del último día hábil anterior, hasta `MAX_GAP_DAYS` días. Más allá (la serie dejó de actualizarse) el aviso
+queda sin cotización: el dataset lo cuenta en `sin_cotizacion` y no lo convierte con un valor viejo.
 """
 
 import argparse
@@ -27,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 API = 'https://api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones/USD'
 DEFAULT_PATH = ROOT / 'data/raw/bcra-cotizaciones/usd-oficial.json'
 USER_AGENT = 'luga-datos/1.0 (investigacion academica)'
+MAX_GAP_DAYS = 5  # cubre un fin de semana largo con feriados; más que eso es una serie sin actualizar
 
 
 def fetch(start, end):
@@ -64,25 +67,52 @@ def load(path=DEFAULT_PATH):
     return series.sort_index(), {k: v for k, v in data.items() if k != 'cotizaciones'}
 
 
-def rate_on(dates, series):
-    """Cotización de cada fecha: la del mismo día o la del último día hábil anterior.
+def rate_on(dates, series, max_gap_days=MAX_GAP_DAYS):
+    """Cotización de cada fecha: la del mismo día o la del último día hábil anterior, a lo sumo `max_gap_days`
+    días antes.
 
-    Una fecha anterior al primer dato de la serie queda sin cotización (NaN): no se inventa hacia atrás.
+    Una fecha anterior al primer dato de la serie, o a más de `max_gap_days` del último dato previo, queda sin
+    cotización (NaN): no se inventa hacia atrás ni se arrastra un valor viejo.
     Acepta fechas ISO con o sin hora y con o sin zona (las sin zona se toman como UTC, igual que la base).
     """
     days = pd.to_datetime(pd.Series(dates), format='ISO8601', utc=True).dt.tz_convert(None).dt.normalize()
-    found = series.reindex(series.index.union(days.dropna().unique())).ffill()
+    index = series.index.union(days.dropna().unique())
+    found = series.reindex(index).ffill()
+    last_quote = pd.Series(series.index, index=series.index).reindex(index).ffill()
+    found[(found.index - last_quote).dt.days > max_gap_days] = float('nan')
     return days.map(found).astype(float).to_numpy()
+
+
+def today_in_buenos_aires():
+    """La fecha de hoy en Buenos Aires: el BCRA rechaza (HTTP 400) un rango que termina en un día que allá no llegó."""
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo('America/Argentina/Buenos_Aires')).date()
+
+
+def latest(series, today=None, max_gap_days=MAX_GAP_DAYS):
+    """(fecha, ARS por USD) de la última cotización; ValueError si la serie quedó vieja respecto de `today`."""
+    today = pd.Timestamp(today or today_in_buenos_aires())
+    last = series.index[-1]
+    if (today - last).days > max_gap_days:
+        raise ValueError(f'La serie del BCRA termina el {last:%d/%m/%Y}: actualizala con '
+                         '`python -m entrenamiento.cotizaciones`.')
+    return last, float(series.iloc[-1])
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--desde', required=True)
-    parser.add_argument('--hasta', default=datetime.now(timezone.utc).date().isoformat())
+    parser.add_argument('--desde', help='por defecto, el inicio de la serie guardada (se baja de nuevo entera)')
+    parser.add_argument('--hasta', default=today_in_buenos_aires().isoformat())
     parser.add_argument('--salida', type=Path, default=DEFAULT_PATH)
     args = parser.parse_args(argv)
-    rates = fetch(args.desde, args.hasta)
-    path = save(rates, args.salida, args.desde, args.hasta)
+    start = args.desde
+    if start is None:
+        if not args.salida.exists():
+            parser.exit(1, 'Error: no hay serie guardada; la primera vez pasá --desde AAAA-MM-DD.\n')
+        start = load(args.salida)[1]['desde']
+    rates = fetch(start, args.hasta)
+    path = save(rates, args.salida, start, args.hasta)
     values = list(rates.values())
     print(f'{len(rates)} días hábiles · ARS {min(values):,.0f} a {max(values):,.0f} por USD · {path}')
 

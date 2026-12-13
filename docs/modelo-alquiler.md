@@ -128,3 +128,8 @@ Entrena con 4.384 avisos vistos antes del 7/12 y prueba con 321 avisos nuevos en
 - No hay pares de duplicados etiquetados en alquiler.
 - El modelo no va al Actor de Apify. Alquiler no pasa por Sheets ni por Looker: solo lo usan la web y
   `actualizar --operacion alquiler --inferencia`.
+
+**Operación continua (D4).** La tarea programada actualiza la serie del BCRA, valúa los alquileres vigentes y corre
+`entrenamiento.ciclo --operacion alquiler`, con la misma compuerta y los mismos monitores que venta (ver
+[`docs/modelo-protocolo-unico.md`](modelo-protocolo-unico.md) §5.1). El sesgo se juzga en relación con el precio
+(5 %), así que los +670 ARS/m² de hoy (~3,5 %) no disparan un aviso.

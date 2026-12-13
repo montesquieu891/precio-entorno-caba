@@ -229,6 +229,33 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
     return df, summary
 
 
+def assemble(operation='venta', base=None, captures=DEFAULT_RAW, poi=DEFAULT_POI, window_days=VENTANA_DIAS,
+             barrios=None, rates_path=None):
+    """El dataset de una operación tal como lo usan el entrenamiento y el ciclo: la misma base, el mismo contrato
+    de datos (formas de los barrios), el mismo emparejador de duplicados y, en alquiler, la misma serie del BCRA.
+
+    Devuelve (frame, resumen). Un problema de entrada (falta la base o la serie) es un ValueError.
+    """
+    config = OPERACIONES[operation]
+    base = Path(base or config['base'])
+    if not base.exists():
+        raise ValueError(f'No existe la base {base}.')
+    rates = None
+    if operation == 'alquiler':
+        from entrenamiento import cotizaciones
+        path = Path(rates_path or cotizaciones.DEFAULT_PATH)
+        if not path.exists():
+            raise ValueError(f'Falta la serie de cotizaciones {path}: corré `python -m entrenamiento.cotizaciones`.')
+        rates, _ = cotizaciones.load(path)
+    # El emparejador se ajustó con pares de venta: en alquiler no está validado y se usa la regla anterior.
+    matcher = joblib.load(entidades.MATCHER) if operation == 'venta' and entidades.MATCHER.exists() else None
+    shapes = contrato_datos.shapes_by_barrio(barrios or contrato_datos.DEFAULT_BARRIOS)
+    df, summary = build(read_store(base, operation), capture_origins(captures, config['capturas']),
+                        load_osm(*poi), window_days, shapes, matcher, operation, rates)
+    summary.update(base=base.name, puntos_de_interes=[Path(p).name for p in poi])
+    return df, summary
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--operacion', choices=list(OPERACIONES), default='venta')
@@ -240,33 +267,23 @@ def main(argv=None):
     parser.add_argument('--cotizaciones', type=Path, help='serie del BCRA (alquiler; ver entrenamiento.cotizaciones)')
     parser.add_argument('--salida', type=Path, help='por defecto, la carpeta del dataset de la operación')
     args = parser.parse_args(argv)
-    config = OPERACIONES[args.operacion]
-    base, out = args.base or config['base'], args.salida or config['salida']
-    if not base.exists():
-        parser.exit(1, f'Error: no existe la base {base}\n')
-    rates = None
-    if args.operacion == 'alquiler':
-        from entrenamiento import cotizaciones
-        path = args.cotizaciones or cotizaciones.DEFAULT_PATH
-        if not path.exists():
-            parser.exit(1, f'Error: falta la serie de cotizaciones {path}: corré `python -m entrenamiento.cotizaciones`.\n')
-        rates, _ = cotizaciones.load(path)
-    # El emparejador se ajustó con pares de venta: en alquiler no está validado y se usa la regla anterior.
-    matcher = joblib.load(entidades.MATCHER) if args.operacion == 'venta' and entidades.MATCHER.exists() else None
-    df, summary = build(read_store(base, args.operacion), capture_origins(args.capturas, config['capturas']),
-                        load_osm(*args.poi), args.ventana_dias, contrato_datos.shapes_by_barrio(args.barrios),
-                        matcher, args.operacion, rates)
+    out = args.salida or OPERACIONES[args.operacion]['salida']
+    try:
+        df, summary = assemble(args.operacion, args.base, args.capturas, args.poi, args.ventana_dias, args.barrios,
+                               args.cotizaciones)
+    except ValueError as error:
+        parser.exit(1, f'Error: {error}\n')
     out.mkdir(parents=True, exist_ok=True)
     path = out / 'dataset_modelo.csv'
     df.to_csv(path, index=False)
     nota = ('Precios de publicación (primera vista), no de cierre. Solo USD.' if args.operacion == 'venta' else
             'Alquiler mensual publicado (primera vista), en ARS con el oficial del BCRA del día; no de cierre.')
     summary.update({'generado_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                    'base': base.name, 'puntos_de_interes': [p.name for p in args.poi],
                     'dataset_sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'nota': nota})
     (out / 'manifiesto.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '\n',
                                          encoding='utf-8')
     print(json.dumps(summary, ensure_ascii=False, indent=2))
+
 
 if __name__ == '__main__':
     main()

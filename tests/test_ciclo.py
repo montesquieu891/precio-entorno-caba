@@ -80,14 +80,101 @@ class CycleRunTests(unittest.TestCase):
             registry.write_text(json.dumps({'estado': 'rechazado', 'datos_hasta': '2026-12-31'}) + '\n',
                                 encoding='utf-8')
             with mock.patch.multiple(ciclo, REGISTRY=registry, STATE=state), \
-                    mock.patch.object(ciclo.ds, 'build', return_value=(frame, {'avisos': 50})), \
-                    mock.patch.object(ciclo.ds, 'read_store'), mock.patch.object(ciclo.ds, 'capture_origins'), \
-                    mock.patch.object(ciclo, 'load_osm'):
+                    mock.patch.object(ciclo.ds, 'assemble', return_value=(frame, {'avisos': 50})), \
+                    mock.patch.object(ciclo, 'matcher_precision', return_value=None), \
+                    mock.patch.object(ciclo, 'load_champion', return_value=None):
                 ciclo.main([])
             entry = json.loads(state.read_text(encoding='utf-8'))
             self.assertEqual(len(registry.read_text(encoding='utf-8').splitlines()), 2)
         self.assertEqual(entry['estado'], 'sin_cambios')
         self.assertEqual(entry['nuevos_desde_ultimo_ciclo'], 0)
+        self.assertEqual(entry['operacion'], 'venta')
+
+    def test_rentals_keep_their_own_state_and_do_not_reuse_the_sale_cut(self):
+        frame = synthetic(50)
+        with tempfile.TemporaryDirectory() as tmp:
+            registry, state = Path(tmp) / 'modelos.jsonl', Path(tmp) / 'ciclo.json'
+            registry.write_text(json.dumps({'estado': 'rechazado', 'datos_hasta': '2026-12-31'}) + '\n',
+                                encoding='utf-8')
+            with mock.patch.multiple(ciclo, REGISTRY=registry, STATE=state), \
+                    mock.patch.object(ciclo.ds, 'assemble', return_value=(frame, {'avisos': 50})), \
+                    mock.patch.object(ciclo, 'load_champion', return_value=None):
+                ciclo.main(['--operacion', 'alquiler', '--minimo-nuevos', '100'])
+            entry = json.loads((Path(tmp) / 'ciclo-alquiler.json').read_text(encoding='utf-8'))
+            self.assertFalse(state.exists())
+        self.assertEqual((entry['operacion'], entry['estado']), ('alquiler', 'sin_cambios'))
+        # La línea vieja sin operación es de venta: alquiler cuenta todos sus avisos aptos.
+        self.assertEqual(entry['nuevos_desde_ultimo_ciclo'], int(frame['entrena'].sum()))
+        self.assertNotIn('entidades', entry['monitores'])
+
+    def test_a_dataset_that_breaks_the_contract_is_recorded_as_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            registry, state = Path(tmp) / 'modelos.jsonl', Path(tmp) / 'ciclo.json'
+            with mock.patch.multiple(ciclo, REGISTRY=registry, STATE=state), \
+                    mock.patch.object(ciclo.ds, 'assemble', side_effect=ValueError('La base no cumple el contrato')):
+                ciclo.main([])
+            entry = json.loads(state.read_text(encoding='utf-8'))
+        self.assertEqual(entry['estado'], 'error')
+        self.assertIn('contrato', entry['error'])
+
+
+class FreshTests(unittest.TestCase):
+    def test_a_champion_trained_on_everything_leaves_nothing_fresh(self):
+        df = synthetic(60)
+        champion = {'ids_entrenamiento': list(df['id'].iloc[:50]), 'report': {'fecha_utc': '2026-11-01'}}
+        self.assertEqual(ciclo.count_fresh(df, None, champion), 10)
+        self.assertEqual(ciclo.count_fresh(df, None, None), int(df['entrena'].sum()))  # sin errores de carga
+        late = df['captured_at'].max()
+        self.assertEqual(ciclo.count_fresh(df, late, champion), 0)
+
+    def test_too_few_new_listings_is_a_wait_not_a_failure(self):
+        frame = synthetic(50)
+        with tempfile.TemporaryDirectory() as tmp:
+            registry, state = Path(tmp) / 'modelos.jsonl', Path(tmp) / 'ciclo.json'
+            with mock.patch.multiple(ciclo, REGISTRY=registry, STATE=state, WORK=Path(tmp) / 'ciclo'), \
+                    mock.patch.object(ciclo.ds, 'assemble', return_value=(frame, {'avisos': 50})), \
+                    mock.patch.object(ciclo, 'matcher_precision', return_value=None), \
+                    mock.patch.object(ciclo, 'load_champion', return_value=None), \
+                    mock.patch.object(ciclo, 'compare', side_effect=ciclo.FewNewListings('Solo 8 avisos nuevos')):
+                ciclo.main(['--minimo-nuevos', '0'])
+            entry = json.loads(state.read_text(encoding='utf-8'))
+        self.assertEqual(entry['estado'], 'pocos_nuevos')
+        self.assertNotIn('error', entry)
+
+
+class MonitorTests(unittest.TestCase):
+    def test_quality_flags_only_rules_that_rose_more_than_two_points(self):
+        summary = {'avisos': 1000, 'errores_de_carga': {'fuera_del_entrenamiento': 30},
+                   'contrato': {'blandas': {'pin_fuera_del_barrio': 60, 'pin_impreciso': 12}}}
+        previous = {'monitores': {'calidad': {'porcentajes': {'errores_de_carga': 2.5, 'pin_fuera_del_barrio': 1.5,
+                                                               'pin_impreciso': 1.0}}}}
+        out = ciclo.data_quality(summary, previous)
+        self.assertEqual(out['porcentajes'], {'errores_de_carga': 3.0, 'pin_fuera_del_barrio': 6.0, 'pin_impreciso': 1.2})
+        self.assertEqual(out['subas'], {'pin_fuera_del_barrio': [1.5, 6.0]})
+        self.assertEqual(ciclo.data_quality(summary)['subas'], {})
+
+    def test_gate_also_needs_both_range_tails_within_tolerance(self):
+        good = {'delta_mae': -30.0, 'ic95': [-50.0, -10.0]}
+        fine = {'zonaprop': {'empeora': False}}
+        self.assertTrue(ciclo.gate(good, fine, calibration_check(), {'dentro_de_tolerancia': True})['aprobado'])
+        refused = ciclo.gate(good, fine, calibration_check(), {'dentro_de_tolerancia': False})
+        self.assertEqual((refused['aprobado'], refused['rango_calibrado']), (False, False))
+
+    def test_more_data_helps_only_beyond_the_spread_between_repeats(self):
+        curve = [{'fraccion': 0.75, 'mae': 420.0, 'desvio': 6.0}, {'fraccion': 1.0, 'mae': 410.0, 'desvio': 0.0}]
+        self.assertTrue(ciclo.more_data_helps(curve))
+        curve[0]['desvio'] = 15.0
+        self.assertFalse(ciclo.more_data_helps(curve))
+        self.assertIsNone(ciclo.more_data_helps(curve[:1]))
+
+    def test_champion_coverage_counts_only_listings_that_show_a_range(self):
+        n = 40
+        served = pd.DataFrame({'rango_bajo_usd_m2': np.full(n, 900.0), 'rango_alto_usd_m2': np.full(n, 1100.0),
+                               'rango_confiable': [True] * 30 + [False] * 10})
+        y = np.r_[np.full(3, 800.0), np.full(27, 1000.0), np.full(10, 5000.0)]
+        out = ciclo.champion_coverage(served, y)
+        self.assertEqual((out['n'], out['debajo'], out['encima']), (30, 0.1, 0.0))
+        self.assertIsNone(ciclo.champion_coverage(served.iloc[:20], y[:20]))
 
 
 if __name__ == '__main__':

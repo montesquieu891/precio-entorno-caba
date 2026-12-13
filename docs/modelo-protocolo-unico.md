@@ -226,16 +226,61 @@ por un defecto que el texto no dice. La precisión real se mide con la muestra q
 | Mezclar mercados de momentos distintos | Ventana móvil de 180 días |
 | Publicar un modelo peor | Compuerta campeón/retador sobre avisos nuevos posteriores al corte |
 
-**Compuerta.** El candidato tiene que cumplir tres condiciones:
+**Compuerta.** El candidato tiene que cumplir cuatro condiciones:
 1. un ΔMAE contra el campeón con un IC 95 % que excluye el 0;
 2. ninguna fuente con ≥ 30 avisos empeora más del 10 %;
-3. la alerta no es anticonservadora.
+3. la alerta no es anticonservadora;
+4. cada cola de su rango P10–P90 queda dentro de ±5 puntos de lo nominal en los avisos nuevos (desde D4).
 
-Si las cumple, se reevalúa con el protocolo único, se reajusta y queda en `data/processed/inferencia/candidatos/`.
-**Publicar es manual:** `python -m precio_entorno.apify_analytics empaquetar --candidato <versión>` y después `subir`.
-El ciclo corre en la tarea programada después de la captura de venta, y solo entrena si hay ≥ 300 avisos nuevos.
-`precio_entorno.salud` avisa al equipo en tres casos: si el ciclo falla, si hay un candidato sin publicar o si el modelo
-publicado tiene un sesgo mediano de más de 150 USD/m² en avisos nuevos.
+Si las cumple, se reevalúa con el protocolo único, se reajusta y queda en `data/processed/inferencia/candidatos/`
+(alquiler: `data/processed/inferencia-alquiler/candidatos/`). **Publicar es manual:** en venta,
+`python -m precio_entorno.apify_analytics empaquetar --candidato <versión>` y después `subir`; en alquiler, copiar el
+candidato a `data/processed/inferencia-alquiler/` y regenerar `valuaciones --operacion alquiler`.
+
+### 5.1 Operación continua (D4)
+
+**Dos modelos, un ciclo.** `python -m entrenamiento.ciclo --operacion {venta,alquiler}`. Los dos usan
+`dataset.assemble`, el mismo armado que el entrenamiento: contrato de datos, emparejador de duplicados y, en alquiler,
+la serie del BCRA. Antes, el ciclo armaba el dataset sin las formas de los barrios ni el emparejador, así que el
+retador se medía sobre otro dataset que el campeón. Cada operación tiene su línea en `data/local/modelos.jsonl` (campo
+`operacion`; las líneas anteriores son de venta) y su estado: `ciclo.json` en venta y `ciclo-alquiler.json` en alquiler.
+
+**Qué cuenta como nuevo.** Solo entrena con ≥ 300 avisos aptos posteriores al último ciclo que **el campeón no usó para
+ajustarse**. Un modelo recién entrenado con todos los datos no tiene contra qué medirse. Los errores de carga no cuentan:
+el campeón los dejó afuera a propósito. Si la ventana de prueba tiene menos de 30 avisos nuevos, el estado es
+`pocos_nuevos`: hay que esperar más capturas, no es una falla.
+
+**Tarea programada** (`scripts/actualizar.cmd`), en este orden:
+1. captura de venta e inferencia;
+2. ciclo de venta;
+3. actualización de la serie del BCRA;
+4. captura de alquiler e inferencia, si existe el modelo;
+5. ciclo de alquiler;
+6. `salud --avisar`.
+
+**La serie del BCRA no se arrastra.** Un día sin cotización usa el último día hábil, hasta 5 días antes. Más allá, el
+aviso queda sin cotización y se cuenta en `sin_cotizacion`, que es una regla más del monitor de calidad. La valuación
+de la web falla con un mensaje claro si la última cotización tiene más de 5 días.
+
+**Monitores** (los calcula el ciclo, que tiene el dataset; `precio_entorno.salud` los lee y avisa al equipo):
+
+| Monitor | Se avisa si |
+|---|---|
+| Falla del ciclo | estado `error`, incluido un dataset que no cumple el contrato de datos (antes cortaba el ciclo sin registrarlo) |
+| Candidato | hay uno aprobado y sin publicar |
+| Sesgo del modelo publicado | mediana de (estimación − precio) en avisos nuevos mayor al 5 % del precio por m² mediano. En las líneas viejas, sin el dato relativo: 150 USD/m² en venta |
+| Deriva | PSI > 0,25 en precio, superficie, antigüedad, latitud o longitud |
+| Cobertura del rango publicado | una cola fuera de 10 % ± 5 puntos, con un IC de Wilson que lo confirma |
+| Calidad de datos | una regla (errores de carga, pin fuera del barrio, pin impreciso o compartido, sin cotización) sube más de 2 puntos desde el ciclo anterior de la operación |
+| Emparejador de duplicados (venta) | con ≥ 10 pares marcados en etiquetas de personas posteriores a su ajuste, el IC de Wilson de la precisión queda entero por debajo de 0,95 |
+| Alertas por corrida | una corrida trae al menos 20 alertas y más de 5 veces la mediana de las 8 corridas anteriores de la operación |
+
+La deriva, el sesgo y la cobertura se juzgan solo si el campeón del ciclo es el modelo publicado. La calidad de datos y
+el emparejador se juzgan siempre.
+
+**Curva de aprendizaje.** Cada ciclo la recalcula sobre la misma prueba hacia adelante, y `rinde_mas_muestra` resume su
+lectura: sumar muestra todavía baja el error si el MAE con toda la muestra queda por debajo del de 3/4 en más que la
+variación entre repeticiones.
 
 **Primer ciclo (10/12).** El retador se entrenó con 4.157 avisos vistos antes del 23/11 y se comparó contra el modelo
 publicado (`1d4013af`, 18/11) en 368 avisos nuevos posteriores. Resultado: MAE 598,5 contra 623,8, ΔMAE −25,3 con IC
