@@ -69,6 +69,31 @@ class StoreTests(unittest.TestCase):
         self.assertIn('falla de la fuente', result['motivo'])
         self.assertEqual({l['status'] for l in self.store.listings(include_inactive=True)}, {'activo'})
 
+    def test_old_unseen_listings_do_not_block_a_healthy_sweep(self):
+        # 10 avisos viejos (sin ver hace más de 21 días) y 10 recientes: el barrido ve todos los recientes. Faltan 10
+        # de 20 vigentes, pero ninguno de los recientes: el lector anda bien y la vigencia se aplica.
+        old = [item(i, captured_at='2026-10-01T00:00:00+00:00') for i in range(10)]
+        self.store.ingest(old + [item(i) for i in range(10, 20)], source='prueba')
+        result = self.store.apply_sweep('ficticia', [f'ficticia:{i}' for i in range(10, 20)], '2026-11-02')
+        self.assertTrue(result['aplicado'])
+        self.assertEqual((result['faltantes'], result['faltantes_recientes'], result['no_vistos']), (10, 0, 10))
+        self.assertEqual(self.status(0), 'no_visto')
+        self.assertEqual(self.status(10), 'activo')
+
+    def test_recent_listings_missing_still_block_the_sweep(self):
+        old = [item(i, captured_at='2026-10-01T00:00:00+00:00') for i in range(10)]
+        self.store.ingest(old + [item(i) for i in range(10, 20)], source='prueba')
+        result = self.store.apply_sweep('ficticia', [f'ficticia:{i}' for i in range(10, 16)], '2026-11-02')
+        self.assertFalse(result['aplicado'])
+        self.assertEqual((result['vigentes_recientes'], result['faltantes_recientes']), (10, 4))
+        self.assertEqual(self.status(0), 'activo')
+
+    def test_an_empty_sweep_changes_nothing_even_if_every_listing_is_old(self):
+        self.store.ingest([item(i, captured_at='2026-10-01T00:00:00+00:00') for i in range(5)], source='prueba')
+        result = self.store.apply_sweep('ficticia', [], '2026-11-02')
+        self.assertFalse(result['aplicado'])
+        self.assertEqual({l['status'] for l in self.store.listings(include_inactive=True)}, {'activo'})
+
     def test_a_sweep_only_touches_its_own_source(self):
         self.store.ingest([item(i) for i in range(10)] + [{**item(0), 'id': 'otra:0'}], source='prueba')
         self.store.apply_sweep('ficticia', [f'ficticia:{i}' for i in range(1, 10)], '2026-11-02')

@@ -173,6 +173,49 @@ class ZonapropTests(unittest.TestCase):
         self.assertEqual(listings, [])
         self.assertIn('Sin saldo', log['detenido'])
 
+    def test_listing_without_details_takes_barrio_from_address(self):
+        item = zp_item(16, title='Depto con balcón', description='Luminoso, con balcón al frente.')
+        del item['_details']
+        item['location']['address'] = {'name': 'Belgrano 1200, Parque Rivadavia, Caballito, Capital Federal'}
+        listing, why = adapt(item, CAPTURED, 'venta')
+        self.assertIsNone(why)
+        self.assertEqual(listing['neighborhood'], 'Caballito')  # la calle «Belgrano» no cuenta
+        self.assertEqual(listing['balcony'], 1)
+        self.assertIsNone(listing['elevator'])  # el resumen no lo nombra: queda sin dato
+
+    def test_listing_without_details_outside_caba_or_without_address(self):
+        outside, bare = zp_item(17), zp_item(18)
+        del outside['_details'], bare['_details']
+        outside['location']['address'] = {'name': 'Mitre 100, Centro, Avellaneda, Buenos Aires'}
+        self.assertEqual(adapt(outside, CAPTURED, 'venta')[1], 'fuera_de_caba')
+        self.assertEqual(adapt(bare, CAPTURED, 'venta')[1], 'fuera_de_caba')
+
+    def test_run_without_details_uses_the_rest_of_the_balance(self):
+        item = zp_item(19)
+        del item['_details']
+        item['location']['address'] = {'name': 'Pola 1100, Mataderos, Capital Federal'}
+        tight = FakeClient([item], usage=4.75)
+        with tempfile.TemporaryDirectory() as temp:
+            _, log = run([(1, tight)], Path(temp) / 'a', ['Mataderos'], 'alquiler', 0, 0.5, 0.1)
+        self.assertIn('Sin saldo', log['detenido'])
+        with tempfile.TemporaryDirectory() as temp:
+            listings, log = run([(1, tight)], Path(temp) / 'b', ['Mataderos'], 'venta', 0, 0.5, 0.1,
+                                details=False, use_rest=True)
+        params, body = [c[1:] for c in tight.calls if c[0].endswith('/runs')][0]
+        self.assertEqual(params['maxTotalChargeUsd'], 0.15)
+        self.assertEqual((body['fetchDetails'], body['maxItems']), (False, 0))
+        self.assertEqual(listings[0]['neighborhood'], 'Mataderos')
+        self.assertFalse(log['con_ficha'])
+    def test_counts_its_own_charges_when_the_reported_usage_lags(self):
+        lagging = FakeClient([zp_item(20)], usage=4.0)  # Apify sigue informando 4,0 después de cada corrida
+        lagging.wait = lambda run_id, max_seconds=0: {
+            'id': run_id, 'status': 'SUCCEEDED', 'defaultDatasetId': 'ds1',
+            'chargedEventCounts': {'apify-actor-start': 1, 'apify-default-dataset-item': 599}}
+        with tempfile.TemporaryDirectory() as temp:
+            _, log = run([(1, lagging)], Path(temp) / 'a', ['Caballito', 'Almagro'], 'venta', 0, 0.6, 0.1,
+                         details=False)
+        self.assertEqual([c['barrio'] for c in log['corridas']], ['Caballito'])  # 4,0 + 0,6 cobrado: sin saldo
+        self.assertIn('Almagro', log['detenido'])
 
 if __name__ == '__main__':
     unittest.main()
