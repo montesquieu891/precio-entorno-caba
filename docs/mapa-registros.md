@@ -69,7 +69,7 @@ Existe subregistro y diferencias de denuncia y registro entre lugares y años. L
 
 ```powershell
 python -m unittest discover -s tests -v
-node --check web/app.js
+node --test tests/test_web_modulos.cjs
 node --test tests/test_web_delitos.cjs
 ```
 

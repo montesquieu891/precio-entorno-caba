@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const { codigoWeb } = require('./ayudas/web_app.cjs');
 
 function runtime() {
   const context = vm.createContext({
@@ -11,8 +12,7 @@ function runtime() {
     localStorage: { getItem: () => null },
     document: { querySelector: () => null, querySelectorAll: () => [] },
   });
-  const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
-  vm.runInContext(source.replace(/iniciar\(\);\s*$/, ''), context);
+  vm.runInContext(codigoWeb(), context);
   return (code) => JSON.parse(JSON.stringify(vm.runInContext(code, context)));
 }
 
