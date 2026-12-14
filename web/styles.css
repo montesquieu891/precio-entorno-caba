@@ -1569,6 +1569,7 @@ form :where(label) { line-height: var(--interlineado); }
   .barra .segmentado button { min-height: 44px; }
   .barra .boton-filtro { width: 100%; }
   .importa-panel { position: static; margin-top: var(--espacio-2); width: 100%; max-height: none; box-shadow: none; padding: var(--espacio-2); }
+  .barra .filtros > .importa:has(> .importa-panel:not([hidden])) { grid-column: 1 / -1; }
   .barra-extremo, .marca { min-height: 52px; }
   .barra-extremo { height: auto; }
   .barra-extremo .boton-texto { min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--espacio-1); }
@@ -1633,3 +1634,22 @@ table.avisos tr.cumple > td:first-child { box-shadow: inset 3px 0 0 #6A4FB3; }
 .zona-cabeza h2 { margin: 0; }
 .zona-acciones { display: inline-flex; flex-wrap: wrap; gap: var(--espacio-3); }
 .zona-propia td .fuente { display: block; }
+
+/* Recorrido de primera visita */
+.dialogo-recorrido { width: min(34rem, calc(100vw - 1.5rem)); }
+.recorrido-paso { margin: 0 0 var(--espacio-4); color: var(--asfalto-suave); font-size: var(--t-chico); }
+.recorrido-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-3); }
+.recorrido-opcion { display: flex; gap: var(--espacio-2); align-items: flex-start; padding: var(--espacio-4); border: 1px solid var(--cordon); border-radius: var(--radio-control); cursor: pointer; font-weight: 600; }
+.recorrido-opcion:has(input:checked) { border-color: var(--jacaranda); background: var(--jacaranda-tinte); }
+.recorrido-opcion small { display: block; font-weight: 400; color: var(--asfalto-suave); font-size: var(--t-chico); }
+.recorrido-campos { display: grid; gap: var(--espacio-4); }
+.recorrido-campos label { display: grid; gap: var(--espacio-1); font-weight: 600; }
+.recorrido-precio { display: flex; align-items: center; gap: var(--espacio-2); font-weight: 400; }
+.recorrido-campos input, .recorrido-campos select { min-height: 44px; font: inherit; padding: 0 var(--espacio-2); border: 1px solid var(--cordon); border-radius: var(--radio-control); }
+.recorrido-campos input { width: 10rem; }
+.recorrido-necesidades .necesidad { flex: none; display: flex; gap: var(--espacio-2); }
+.recorrido-necesidades { display: flex; flex-direction: column; gap: var(--espacio-3); border: 0; padding: 0; margin: 0; max-height: 50vh; overflow-y: auto; }
+.recorrido-pie .boton-primario { width: auto; padding-inline: var(--espacio-6); }
+.recorrido-campos > label > select { justify-self: start; min-width: 14rem; }
+.recorrido-pie { display: flex; justify-content: space-between; align-items: center; margin-top: var(--espacio-6); }
+@media (max-width: 480px) { .recorrido-opciones { grid-template-columns: 1fr; } }
