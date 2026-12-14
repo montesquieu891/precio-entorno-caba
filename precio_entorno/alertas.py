@@ -34,6 +34,21 @@ def _line(alert):
     return ' · '.join(str(p) for p in parts)
 
 
+POSICIONES = {'debajo': 'Más bajo que la mayoría', 'dentro': 'En línea', 'arriba': 'Más alto que la mayoría'}
+
+
+def verdict(comparison, currency):
+    """El juicio sobre el precio, con las mismas palabras que la ficha de la web: «En línea · USD 2.110/m², −3 % vs.
+    la mediana de 14 parecidos (USD 2.180/m²)». Vacío si no hay comparación o si hubo pocos parecidos."""
+    if not comparison or not comparison.get('posicion'):
+        return ''
+    pct = comparison['diferencia_pct']
+    sign = '+' if pct > 0 else '−' if pct < 0 else ''
+    noun = 'parecido' if comparison['n'] == 1 else 'parecidos'
+    return (f"{POSICIONES[comparison['posicion']]} · {money(comparison['precio_m2'], currency)}/m², {sign}{abs(pct)} % "
+            f"vs. la mediana de {comparison['n']} {noun} ({money(comparison['mediana_m2'], currency)}/m²)")
+
+
 def _link(url):
     """Enlace solo si la URL es absoluta http(s); el texto del aviso nunca se interpreta como HTML.
 
@@ -51,26 +66,44 @@ def _copies(alert):
     return f" · también en {', '.join(links)}" if links else ''
 
 
-def group(alerts, searches=()):
+def group(alerts, searches=(), method=''):
     """Agrupa las alertas por búsqueda y arma asunto, texto y HTML para un solo correo por búsqueda."""
     known = {s['id']: s for s in searches}
     groups = {}
     for alert in alerts:
         groups.setdefault(alert['busqueda'], []).append(alert)
-    return [search_email(search_id, items, known.get(search_id)) for search_id, items in groups.items()]
+    return [search_email(search_id, items, known.get(search_id), method) for search_id, items in groups.items()]
 
 
-def search_email(search_id, items, search):
-    """Asunto, texto y HTML del correo de una búsqueda con sus avisos nuevos."""
+def _verdict_html(alert):
+    text = verdict(alert.get('comparacion'), alert.get('moneda'))
+    return f'<br><em>{html.escape(text)}</em>' if text else ''
+
+
+def _verdict_text(alert):
+    text = verdict(alert.get('comparacion'), alert.get('moneda'))
+    return f'\n  {text}' if text else ''
+
+
+def search_email(search_id, items, search, method=''):
+    """Asunto, texto y HTML del correo de una búsqueda con sus avisos nuevos.
+
+    Si los avisos traen `comparacion` (la de la web, ver `servidor.barrios.compare_listings`), cada uno dice si su
+    precio por m² está más bajo, en línea o más alto que el de sus parecidos, y el pie explica cómo se compara
+    (`method`, el texto que manda la web). Sin comparación, el correo es el de siempre.
+    """
     description = describe_search(search) if search else f'Búsqueda {search_id}'
     noun = 'aviso nuevo' if len(items) == 1 else 'avisos nuevos'
-    rows = ''.join(f'<li>{html.escape(_line(a))} {_link(a.get("url"))}{_copies(a)}</li>' for a in items)
+    rows = ''.join(f'<li>{html.escape(_line(a))} {_link(a.get("url"))}{_copies(a)}{_verdict_html(a)}</li>' for a in items)
+    compared = method and any(verdict(a.get('comparacion'), a.get('moneda')) for a in items)
+    footer = f'Frente a parecidos: {method}' if compared else 'Precios de publicación, no tasaciones.'
     return {
         'busqueda': search_id, 'descripcion': description, 'cantidad': len(items),
         'asunto': f'{len(items)} {noun} · {description}',
-        'texto': '\n'.join(f"- {_line(a)}\n  {a.get('url') or ''}" for a in items),
+        'texto': '\n'.join(f"- {_line(a)}{_verdict_text(a)}\n  {a.get('url') or ''}" for a in items)
+                 + f'\n\n{footer}',
         'html': (f'<p><strong>{html.escape(description)}</strong></p><ul>{rows}</ul>'
-                 '<p>Precios de publicación, no tasaciones.</p>'),
+                 f'<p>{html.escape(footer)}</p>'),
         'avisos': [a['aviso'] for a in items],
     }
 

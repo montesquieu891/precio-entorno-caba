@@ -13,6 +13,7 @@ para poder probarlo sin red. `actor_main` hace la entrada y salida en Apify.
 import json
 import tempfile
 from datetime import datetime, timezone
+from itertools import chain
 from pathlib import Path
 
 from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, key, parse_listings
@@ -111,12 +112,16 @@ def _alert(listing, search):
     return {k: alert[k] for k in ALERT_FIELDS}
 
 
-def run(config, seen, client=None, echo=print, workdir=None, now=None, deadline=None):
+def run(config, seen, client=None, echo=print, workdir=None, now=None, deadline=None, compare=None):
     """Corre una vez. `seen` es {operación: lista de IDs ya vistos o None si nunca corrió}.
 
     `deadline` (un instante de `time.monotonic()`) corta la captura de las operaciones que ya tienen línea de
     base. La primera corrida de una operación no tiene plazo: no alerta, así que no hay nada que perder, y
     cortarla dejaría avisos viejos sin marcar que la corrida siguiente tomaría por nuevos.
+
+    `compare(operación, avisos)` es opcional: devuelve la comparación de la web para los avisos nuevos que encajan
+    (`{'metodo': ..., 'comparaciones': {id: ...}}`) y el correo la muestra. Si falla, las alertas salen igual, sin
+    el juicio sobre el precio, y el resumen lo dice en `operaciones[op]['comparacion']`.
 
     Devuelve los ítems del dataset (uno por búsqueda con avisos nuevos), el estado nuevo
     de IDs vistos por operación y un resumen de la corrida. Un sitio bloqueado no frena la
@@ -144,7 +149,7 @@ def run(config, seen, client=None, echo=print, workdir=None, now=None, deadline=
             new_seen[operation] = seen_ids
             if op['linea_base']:
                 continue
-            found_items = _search_items(operation, searches, fresh)
+            found_items = _search_items(operation, searches, fresh, compare, op, echo)
             items += found_items
             summary['busquedas_con_avisos'] += len(found_items)
             summary['alertas'] += alert_count(found_items)
@@ -210,13 +215,38 @@ def _fresh(listings, known):
     return fresh
 
 
-def _search_items(operation, searches, fresh):
+def _search_items(operation, searches, fresh, compare=None, op=None, echo=print):
     """Un ítem por cada búsqueda de la operación que tiene avisos nuevos que la cumplen."""
-    items = []
     mine = [s for s in searches if s['operation'] == operation]
+    found = {s['id']: _found(fresh, s) for s in mine}
+    method = _add_comparisons(operation, fresh, found, compare, op if op is not None else {}, echo)
+    items = []
     for search in mine:
-        found = _found(fresh, search)
-        if found:
-            summary_item, = group(found, [search])
-            items.append({'operacion': operation, **summary_item, 'alertas': found})
+        if found[search['id']]:
+            summary_item, = group(found[search['id']], [search], method)
+            items.append({'operacion': operation, **summary_item, 'alertas': found[search['id']]})
     return items
+
+
+def _add_comparisons(operation, fresh, found, compare, op, echo):
+    """Suma a cada alerta la comparación de su aviso con los parecidos de la web. Devuelve el texto del método.
+
+    Se pide una sola vez por operación, con los avisos nuevos que encajan en alguna búsqueda.
+    """
+    alerts = list(chain.from_iterable(found.values()))
+    wanted = {a['aviso'] for a in alerts}
+    if not compare or not wanted:
+        return ''
+    listings = [l for l in fresh if l['id'] in wanted]
+    try:
+        answer = compare(operation, listings)
+        comparisons = answer['comparaciones']
+    except Exception as error:  # noqa: BLE001 - sin comparación, el correo sale igual
+        op['comparacion'] = f'sin comparación: {type(error).__name__}: {error}'[:300]
+        echo(f'{operation}: {op["comparacion"]}')
+        return ''
+    for alert in alerts:
+        if comparisons.get(alert['aviso']):
+            alert['comparacion'] = comparisons[alert['aviso']]
+    op['comparacion'] = f'{sum(1 for c in comparisons.values() if c.get("posicion"))} de {len(listings)} con posición'
+    return answer.get('metodo') or ''

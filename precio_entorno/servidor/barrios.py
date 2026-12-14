@@ -6,7 +6,7 @@ from statistics import median
 
 from fastapi import HTTPException, Query
 
-from .. import cercania, descripcion, entorno, lugares as lugares_google, parecidos as barrios_parecidos
+from .. import cercania, comparables, descripcion, entorno, lugares as lugares_google, parecidos as barrios_parecidos
 from .. import ubicacion
 from ..importing import usable_pin
 from ..matching import matches
@@ -133,6 +133,31 @@ def listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel):
     if not capas:
         return {'avisos': avisos}
     return {'avisos': avisos, 'cercania': add_proximity(ctx, avisos, capas, nivel)}
+
+
+METODO_COMPARACION = (
+    'Precio publicado por m² cubierto frente a avisos vigentes del mismo barrio y moneda, con '
+    f'±{comparables.TOLERANCIA_AMBIENTES} ambiente y ±{round(comparables.TOLERANCIA_SUPERFICIE * 100)} % de superficie '
+    f'cubierta. Con menos de {comparables.MINIMO} parecidos no se compara. Precios de publicación, no tasaciones.')
+
+
+def compare_listings(ctx, modo, operacion, avisos):
+    """Cada aviso de afuera (por ejemplo, uno nuevo del Actor de alertas) frente a los parecidos vigentes de la base.
+
+    Es la misma comparación que la ficha (`comparables`), así el correo y la web dicen lo mismo. Un aviso de un barrio
+    o una moneda que la base no tiene vuelve sin posición, con su motivo.
+    """
+    listings = ctx.bases.freshness(ctx.bases.store(modo, operacion), modo)
+    out = {}
+    validos = []
+    for aviso in avisos:
+        if aviso.barrio not in OFFICIAL or aviso.moneda not in CURRENCIES[operacion]:
+            out[aviso.id] = {'n': 0, 'posicion': None, 'motivo': 'Barrio o moneda fuera de la base.'}
+            continue
+        validos.append({'id': aviso.id, 'neighborhood': aviso.barrio, 'currency': aviso.moneda, 'price': aviso.precio,
+                        'covered_area': aviso.superficie, 'rooms': aviso.ambientes, 'age_years': aviso.antiguedad})
+    out.update(comparables.comparar_todos(validos, listings['avisos']))
+    return {'referencia': listings['referencia'], 'metodo': METODO_COMPARACION, 'comparaciones': out}
 
 
 def similar(ctx, barrio, modo, operacion, pedido, prefs, nivel):

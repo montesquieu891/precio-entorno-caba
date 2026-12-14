@@ -89,12 +89,47 @@ class RunTests(unittest.TestCase):
     def setUp(self):
         self.client = PoliteClient(fetch=lambda url, params=None: (200, ''), pause_s=0, sleep=lambda s: None)
 
-    def run_with(self, sites, seen, alert_first=False, max_listings=50):
+    def run_with(self, sites, seen, alert_first=False, max_listings=50, compare=None):
         with patch.dict(inmobiliarias.SITES, sites, clear=True), \
                 patch('precio_entorno.actor_alertas.DEFAULT_SITES', tuple(sites)):
             config = parse_input({'busquedas': SEARCHES, 'autorizacionConfirmada': True, 'sitios': list(sites),
                                   'maxAvisosPorSitio': max_listings, 'alertarPrimeraCorrida': alert_first})
-            return run(config, seen, client=self.client, echo=lambda line: None, now='2026-11-09T12:00:00+00:00')
+            return run(config, seen, client=self.client, echo=lambda line: None, now='2026-11-09T12:00:00+00:00',
+                       compare=compare)
+
+    def test_the_email_carries_the_web_comparison_once_per_operation(self):
+        listings = [('1', 'Caballito', 100000, 2), ('3', 'Caballito', 105000, 2), ('5', 'Almagro', 120000, 4)]
+        asked = []
+
+        def compare(operation, found):
+            asked.append((operation, sorted(l['id'] for l in found)))
+            return {'metodo': 'Método de prueba.', 'comparaciones': {
+                'ficticia:3': {'n': 12, 'posicion': 'debajo', 'precio_m2': 2000, 'mediana_m2': 2400,
+                               'diferencia_pct': -17},
+                'ficticia:5': {'n': 3, 'posicion': None, 'motivo': 'pocos'}}}
+        items, _, summary = self.run_with({'ficticia': site(listings)}, {'venta': ['ficticia:1']}, compare=compare)
+        # Una sola consulta con los avisos nuevos que encajan en alguna búsqueda.
+        self.assertEqual(asked, [('venta', ['ficticia:3', 'ficticia:5'])])
+        self.assertEqual(summary['operaciones']['venta']['comparacion'], '1 de 2 con posición')
+        caballito, almagro = items
+        self.assertIn('Más bajo que la mayoría · USD 2.000/m², −17 % vs. la mediana de 12 parecidos (USD 2.400/m²)',
+                      caballito['texto'])
+        self.assertIn('<em>Más bajo que la mayoría', caballito['html'])
+        self.assertIn('Frente a parecidos: Método de prueba.', caballito['html'])
+        # Con pocos parecidos no hay juicio: el aviso sale igual, con el pie de siempre.
+        self.assertNotIn('<em>', almagro['html'])
+        self.assertIn('Precios de publicación, no tasaciones.', almagro['html'])
+
+    def test_without_the_web_the_alerts_still_go_out(self):
+        listings = [('1', 'Caballito', 100000, 2), ('3', 'Caballito', 105000, 2)]
+
+        def compare(operation, found):
+            raise RuntimeError('la web respondió 503')
+        items, _, summary = self.run_with({'ficticia': site(listings)}, {'venta': ['ficticia:1']}, compare=compare)
+        self.assertEqual([i['avisos'] for i in items], [['ficticia:3']])
+        self.assertNotIn('<em>', items[0]['html'])
+        self.assertEqual(summary['estado'], 'ok')
+        self.assertIn('la web respondió 503', summary['operaciones']['venta']['comparacion'])
 
     def test_first_run_is_a_baseline_and_then_only_new_matches_alert(self):
         listings = [('1', 'Caballito', 100000, 2), ('2', 'Almagro', 150000, 3)]

@@ -7,7 +7,7 @@ Estructura de Lüga y decisiones de arquitectura de la revisión de largo plazo.
 Lüga compara barrios de CABA con precios de publicación y delitos registrados, guarda búsquedas y avisa por correo cuando aparece un aviso nuevo que encaja. Piezas:
 
 - **Web** (FastAPI en Vercel): `vercel_app` → `api` → `servidor/` y `servidor/rutas/`. Lee las bases SQLite copiadas a `/tmp`.
-- **Alertas**: la web manda el alta a Make; Make la guarda en la planilla; cada 48 h el escenario de alertas corre el Actor de Apify (`actor_main` → `actor_alertas`), que devuelve las alertas en su dataset; Make manda el correo.
+- **Alertas**: la web manda el alta a Make; Make la guarda en la planilla; cada 48 h el escenario de alertas corre el Actor de Apify (`actor_main` → `actor_alertas`), que pide a la web la comparación de los avisos nuevos con sus parecidos (`POST /api/comparar`) y devuelve las alertas en su dataset; Make manda el correo.
 - **Captura local**: `actualizar.py` captura, importa y avisa a Make.
 - **Panel de Streamlit** (`app.py`, `panel/`): importación de datos y pruebas.
 
@@ -53,6 +53,7 @@ El patrón que causó D1: dos archivos que tienen que decir lo mismo, sin una fu
 | Web → escenario de búsquedas → planilla → escenario de alertas → Actor → correo | `test_cadena_make` (resuelve las plantillas de los blueprints, sin red) | Hecho |
 | Lo que carga la web al arrancar ↔ dependencias de Vercel | `test_vercel_app.DependenciasDeVercelTests` | Hecho |
 | `.actor/requirements.txt` ↔ `requirements.txt` | `test_apify_alertas.test_shared_dependencies_have_the_same_version_…` | Hecho |
+| Comparación del correo ↔ comparación de la ficha | Una sola fuente: el Actor la pide a la web (`POST /api/comparar`, `comparables.comparar_todos`); `test_api.test_outside_listings_get_the_same_comparison_as_the_neighborhood_page` | Hecho (14/12/2026) |
 | Blueprints publicados en Make ↔ `make_escenarios.py` | `salud.py` vigila que estén activos y válidos, no que sean iguales al código | Anotado: comparar en `salud.py` |
 
 Regla para lo que venga: si un valor vive en dos archivos, o se deja una sola fuente o se agrega una prueba que los compare. Una prueba que solo mira un lado no cuenta.
@@ -101,4 +102,5 @@ Fases 5 y 6 (9 y 10/12/2026). Cada dato tiene una sola fuente de verdad, la que 
 | 2026-12-10 | La lista de avisos de un barrio se optimiza y no se pagina. La comparación de cada aviso se guarda en `Bases` hasta que cambia la base | No depende del filtro del pedido, y `Bases` ya sabe cuándo cambia la base. Con el filtro más amplio de Palermo, la ruta pasaba el límite de 0,5 s | Paginar la API y la interfaz; aceptarlo y solo documentarlo |
 | 2026-12-09 | Capacidad: se vigila con alarmas al 80 % de cada tope y no se rediseña antes de tener usuarios | El primer tope (Make Free) llega con unas 30 búsquedas y hoy hay 2; el rediseño para 1.000 cambia Make, Sheets y el correo | Preparar ahora el envío de correos en un solo paso, sin activarlo |
 | 2026-12-09 | El tope de 200 búsquedas tiene una sola fuente: `actor_alertas.MAX_SEARCHES`, que usa también el blueprint de Make | Era el mismo número escrito en dos archivos (el patrón de D1), y pasarlo en uno solo dejaba búsquedas sin alertas en silencio | Una prueba que compare los dos números |
+| 2026-12-14 | El correo de alerta dice si cada aviso está más bajo, en línea o más alto que sus parecidos. El Actor se lo pide a la web publicada (`POST /api/comparar`) y, si la web no responde, el correo sale sin ese dato | Es el «momento de confianza» de la estrategia, y la web ya tiene el catálogo vigente y la misma comparación que la ficha: correo y web dicen lo mismo | Empaquetar en el Actor una referencia de parecidos: para dar lo mismo que la ficha tenía que llevar precio y superficie de cada aviso (publicar el catálogo en Git), y `comparables` en la imagen suma funciones que el Actor no usa (PatternTree C8). Una referencia por barrio y ambientes: el correo y la ficha podían contradecirse |
 | 2026-12-08 | V1 se acepta: el producto importa la inferencia desde `actores/analytics/src` | Es la única fuente del modelo, el artefacto tiene que vivir ahí (C5) y el módulo es estable | Mover la inferencia al paquete: arriesga C5 y la nota 8/8 del Actor de analytics |

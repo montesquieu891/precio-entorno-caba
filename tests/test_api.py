@@ -77,6 +77,25 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(all(a['comparacion']['posicion'] is None for a in listings))
         self.assertTrue(all(a['comparacion']['n'] < 8 for a in listings))
 
+    def test_outside_listings_get_the_same_comparison_as_the_neighborhood_page(self):
+        """El Actor de alertas pide esta comparación para el correo: tiene que decir lo mismo que la ficha."""
+        listings = self.get('/api/barrios/Almagro/avisos', presupuesto=10**9, superficie=1, ambientes=1,
+                            ambientes_o_mas='true')['avisos']
+        body = {'avisos': [{'id': a['id'], 'barrio': 'Almagro', 'moneda': a['moneda'], 'precio': a['precio'],
+                            'superficie': a['superficie'], 'ambientes': a['ambientes'], 'antiguedad': a['antiguedad']}
+                           for a in listings] + [
+            {'id': 'x:1', 'barrio': 'Narnia', 'moneda': 'USD', 'precio': 1, 'superficie': 1, 'ambientes': 1}]}
+        answer = self.client.post('/api/comparar', params={'modo': 'demo'}, json=body)
+        self.assertEqual(answer.status_code, 200, answer.text)
+        answer = answer.json()
+        self.assertTrue(listings)
+        for aviso in listings:
+            self.assertEqual(answer['comparaciones'][aviso['id']], aviso['comparacion'])
+        self.assertEqual(answer['comparaciones']['x:1']['posicion'], None)
+        self.assertIn('no tasaciones', answer['metodo'])
+        self.assertEqual(self.client.post('/api/comparar', json={'avisos': []}).status_code, 422)
+        self.assertEqual(self.client.post('/api/comparar', json={'avisos': [body['avisos'][0]] * 201}).status_code, 422)
+
     def test_rooms_or_more_widens_matches(self):
         exact = sum(r['coincidencias'] for r in self.get('/api/barrios', ambientes=1, presupuesto=10**9)['barrios'])
         rows = self.get('/api/barrios', ambientes=1, presupuesto=10**9, superficie=1, ambientes_o_mas='true')['barrios']
