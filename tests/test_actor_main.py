@@ -109,6 +109,19 @@ class ActorMainTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, '503'):
             actor_main.compare_on_the_web('venta', [aviso], lambda url, body: (503, ''))
 
+    def test_el_pedido_a_la_web_va_sin_sigilo_con_el_agente_del_proyecto_y_plazo(self):
+        recibido = {}
+
+        def post(url, **kwargs):
+            recibido.update(kwargs, url=url)
+            return types.SimpleNamespace(status=200, body=b'{"ok": 1}')
+        with patch('scrapling.fetchers.Fetcher.post', post):
+            self.assertEqual(actor_main._post('https://example.invalid/api', {'avisos': []}), (200, '{"ok": 1}'))
+        self.assertEqual((recibido['json'], recibido['stealthy_headers'], recibido['impersonate']),
+                         ({'avisos': []}, False, None))
+        self.assertEqual(recibido['timeout'], actor_main.COMPARE_TIMEOUT_S)
+        self.assertIn('precio-entorno-caba', recibido['headers']['User-Agent'])
+
     def test_entrada_invalida_deja_el_error_en_output_y_falla(self):
         actor = ActorFicticio({'busquedas': ENTRADA['busquedas']})
         with self.assertRaises(ValueError):
