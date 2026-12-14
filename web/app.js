@@ -2779,7 +2779,8 @@ function renderResumenNecesidades() {
 function notaAlertaNecesidades() {
   if (!estado.necesidades.size) return '';
   const nombres = NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).map((n) => `«${n.nombre}»`);
-  return `<p class="nota nota-alerta-necesidades">La alerta no tiene en cuenta ${enumerar(nombres)}. Cuando llegue un aviso nuevo, revisalo en la pestaña Avisos.</p>`;
+  const guarda = busquedasEnNavegador() ? ' Igual lo guardamos con la alerta: desde Mis alertas la abrís con todo marcado.' : '';
+  return `<p class="nota nota-alerta-necesidades">La alerta elige los avisos nuevos solo por barrio, precio, superficie y ambientes: no tiene en cuenta ${enumerar(nombres)}.${guarda} Cuando llegue un aviso nuevo, revisalo en la pestaña Avisos.</p>`;
 }
 
 // Qué cambió al marcar una necesidad: sin barrio abierto, casi todo se ve recién en la ficha.
@@ -3628,6 +3629,8 @@ function conectarEventos() {
   $('#dialogo-alertas').addEventListener('click', (e) => {
     const quitar = e.target.closest('[data-quitar-busqueda]');
     if (quitar) quitarBusqueda(quitar);
+    const abrir = e.target.closest('[data-abrir-busqueda]');
+    if (abrir) abrirBusqueda(abrir.dataset.abrirBusqueda);
     const deshacer = e.target.closest('[data-deshacer-quitar]');
     if (deshacer) deshacerQuitar(deshacer.dataset.deshacerQuitar);
   });
@@ -3701,9 +3704,19 @@ function mismosFiltros(a, b) {
   return FILTROS_ALERTA.every((clave) => a[clave] === b[clave]);
 }
 
-// Devuelve la lista con la búsqueda agregada y si era nueva. Una repetida (mismos filtros, modo y operación) no se suma.
+// Lo que te importa, para guardar con la búsqueda y recuperarlo al abrirla. El lugar fijo no viaja:
+// queda solo en las preferencias de este navegador.
+function perfilActual() {
+  return { necesidades: [...estado.necesidades], prefs: [...estado.prefs], apagadas: [...estado.apagadas] };
+}
+
+// Devuelve la lista con la búsqueda agregada y si era nueva. Una repetida (mismos filtros, modo y operación) no se
+// suma, pero se queda con el perfil nuevo: es lo último que la persona marcó.
 function agregarBusquedaLocal(lista, busqueda, ahora = new Date()) {
-  if (lista.some((b) => mismosFiltros(b, busqueda))) return { lista, creada: false };
+  if (lista.some((b) => mismosFiltros(b, busqueda))) {
+    const actualizada = lista.map((b) => (mismosFiltros(b, busqueda) && busqueda.perfil ? { ...b, perfil: busqueda.perfil } : b));
+    return { lista: actualizada, creada: false };
+  }
   const id = `${ahora.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   return { lista: [...lista, { ...busqueda, id, desde: ahora.toISOString() }], creada: true };
 }
@@ -3717,7 +3730,8 @@ function busquedasDelContexto(lista, modo, operacion) {
   return lista.filter((b) => b.modo === modo && b.operacion === operacion).slice(-GUARDADAS_POR_PEDIDO);
 }
 
-function sinContexto({ modo: _m, operacion: _o, ...busqueda }) {
+// El perfil no se manda: el servidor compara solo barrio, precio, superficie y ambientes.
+function sinContexto({ modo: _m, operacion: _o, perfil: _p, ...busqueda }) {
   return busqueda;
 }
 
@@ -3725,9 +3739,9 @@ function guardarEnNavegador() {
   const { lista, creada } = agregarBusquedaLocal(leerBusquedasLocales(), {
     modo: estado.modo, operacion: estado.operacion, barrio: estado.seleccionado, presupuesto: estado.presupuesto,
     superficie: estado.superficie, ambientes: estado.ambientes, moneda: estado.moneda,
-    ambientes_o_mas: Boolean(estado.ambientesOMas),
+    ambientes_o_mas: Boolean(estado.ambientesOMas), perfil: perfilActual(),
   });
-  if (creada) escribirBusquedasLocales(lista);
+  escribirBusquedasLocales(lista);
   return creada;
 }
 
@@ -3883,6 +3897,43 @@ function marcarQuitada(id) {
   if (aviso) aviso.textContent = 'Alerta quitada.';
 }
 
+let busquedasAbiertas = new Map(); // id → búsqueda de «Mis alertas», con su perfil si se guardó en este navegador
+
+function textoPerfil(perfil) {
+  const nombres = NECESIDADES.filter((n) => perfil?.necesidades?.includes(n.clave)).map((n) => n.nombre);
+  return nombres.length ? `<small class="perfil-busqueda">Te importaba: ${esc(enumerar(nombres))}</small>` : '';
+}
+
+// Vuelve a los filtros de una búsqueda guardada y, si lo tiene, a su perfil. No cambia el modo ni la operación:
+// «Mis alertas» ya muestra solo las del contexto actual.
+function aplicarBusquedaGuardada(b) {
+  estado.presupuesto = b.presupuesto;
+  estado.moneda = b.moneda;
+  estado.superficie = b.superficie;
+  estado.ambientes = b.ambientes;
+  estado.ambientesOMas = Boolean(b.ambientes_o_mas);
+  if (!b.perfil) return;
+  const validas = (lista, claves) => (Array.isArray(lista) ? lista.filter((c) => claves.includes(c)) : []);
+  const capas = PREFERENCIAS.map((p) => p.clave);
+  estado.necesidades = new Set(validas(b.perfil.necesidades, NECESIDADES.map((n) => n.clave)));
+  estado.prefs = new Set(validas(b.perfil.prefs, capas));
+  estado.apagadas = new Set(validas(b.perfil.apagadas, capas));
+}
+
+function abrirBusqueda(id) {
+  const b = busquedasAbiertas.get(id);
+  if (!b) return;
+  aplicarBusquedaGuardada(b);
+  $('#dialogo-alertas').close();
+  renderNecesidades();
+  sincronizarControles();
+  renderLugarFijo();
+  recargar();
+  seleccionar(b.barrio);
+  avisar(b.perfil ? `Abriste ${b.barrio} con los filtros y lo que te importaba en esa alerta.`
+    : `Abriste ${b.barrio} con los filtros de esa alerta.`);
+}
+
 async function abrirAlertas() {
   const dialogo = $('#dialogo-alertas');
   const contenido = $('#alertas-contenido');
@@ -3896,12 +3947,17 @@ async function abrirAlertas() {
       contenido.innerHTML = `<p class="nota">${contexto} Todavía no creaste alertas. Elegí un barrio y tocá Crear alerta.</p>`;
       return;
     }
+    const locales = new Map(leerBusquedasLocales().map((b) => [b.id, b]));
+    busquedasAbiertas = new Map(busquedas.map((b) => [String(b.id), { ...b, perfil: locales.get(b.id)?.perfil }]));
     contenido.innerHTML = `<p class="nota">${contexto}</p>
       <h3>Alertas creadas</h3>
-      <table class="tabla"><thead><tr><th>Barrio</th><th>Hasta</th><th>Desde</th><th>Ambientes</th><th><span hidden>Quitar</span></th></tr></thead><tbody>
-      ${busquedas.map((b) => `<tr data-busqueda="${esc(b.id)}"><td>${esc(b.barrio)}</td><td>${dinero(b.presupuesto, b.moneda)}</td>
+      <table class="tabla"><thead><tr><th>Barrio</th><th>Hasta</th><th>Desde</th><th><abbr title="Ambientes">Amb.</abbr></th><th><span hidden>Acciones</span></th></tr></thead><tbody>
+      ${busquedas.map((b) => `<tr data-busqueda="${esc(b.id)}"><td>${esc(b.barrio)}${textoPerfil(busquedasAbiertas.get(String(b.id)).perfil)}</td>
+        <td>${dinero(b.presupuesto, b.moneda)}</td>
         <td>${b.superficie} m²</td><td>${b.ambientes}${b.ambientes_o_mas ? ' o más' : ''}</td>
-        <td><button class="boton-texto" type="button" data-quitar-busqueda="${esc(b.id)}" data-nombre="${esc(b.barrio)}"
+        <td class="acciones-busqueda"><button class="boton-texto" type="button" data-abrir-busqueda="${esc(b.id)}"
+          aria-label="Abrir ${esc(b.barrio)} con esta búsqueda">Abrir</button>
+          <button class="boton-texto" type="button" data-quitar-busqueda="${esc(b.id)}" data-nombre="${esc(b.barrio)}"
           aria-label="Quitar la alerta de ${esc(b.barrio)}">Quitar</button></td></tr>`).join('')}</tbody></table>
       ${estado.modo === 'real' ? '<p class="fuente">Quitar una alerta no da de baja los correos: para eso está el enlace que trae cada correo.</p>' : ''}
       <h3>Avisos nuevos que encajan</h3>

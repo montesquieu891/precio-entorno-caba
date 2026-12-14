@@ -73,3 +73,33 @@ test('guardar en el navegador escribe la lista y sobrevive a una lectura nueva',
 test('con la base del servidor no se usa el navegador', () => {
   assert.equal(runtime({ busquedas: 'servidor' })('busquedasEnNavegador()'), false);
 });
+
+test('la búsqueda guarda lo que te importa; una repetida se queda con lo último y al servidor no va', () => {
+  const run = runtime();
+  run(`Object.assign(estado, { modo: 'real', operacion: 'venta', seleccionado: 'Caballito', presupuesto: 120000,
+    superficie: 40, ambientes: 2, moneda: 'USD', ambientesOMas: false,
+    necesidades: new Set(['sin_auto']), prefs: new Set(['verdes']), apagadas: new Set(['trenes']),
+    lugarFijo: { nombre: 'Casa', lon: -58.44, lat: -34.6 } })`);
+  run('guardarEnNavegador()');
+  assert.deepEqual(run('leerBusquedasLocales()[0].perfil'), { necesidades: ['sin_auto'], prefs: ['verdes'], apagadas: ['trenes'] });
+  run(`estado.necesidades = new Set(['tranquilo']); guardarEnNavegador()`);
+  const lista = run('leerBusquedasLocales()');
+  assert.equal(lista.length, 1);
+  assert.deepEqual(lista[0].perfil.necesidades, ['tranquilo']);
+  assert.equal(JSON.stringify(lista).includes('Casa'), false);   // el lugar fijo no viaja con la búsqueda
+  assert.equal('perfil' in run(`busquedasParaPedir(leerBusquedasLocales(), 'real', 'venta')[0]`), false);
+});
+
+test('abrir una búsqueda guardada vuelve a sus filtros y a su perfil, sin claves desconocidas', () => {
+  const run = runtime();
+  run(`aplicarBusquedaGuardada({ barrio: 'Almagro', presupuesto: 95000, moneda: 'USD', superficie: 50, ambientes: 3,
+    ambientes_o_mas: true, perfil: { necesidades: ['familia', 'inventada'], prefs: ['subte', 'x'], apagadas: ['salud'] } })`);
+  assert.deepEqual(run(`({ p: estado.presupuesto, s: estado.superficie, a: estado.ambientes, mas: estado.ambientesOMas,
+    n: [...estado.necesidades], prefs: [...estado.prefs], ap: [...estado.apagadas] })`),
+  { p: 95000, s: 50, a: 3, mas: true, n: ['familia'], prefs: ['subte'], ap: ['salud'] });
+  // Sin perfil (búsquedas de antes o de la base del servidor), lo que te importa queda como estaba.
+  run(`aplicarBusquedaGuardada({ barrio: 'Almagro', presupuesto: 80000, moneda: 'USD', superficie: 40, ambientes: 2 })`);
+  assert.deepEqual(run('[estado.presupuesto, [...estado.necesidades]]'), [80000, ['familia']]);
+  assert.match(run(`textoPerfil({ necesidades: ['sin_auto', 'tranquilo'] })`), /Te importaba: Me muevo sin auto y Necesito un lugar tranquilo/);
+  assert.equal(run('textoPerfil(undefined)'), '');
+});
