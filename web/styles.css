@@ -1389,7 +1389,6 @@ form :where(label) { line-height: var(--interlineado); }
 
 /* «Mis alertas»: la fila quitada ofrece «Deshacer» en el mismo lugar donde estaba la alerta. */
 .fila-quitada td { color: var(--asfalto-suave); background: var(--pieza, var(--vereda)); }
-.fila-quitada.fila-error td { color: var(--alerta); }
 
 /* «Precios»: tres niveles con el precio en pesos. El recomendado lleva el acento y la acción principal;
    el más caro va primero y funciona como ancla. Las dudas se responden debajo, en la misma pantalla. */

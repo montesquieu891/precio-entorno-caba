@@ -1,4 +1,3 @@
-import { busquedasEnNavegador } from './alertas.js';
 import { api, avisar } from './api.js';
 import { columnasExplorador } from './criterios.js';
 import { CAPAS, NECESIDADES, explorador } from './datos.js';
@@ -48,8 +47,7 @@ function renderResumenNecesidades() {
 function notaAlertaNecesidades() {
   if (!estado.necesidades.size) return '';
   const nombres = NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).map((n) => `«${n.nombre}»`);
-  const guarda = busquedasEnNavegador() ? ' Igual lo guardamos con la alerta: desde Mis alertas la abrís con todo marcado.' : '';
-  return `<p class="nota nota-alerta-necesidades">La alerta elige los avisos nuevos solo por barrio, precio, superficie y ambientes: no tiene en cuenta ${enumerar(nombres)}.${guarda} Cuando llegue un aviso nuevo, revisalo en la pestaña Avisos.</p>`;
+  return `<p class="nota nota-alerta-necesidades">La alerta elige los avisos nuevos solo por barrio, precio, superficie y ambientes: no tiene en cuenta ${enumerar(nombres)}. Igual lo guardamos con la alerta: desde Mis alertas la abrís con todo marcado. Cuando llegue un aviso nuevo, revisalo en la pestaña Avisos.</p>`;
 }
 
 // Qué cambió al marcar una necesidad: sin barrio abierto, casi todo se ve recién en la ficha.

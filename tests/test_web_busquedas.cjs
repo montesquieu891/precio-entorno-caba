@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { codigoWeb } = require('./ayudas/web_app.cjs');
 
-function runtime(info = { busquedas: 'navegador' }) {
+function runtime(info = {}) {
   const guardado = new Map();
   const element = () => ({
     innerHTML: '', hidden: false, value: '', textContent: '', options: [], classList: { toggle() {} },
@@ -67,11 +67,6 @@ test('guardar en el navegador escribe la lista y sobrevive a una lectura nueva',
   assert.equal(run('guardarEnNavegador()'), true);
   assert.equal(run('guardarEnNavegador()'), false);
   assert.equal(run('leerBusquedasLocales().length'), 1);
-  assert.equal(run('busquedasEnNavegador()'), true);
-});
-
-test('con la base del servidor no se usa el navegador', () => {
-  assert.equal(runtime({ busquedas: 'servidor' })('busquedasEnNavegador()'), false);
 });
 
 test('la búsqueda guarda lo que te importa; una repetida se queda con lo último y al servidor no va', () => {

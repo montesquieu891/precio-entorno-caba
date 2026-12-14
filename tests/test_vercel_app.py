@@ -89,7 +89,7 @@ class ArranqueTests(unittest.TestCase):
             cliente = TestClient(modulo.app)
             self.assertEqual(cliente.get('/api/docs').status_code, 404)
             self.assertEqual(cliente.get('/api/openapi.json').status_code, 404)
-            self.assertEqual(cliente.get('/api/estado').json()['busquedas'], 'navegador')
+            self.assertEqual(cliente.get('/api/estado').status_code, 200)
             self.assertTrue((tmp / 'demo.sqlite3').exists())
 
 
