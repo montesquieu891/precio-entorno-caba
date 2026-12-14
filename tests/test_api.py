@@ -588,21 +588,24 @@ class SecurityTests(unittest.TestCase):
 
     def test_web_folder_publishes_only_the_app(self):
         web = Path(__file__).resolve().parents[1] / 'web'
-        self.assertEqual(sorted(p.name for p in web.iterdir()), ['app.js', 'index.html', 'styles.css'])
+        self.assertEqual(sorted(p.name for p in web.iterdir()), ['index.html', 'js', 'styles.css'])
+        self.assertEqual({p.suffix for p in (web / 'js').iterdir()}, {'.js'})
         self.assertIn('integrity="sha384-', (web / 'index.html').read_text(encoding='utf-8'))
 
 
 class CacheTests(unittest.TestCase):
-    """index.html versiona app.js y styles.css con el hash del contenido para guardarlos como inmutables."""
+    """index.html versiona styles.css y la carpeta de módulos con el hash del contenido para guardarlos como inmutables."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.web = Path(self.temp.name) / 'web'
         self.web.mkdir()
         (self.web / 'index.html').write_text(
-            '<link href="styles.css" rel="stylesheet"><script src="app.js" defer></script>', encoding='utf-8')
+            '<link href="styles.css" rel="stylesheet"><script type="module" src="js/main.js"></script>', encoding='utf-8')
         (self.web / 'styles.css').write_text('body{}', encoding='utf-8')
-        (self.web / 'app.js').write_text('let a = 1;', encoding='utf-8')
+        (self.web / 'js').mkdir()
+        (self.web / 'js/main.js').write_text("import { a } from './datos.js';", encoding='utf-8')
+        (self.web / 'js/datos.js').write_text('export const a = 1;', encoding='utf-8')
         self.client = TestClient(create_app(entorno_dir=Path(self.temp.name) / 'sin-capas', web_dir=self.web))
 
     def tearDown(self):
@@ -611,26 +614,50 @@ class CacheTests(unittest.TestCase):
     def version(self, html, name):
         return re.search(rf'{re.escape(name)}\?v=(\w+)"', html)[1]
 
+    def modules_version(self, html):
+        return re.search(r'src="v/(\w+)/js/main\.js"', html)[1]
+
     def test_index_points_to_versioned_assets_and_revalidates(self):
         page = self.client.get('/')
         self.assertEqual(page.headers['cache-control'], 'no-cache')
         for name in VERSIONED:
             self.assertRegex(page.text, rf'{re.escape(name)}\?v=\w{{12}}"')
+        version = self.modules_version(page.text)
+        self.assertRegex(version, r'^\w{12}$')
+        # Los demás módulos se piden junto con la entrada, sin esperar a leer sus import.
+        self.assertIn(f'<link rel="modulepreload" href="v/{version}/js/datos.js">', page.text)
+        self.assertNotIn('modulepreload" href="v/{version}/js/main.js', page.text)
         again = self.client.get('/', headers={'If-None-Match': page.headers['etag']})
         self.assertEqual(again.status_code, 304)
 
     def test_only_the_current_version_is_immutable(self):
-        version = self.version(self.client.get('/').text, 'app.js')
-        self.assertIn('immutable', self.client.get(f'/app.js?v={version}').headers['cache-control'])
-        self.assertEqual(self.client.get('/app.js').headers['cache-control'], 'no-cache')
-        self.assertEqual(self.client.get('/app.js?v=vieja').headers['cache-control'], 'no-cache')
+        version = self.version(self.client.get('/').text, 'styles.css')
+        self.assertIn('immutable', self.client.get(f'/styles.css?v={version}').headers['cache-control'])
+        self.assertEqual(self.client.get('/styles.css').headers['cache-control'], 'no-cache')
+        self.assertEqual(self.client.get('/styles.css?v=vieja').headers['cache-control'], 'no-cache')
 
-    def test_changing_a_file_changes_its_version(self):
-        before = self.version(self.client.get('/').text, 'app.js')
-        (self.web / 'app.js').write_text('let a = 2; // cambio', encoding='utf-8')
-        after = self.version(self.client.get('/').text, 'app.js')
+    def test_modules_share_the_version_of_their_folder(self):
+        version = self.modules_version(self.client.get('/').text)
+        for name in ('main.js', 'datos.js'):  # datos.js llega por el import relativo de main.js, con la misma ruta
+            module = self.client.get(f'/v/{version}/js/{name}')
+            self.assertEqual(module.status_code, 200)
+            self.assertIn('javascript', module.headers['content-type'])
+            self.assertIn('immutable', module.headers['cache-control'])
+        self.assertEqual(self.client.get('/v/vieja/js/datos.js').headers['cache-control'], 'no-cache')
+        self.assertEqual(self.client.get('/js/datos.js').headers['cache-control'], 'no-cache')
+
+    def test_only_modules_of_the_folder_are_served(self):
+        version = self.modules_version(self.client.get('/').text)
+        (Path(self.temp.name) / 'secreto.js').write_text('1', encoding='utf-8')
+        for name in ('nada.js', '..%2Fsecreto.js', 'index.html', 'Main.js'):
+            self.assertEqual(self.client.get(f'/v/{version}/js/{name}').status_code, 404, name)
+
+    def test_changing_a_module_changes_the_folder_version(self):
+        before = self.modules_version(self.client.get('/').text)
+        (self.web / 'js/datos.js').write_text('export const a = 2; // cambio', encoding='utf-8')
+        after = self.modules_version(self.client.get('/').text)
         self.assertNotEqual(before, after)
-        self.assertEqual(self.client.get(f'/app.js?v={before}').headers['cache-control'], 'no-cache')
+        self.assertEqual(self.client.get(f'/v/{before}/js/datos.js').headers['cache-control'], 'no-cache')
 
 
 if __name__ == '__main__':

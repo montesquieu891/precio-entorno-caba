@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CODE = ('*.py', '*.js', '*.html', '*.cmd', '*.yml')
 CHECKED = ('actores', 'entrenamiento', 'precio_entorno', 'scripts', 'app.py')
 JS_FUNCTION = re.compile(r'^(?:async\s+)?function\s+(\w+)|^const\s+(\w+)\s*=\s*(?:\([^)]*\)|\w+)\s*=>', re.M)
+# Las líneas import/export de los módulos de la web nombran cada función compartida: no cuentan como uso.
+JS_MODULE_LINE = re.compile(r'^(?:import|export)\s+\{[^}]*\}.*$', re.M)
 
 
 def project_files():
@@ -59,9 +61,12 @@ class DeadCodeTests(unittest.TestCase):
         self.assertEqual(dead, [])
 
     def test_every_web_function_is_used(self):
-        web = words({p: t for p, t in self.files.items() if p.parent == ROOT / 'web'})
-        script = (ROOT / 'web/app.js').read_text(encoding='utf-8')
-        names = [a or b for a, b in JS_FUNCTION.findall(script)]
+        web_files = {p: JS_MODULE_LINE.sub('', t) for p, t in self.files.items()
+                     if p.relative_to(ROOT).parts[0] == 'web'}
+        web = words(web_files)
+        modules = [t for p, t in web_files.items() if p.suffix == '.js']
+        self.assertGreater(len(modules), 1, 'No se encontraron los módulos de web/js.')
+        names = [a or b for text in modules for a, b in JS_FUNCTION.findall(text)]
         self.assertEqual([n for n in names if web[n] <= 1], [])
 
 

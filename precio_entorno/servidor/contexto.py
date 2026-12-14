@@ -50,20 +50,25 @@ class Contexto:
         self.busquedas_en_navegador = busquedas_en_navegador
         self.interprete = interprete if interprete is not None else preferencias.Interprete.from_env(ROOT / 'data/local')
         self.lugares = lugares if lugares is not None else lugares_google.Lugares.from_env(ROOT / 'data/local')
-        self.versions = {}  # archivo → (mtime_ns, tamaño, hash corto); se recalcula si el archivo cambia
+        self.versions = {}  # archivo o carpeta → (huella de sus archivos, hash corto); se recalcula si cambian
         self.csp = None  # (huella de index.html, política); ver seguridad.page_policy
         self.altas_por_ip = Limite(ALTAS_POR_IP)
         self.altas_por_instancia = Limite(ALTAS_POR_INSTANCIA)
 
     def asset_version(self, name):
+        """Hash corto del contenido de un archivo de web/, o de todos los .js de una carpeta (los módulos)."""
         path = self.web_dir / name
-        if not path.exists():
+        files = sorted(path.glob('*.js')) if path.is_dir() else [path] if path.exists() else []
+        if not files:
             return None
-        stat = path.stat()
+        stamp = tuple((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in files)
         known = self.versions.get(name)
-        if not known or known[:2] != (stat.st_mtime_ns, stat.st_size):
-            known = self.versions[name] = (stat.st_mtime_ns, stat.st_size, sha256(path.read_bytes()).hexdigest()[:12])
-        return known[2]
+        if not known or known[0] != stamp:
+            digest = sha256()
+            for f in files:
+                digest.update(f.name.encode() + b'\0' + f.read_bytes() + b'\0')
+            known = self.versions[name] = (stamp, digest.hexdigest()[:12])
+        return known[1]
 
     @staticmethod
     def check_barrio(name):

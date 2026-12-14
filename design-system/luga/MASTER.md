@@ -21,7 +21,7 @@ La dirección es funcional y sobria: datos legibles, superficies opacas y una ac
 | `--platano` | `#3E6B4F` | Confirmación, junto con un mensaje |
 | `--alerta` | `#9A3412` | Error, junto con su explicación |
 
-Conservá los colores de datos del mapa definidos en `web/app.js`: líneas de subte, ruido, delitos y otros elementos tienen significados propios. El verde de plazas del mapa sigue siendo `#5E7D4F`.
+Conservá los colores de datos del mapa definidos en `web/js/datos.js`: líneas de subte, ruido, delitos y otros elementos tienen significados propios. El verde de plazas del mapa sigue siendo `#5E7D4F`.
 
 ## Tipografía
 

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { codigoWeb } = require('./ayudas/web_app.cjs');
 
 function runtime(search = '', guardado = null) {
   const elements = new Map();
@@ -31,8 +32,7 @@ function runtime(search = '', guardado = null) {
       NavigationControl: class {}, Popup: class { on() { return this; } remove() { return this; } },
     },
   });
-  const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
-  vm.runInContext(source.replace(/iniciar\(\);\s*$/, ''), context);
+  vm.runInContext(codigoWeb(), context);
   return (code) => JSON.parse(JSON.stringify(vm.runInContext(code, context) ?? null));
 }
 

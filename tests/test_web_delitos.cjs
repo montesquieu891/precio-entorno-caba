@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { codigoWeb } = require('./ayudas/web_app.cjs');
 
 function runtime() {
   const elements = new Map();
@@ -24,8 +25,7 @@ function runtime() {
       NavigationControl: class {}, Popup: class { on() { return this; } remove() { return this; } },
     },
   });
-  const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
-  vm.runInContext(source.replace(/iniciar\(\);\s*$/, ''), context);
+  vm.runInContext(codigoWeb(), context);
   return { run: (code) => vm.runInContext(code, context), elements };
 }
 

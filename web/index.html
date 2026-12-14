@@ -13,8 +13,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
   <link href="styles.css" rel="stylesheet">
-  <!-- app.js pinta la lista primero; MapLibre se descarga en paralelo con prioridad baja (precargarMapa). -->
-  <script src="app.js" defer></script>
+  <!-- Los módulos de js/ pintan la lista primero; MapLibre se descarga en paralelo con prioridad baja (precargarMapa).
+       El servidor versiona la carpeta en la ruta (v/<hash>/js/) y suma un modulepreload por módulo. -->
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
   <a class="saltar-contenido" href="#contenido">Ir a los barrios</a>
@@ -93,8 +94,8 @@
     </form>
   </header>
   <script>
-    // Fija la altura real de la barra antes del primer pintado, para que la hoja no salte cuando llega app.js.
-    // Es el mismo cálculo que seguirAltoBarra() en app.js, que después la sigue actualizando.
+    // Fija la altura real de la barra antes del primer pintado, para que la hoja no salte cuando llegan los módulos.
+    // Es el mismo cálculo que seguirAltoBarra() en js/inicio.js, que después la sigue actualizando.
     (function () {
       var barra = document.querySelector('.barra');
       var filas = [].slice.call(barra.querySelectorAll('.marca, .barra-extremo, .filtros, .filtros-movil')).map(function (n) { return n.getBoundingClientRect().bottom; });
