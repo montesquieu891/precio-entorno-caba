@@ -46,7 +46,6 @@ from itertools import chain
 from pathlib import Path
 
 import numpy as np
-from matplotlib.path import Path as Shape
 
 from . import colectivos as colectivos_gtfs
 from .comun import joined, keyed
@@ -150,6 +149,9 @@ def polygons(geometry):
 
 
 def inside(points, polygon):
+    # matplotlib solo se carga acá: armar las capas lo usa, y la web no lo necesita para arrancar.
+    from matplotlib.path import Path as Shape
+
     if not len(points):
         return np.zeros(0, bool)
     ok = Shape(np.asarray(polygon[0])[:, :2]).contains_points(points)

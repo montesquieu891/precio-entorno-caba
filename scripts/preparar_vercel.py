@@ -7,7 +7,9 @@
 despliegue porque el autor del commit no es miembro del proyecto.
 
 - Código: lo confirmado en HEAD (`git archive`), no el árbol de trabajo, para no publicar cambios a medias.
-  Se suma `precio_entorno/vercel_app.py` del disco por si todavía no se confirmó.
+  Solo viajan los módulos que alcanza la web desde `precio_entorno.vercel_app` (`web_modules`): los análisis del
+  capstone, Make, Apify y Streamlit quedan fuera. Se suma `precio_entorno/vercel_app.py` del disco por si todavía
+  no se confirmó.
 - Datos: las bases reales (copiadas con la API de respaldo de SQLite, consistentes aunque estén abiertas),
   las capas del mapa, el catálogo de cocheras, los CSV anuales del Mapa del Delito y el radar. No se copian `.env`, crudos de
   captura ni la app de Streamlit.
@@ -19,6 +21,7 @@ Los datos reales son para uso privado: el proyecto de Vercel tiene que tener act
 Vercel Authentication (ver docs/despliegue-vercel.md).
 """
 
+import ast
 import io
 import os
 import shutil
@@ -31,7 +34,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / '.vercel-build'
-CODE = ('precio_entorno', 'web', 'data/fixtures')
+CODE = ('web', 'data/fixtures')
+PACKAGE = 'precio_entorno'
+ENTRY = 'precio_entorno.vercel_app'
 DATA = {
     'data/processed/entorno': '*',
     'data/processed/valuaciones': '*.json',  # referencias del modelo e índice por barrio (precio_entorno.valuaciones)
@@ -70,12 +75,51 @@ def clean(out):
         shutil.rmtree(child) if child.is_dir() else child.unlink()
 
 
+def module_file(name):
+    """Archivo de un módulo del paquete, o None si el nombre no es un módulo (por ejemplo, una clase importada)."""
+    base = ROOT / name.replace('.', '/')
+    return next((path for path in (base.with_suffix('.py'), base / '__init__.py') if path.is_file()), None)
+
+
+def import_targets(node, package):
+    """Nombres que importa un nodo. `from .x import y` da x y x.y, porque y puede ser un submódulo."""
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    if not isinstance(node, ast.ImportFrom):
+        return []
+    parts = package.split('.')[:len(package.split('.')) - node.level + 1] if node.level else []
+    base = '.'.join(parts + ([node.module] if node.module else []))
+    return [base] + [f'{base}.{alias.name}' for alias in node.names]
+
+
+def imported_names(path, name):
+    """Lo que importa un módulo, también dentro de funciones, y el paquete que lo contiene."""
+    package = name if path.name == '__init__.py' else name.rpartition('.')[0]
+    tree = ast.parse(path.read_text(encoding='utf-8'))
+    return [package, *chain.from_iterable(import_targets(node, package) for node in ast.walk(tree))]
+
+
+def web_modules():
+    """Archivos del paquete que alcanza la web desde su entrada, siguiendo las importaciones."""
+    found, pending = {}, [ENTRY]
+    while pending:
+        name = pending.pop()
+        path = name not in found and name.split('.')[0] == PACKAGE and module_file(name)
+        if path:
+            found[name] = path
+            pending += imported_names(path, name)
+    return sorted(found.values())
+
+
 def export_code(out):
-    archive = subprocess.run(['git', 'archive', '--format=tar', 'HEAD', *CODE], cwd=ROOT,
+    modules = [path.relative_to(ROOT).as_posix() for path in web_modules()]
+    modules.remove('precio_entorno/vercel_app.py')
+    archive = subprocess.run(['git', 'archive', '--format=tar', 'HEAD', *CODE, *modules], cwd=ROOT,
                              capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(out, filter='data')
     shutil.copyfile(ROOT / 'precio_entorno/vercel_app.py', out / 'precio_entorno/vercel_app.py')
+    print(f'Código: {len(modules) + 1} módulos de la web')
 
 
 def copy_data(out):
