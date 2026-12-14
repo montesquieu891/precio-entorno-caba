@@ -1653,3 +1653,13 @@ table.avisos tr.cumple > td:first-child { box-shadow: inset 3px 0 0 #6A4FB3; }
 .recorrido-campos > label > select { justify-self: start; min-width: 14rem; }
 .recorrido-pie { display: flex; justify-content: space-between; align-items: center; margin-top: var(--espacio-6); }
 @media (max-width: 480px) { .recorrido-opciones { grid-template-columns: 1fr; } }
+
+/* Mis alertas: lo que importaba en cada búsqueda */
+.perfil-busqueda { display: block; color: var(--asfalto-suave); font-size: var(--t-chico); }
+.acciones-busqueda { white-space: nowrap; }
+.acciones-busqueda .boton-texto + .boton-texto { margin-left: var(--espacio-3); }
+@media (max-width: 600px) {
+  .acciones-busqueda { white-space: normal; }
+  .acciones-busqueda .boton-texto { display: block; min-height: 44px; }
+  .acciones-busqueda .boton-texto + .boton-texto { margin-left: 0; }
+}
