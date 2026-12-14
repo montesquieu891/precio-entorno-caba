@@ -1,6 +1,6 @@
 # Entrenamiento, evaluación e inferencia · 18/11/2026
 
-El modelo seleccionado es **HistGradientBoostingRegressor**, entrenado desde cero sobre datos tabulares para estimar precio publicado por m² cubierto de departamentos en venta en USD. La comparación previa de seis familias lo favoreció en validación cruzada. Para este entregable se implementó un ajuste acotado, persistencia del modelo y de las transformaciones, inferencia local automática y resultados en el dashboard de Streamlit.
+El modelo seleccionado es **HistGradientBoostingRegressor**, entrenado desde cero sobre datos tabulares para estimar precio publicado por m² cubierto de departamentos en venta en USD. La comparación previa de seis familias lo favoreció en validación cruzada. Para este entregable se implementó un ajuste acotado, persistencia del modelo y de las transformaciones, inferencia local automática y resultados en el panel de Streamlit.
 
 **Alcance de esta ficha:** describe el prototipo operativo con objetivo en escala original. La comparación principal de cinco familias para la defensa es el [benchmark auditado](../reports/benchmark-auditado/resultados.md), con otro preprocesamiento, atributos, objetivo logarítmico y validación anidada. Sus métricas no son intercambiables. Véanse la [matriz de experimentos](auditoria-estadistica.md) y la [memoria matemática](memoria-matematica.md).
 
@@ -116,7 +116,7 @@ El segundo publica el modelo en la carpeta del Actor (`actores/analytics/src/mod
 
 `scripts/actualizar.cmd`, utilizado por la tarea de Windows existente, añade `--inferencia` a la actualización de venta cuando encuentra el modelo publicado en `actores/analytics/src/modelo/`. Tras una importación exitosa, genera `predicciones.csv` para los avisos de venta activos en USD en la carpeta de la captura y registra estado y versión en el historial. Si falla la inferencia, registra su error sin deshacer importaciones ni alertas; Make sigue recibiendo el estado del flujo de captura/importación. Revisar el campo `inferencia` y el log local para controlar ese fallo. La captura programada no se ejecutó durante esta implementación.
 
-En Streamlit, elegir **Comprar → Datos reales**. La sección «Referencia de precio publicado» muestra métricas, fecha, versión, predicciones para el barrio seleccionado, faltantes y descarga CSV. Demo y alquileres no reciben referencias de este modelo. Se recalcula con el modelo guardado al consultar, sin reentrenar. Se verifican SHA-256 y versión de scikit-learn antes de deserializar; solo se cargan artefactos locales propios. El binario se regenera al cambiar versiones de dependencias.
+En Streamlit, elegir **Comprar → Datos reales**. La sección «Referencia de precio publicado» muestra las métricas de la validación cruzada anidada y de la prueba hacia adelante, fecha, versión, un selector de barrio con sus predicciones, faltantes y descarga CSV. Demo y alquileres no reciben referencias de este modelo. Se recalcula con el modelo guardado al consultar, sin reentrenar. Se verifican SHA-256 y versión de scikit-learn antes de deserializar; solo se cargan artefactos locales propios. El binario se regenera al cambiar versiones de dependencias.
 
 ## Estimación de costos
 

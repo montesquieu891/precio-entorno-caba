@@ -29,7 +29,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m precio_entorno.api
 ```
 
-Abrí [la interfaz web local](http://127.0.0.1:8000). En otra terminal, ejecutá `.\.venv\Scripts\python.exe -m streamlit run app.py` para importar archivos o simular la actualización. Las dos interfaces usan las mismas bases locales.
+Abrí [la interfaz web local](http://127.0.0.1:8000). En otra terminal, ejecutá `.\.venv\Scripts\python.exe -m streamlit run app.py` para importar archivos o simular la actualización: el panel solo carga datos, y las alertas se ven en «Mis alertas» de la web. Las dos interfaces usan las mismas bases locales.
 
 - **Avisos.** Registrá permiso, catálogo, operación, fecha de captura y procedencia. El producto admite venta y alquiler. El corte analítico principal usa departamentos en venta publicados en USD de un catálogo autorizado. El catálogo consolidado conserva prefijos de origen en los IDs.
 - **Delitos registrados.** Usá el CSV oficial local del Mapa del Delito de CABA. Registrá edición, período y cobertura. Las capas urbanas y puntos de interés complementan el producto y sirven como controles en los experimentos del modelo.

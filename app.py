@@ -1,21 +1,17 @@
 """Panel de Streamlit de Lüga, para importar datos y probar la actualización.
 
-Se ejecuta con `python -m streamlit run app.py`. Este archivo solo orquesta: cada sección de la página está
-en `precio_entorno/panel/`, en el mismo orden en que aparece.
+Se ejecuta con `python -m streamlit run app.py`. Comparar barrios, guardar búsquedas y ver alertas se hace en la
+web (`python -m precio_entorno.api`): este panel carga datos y, con datos reales de venta, muestra la referencia
+de precio del modelo (entrega de inferencia). Cada sección está en `precio_entorno/panel/`.
 """
 
-from precio_entorno.panel import busquedas, comparacion, contexto, entorno_mapa, importar, referencia, sesion
+from precio_entorno.panel import importar, referencia, sesion
 
 
 def main():
     actual = sesion.abrir()
-    eleccion = comparacion.mostrar(actual)
-    entorno_mapa.mostrar(actual, eleccion)
-    contexto.mostrar(actual, eleccion)
-    searches = busquedas.guardar(actual, eleccion)
-    importar.mostrar(actual, eleccion, searches)
-    busquedas.alertas(actual)
-    referencia.mostrar(actual, eleccion)
+    importar.mostrar(actual)
+    referencia.mostrar(actual)
 
 
 if __name__ == '__main__':

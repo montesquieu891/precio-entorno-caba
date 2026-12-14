@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pyproj import Transformer
 
-from precio_entorno import entorno, mapa
+from precio_entorno import entorno
 
 CABALLITO = (-58.45, -34.62, -58.44, -34.61)
 ALMAGRO = (-58.44, -34.62, -58.43, -34.61)
@@ -129,30 +129,6 @@ class EntornoTests(unittest.TestCase):
         self.assertNotIn('gastronomia', sources)
         self.assertNotIn('gastronomia', self.summary['Almagro'])
 
-    def test_comparison_columns_follow_preferences_without_a_score(self):
-        self.assertEqual(entorno.comparison_columns(self.summary['Caballito'], []), {})
-        row = entorno.comparison_columns(self.summary['Caballito'], ['Subte', 'Escuelas', 'Ruido'], 'primario')
-        self.assertEqual(row['Líneas de subte'], 'A')
-        self.assertEqual(row['Escuelas de nivel primario'], 1)
-        self.assertEqual(row['Ruido ≥70 dBA de día (% de celdas relevadas)'], 100)
-        self.assertNotIn('Puntaje', ' '.join(row))
-        self.assertEqual(entorno.comparison_columns(None, ['Subte']), {})
-
-    def test_map_builds_active_layers_with_legend(self):
-        deck, legend = mapa.build(self.layers, 'Caballito', ['Subte', 'Ruido', 'Salud'], noise_period='diurno')
-        labels = [label for _, label in legend]
-        self.assertIn('70–75 dBA', labels)
-        self.assertIn('Línea A', labels)
-        self.assertIn('CeSAC', labels)
-        kinds = [layer.type for layer in deck.layers]
-        self.assertEqual(kinds.count('ScatterplotLayer'), 3)
-        self.assertIn('ColumnLayer', kinds)
-        empty, nothing = mapa.build(self.layers, 'Caballito', [])
-        self.assertEqual([layer.type for layer in empty.layers], ['GeoJsonLayer'])
-        self.assertEqual(nothing, [])
-
-
-class UniversidadesTrenesTests(unittest.TestCase):
     def test_universities_keep_name_unit_and_address_but_not_contacts(self):
         rows = entorno.universities({'features': [
             {'geometry': {'type': 'Point', 'coordinates': [-58.4, -34.6]},
