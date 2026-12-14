@@ -7,6 +7,25 @@ superficie, ambientes y enlace; nunca datos personales.
 
 import html
 
+from precio_entorno.contrato import BARRIOS, key
+
+# Una búsqueda puede seguir varios barrios en el mismo campo «barrio»: «Almagro, Caballito». Así la planilla de
+# Make y el correo no cambian, y el Actor sigue capturando por sitio, no por barrio: más barrios no cuestan más.
+# Vive acá y no en contrato.py porque contrato.py también va en el Actor de analytics, que no lo usa (PatternTree C8).
+SEPARADOR_BARRIOS = ', '
+MAX_BARRIOS = 5
+
+
+def official_neighborhoods(value):
+    """Barrios oficiales de un texto como «almagro, Caballito», sin repetir y en su orden.
+
+    Devuelve None si no hay ninguno, si alguno no es oficial o si son más de MAX_BARRIOS.
+    """
+    found = [BARRIOS.get(key(part)) for part in str(value or '').split(',') if part.strip()]
+    unique = tuple(dict.fromkeys(found))
+    return unique if unique and None not in unique and len(unique) <= MAX_BARRIOS else None
+
+
 ALERT_FIELDS = ('operacion', 'busqueda', 'aviso', 'barrio', 'precio', 'moneda', 'precio_usd', 'expensas_ars',
                 'superficie_m2', 'ambientes', 'url')
 
