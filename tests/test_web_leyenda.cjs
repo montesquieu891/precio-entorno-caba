@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const { codigoWeb } = require('./ayudas/web_app.cjs');
 
 const GOLDEN = path.join(__dirname, 'leyenda_golden.json');
 
@@ -21,7 +22,7 @@ function runtime() {
       return elements.get(id);
     } },
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8').replace(/iniciar\(\);\s*$/, ''), context);
+  vm.runInContext(codigoWeb(), context);
   return (code) => { vm.runInContext(`${code}; renderLeyenda();`, context); return elements.get('#leyenda').innerHTML; };
 }
 

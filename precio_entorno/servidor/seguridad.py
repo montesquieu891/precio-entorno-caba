@@ -1,7 +1,7 @@
 """Cabeceras de seguridad de todas las respuestas.
 
 La política de contenido (CSP) deja cargar código solo desde este sitio y desde unpkg (MapLibre, con hash de
-integridad en index.html y app.js). El mapa base sale de CARTO; las tipografías, de Google Fonts. MapLibre arma
+integridad en index.html y web/js/mapa.js). El mapa base sale de CARTO; las tipografías, de Google Fonts. MapLibre arma
 sus workers desde un blob. El script en línea de index.html (fija la altura de la barra antes del primer pintado)
 se autoriza por su hash, que se calcula del archivo: si se edita, el hash se actualiza solo.
 Los estilos en línea quedan permitidos porque la interfaz pinta colores y anchos con atributos style.

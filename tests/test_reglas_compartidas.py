@@ -23,11 +23,11 @@ class MonedasPorOperacionTests(unittest.TestCase):
         self.assertEqual(self.combinations(), set(contrato.PRICE_RANGES))
 
     def test_the_web_has_a_starting_budget_for_every_combination_and_no_other(self):
-        app = (ROOT / 'web/app.js').read_text(encoding='utf-8')
+        app = (ROOT / 'web/js/precios.js').read_text(encoding='utf-8')
         budget = re.search(r'const PRESUPUESTO = \{(.*?)\};', app).group(1)
         keys = {tuple(k.split('-')) for k in re.findall(r"'(\w+-\w+)'\s*:", budget)}
         self.assertEqual(keys, self.combinations(),
-                         'PRESUPUESTO en web/app.js no tiene las mismas operaciones y monedas que contrato.py.')
+                         'PRESUPUESTO en web/js/precios.js no tiene las mismas operaciones y monedas que contrato.py.')
 
 
 if __name__ == '__main__':
