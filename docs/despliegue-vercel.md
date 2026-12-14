@@ -5,10 +5,10 @@ La interfaz web también corre en Vercel, en `https://precio-entorno-caba.vercel
 ## Cómo está armado
 
 - **Entrada:** `precio_entorno/vercel_app.py`, declarada en `[tool.vercel] entrypoint`. La raíz del repositorio tiene `app.py`, que es la app de Streamlit, y no se despliega.
-- **Disco de solo lectura:** en Vercel solo `/tmp` admite escritura. Al arrancar, cada instancia copia las bases reales a `/tmp/precio-entorno/` y crea ahí la demo. **Una búsqueda guardada en Vercel dura lo que dura la instancia.** La base que cuenta sigue siendo la local, que actualiza `actualizar.py`. El alta con mail se manda a Make como en local, así que el aviso por correo no depende de esa copia.
+- **Disco de solo lectura:** en Vercel solo `/tmp` admite escritura. Al arrancar, cada instancia copia las bases reales a `/tmp/precio-entorno/` y crea ahí la demo. Esa copia no guarda búsquedas: «Mis búsquedas» viven en el navegador de cada persona, en local y en Vercel, y el servidor solo calcula qué avisos encajan. La base que cuenta sigue siendo la local, que actualiza `actualizar.py`. El alta con mail se manda a Make como en local, así que el aviso por correo no depende de esa copia.
 - **Carpeta desplegada:** la arma `scripts/preparar_vercel.py` en `.vercel-build/` (ignorada por Git):
   - código de `HEAD` (`git archive`), no del árbol de trabajo, para no publicar cambios sin confirmar; del paquete, solo los módulos que alcanza la web desde `vercel_app` (`web_modules`), sin los análisis del capstone, Make, Apify ni Streamlit;
-  - bases reales, capas del mapa (incluidos los garajes comerciales), catálogo de cocheras, CSV anuales del Mapa del Delito y radar (unos 60 MB);
+  - bases reales, capas del mapa (incluidos los garajes comerciales), catálogo de cocheras, CSV anuales del Mapa del Delito y radar (unos 95 MB en total al 14/12/2026);
   - `pyproject.toml` con solo FastAPI, NumPy, Matplotlib y httpx (lo usan «Dónde comer» y la interpretación de preferencias), `.python-version` y `vercel.json`.
   No se copian `.env`, crudos de captura ni la app de Streamlit.
 

@@ -22,7 +22,7 @@ Estado medido de Lüga: líneas de base, límites, hallazgos y registro de antes
 - **Usuarios:** decenas esperados en los próximos meses, según el usuario el 8/12/2026. No hay medición de tráfico: el sitio es público desde el 8/12/2026.
 - **Datos:**
   - `real.sqlite3` pesa 9,8 MB y `real-alquiler.sqlite3`, 8,7 MB;
-  - la carpeta desplegada pesa unos 60 MB, con capas, delitos y radar;
+  - la carpeta desplegada pesa unos 95 MB (14/12/2026; eran unos 60 MB al medirlo), con capas, delitos y radar;
   - 3.806 avisos de venta y 3.271 de alquiler en la captura consolidada del 8/11.
 - **Búsquedas guardadas:** las altas pasan por el escenario «Búsquedas» de Make, que tuvo 6 ejecuciones del 9/11 al 7/12, todas bien. Hay 2 activas el 9/12/2026.
 - **Tráfico web:** una visita transfiere unos 0,16 MB desde Vercel (página, `app.js`, estilos, `/api/barrios` y `/api/mapa/barrios`, comprimidos) y hace unas 6 llamadas. Los mosaicos del mapa salen de otro servidor.
