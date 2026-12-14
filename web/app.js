@@ -557,7 +557,48 @@ function lugarValido(l) {
   return ok ? { nombre: l.nombre.slice(0, 120), lon: l.lon, lat: l.lat } : null;
 }
 
+// La búsqueda en la URL, para compartirla o guardarla como marcador: barrio, operación, presupuesto, superficie,
+// ambientes y necesidades. El lugar fijo y la zona dibujada no viajan: son de la persona y quedan en su navegador.
+function leerParametrosVista(search) {
+  const q = new URLSearchParams(search);
+  const v = {};
+  if (['venta', 'alquiler'].includes(q.get('operacion'))) v.operacion = q.get('operacion');
+  if (q.get('modo') === 'demo') v.modo = 'demo';
+  if (v.operacion === 'alquiler' && ['ARS', 'USD'].includes(q.get('moneda'))) v.moneda = q.get('moneda');
+  else if (v.operacion) v.moneda = v.operacion === 'venta' ? 'USD' : 'ARS';
+  const hasta = enteroDe(q.get('hasta') ?? '');
+  const desde = enteroDe(q.get('desde') ?? '');
+  if (hasta >= 100) v.presupuesto = hasta; // menos de 100 no es un presupuesto en USD ni en ARS
+  if (desde && desde <= 1000) v.superficie = desde;
+  const amb = /^([1-5])(\+?)$/.exec(q.get('ambientes') || '');
+  if (amb) { v.ambientes = Number(amb[1]); v.ambientesOMas = amb[2] === '+'; }
+  if (q.has('importa')) {
+    v.necesidades = q.get('importa').split(',').filter((c) => NECESIDADES.some((n) => n.clave === c));
+  }
+  const barrio = (q.get('barrio') || '').trim().slice(0, 80);
+  if (barrio) v.barrio = barrio;
+  return Object.keys(v).length ? v : null;
+}
+
+function parametrosVista() {
+  const q = new URLSearchParams();
+  if (estado.seleccionado) q.set('barrio', estado.seleccionado);
+  q.set('operacion', estado.operacion);
+  if (estado.operacion === 'alquiler') q.set('moneda', estado.moneda);
+  q.set('hasta', estado.presupuesto);
+  q.set('desde', estado.superficie);
+  q.set('ambientes', `${estado.ambientes}${estado.ambientesOMas ? '+' : ''}`);
+  if (estado.necesidades.size) q.set('importa', [...estado.necesidades].join(','));
+  if (estado.modo === 'demo') q.set('modo', 'demo');
+  return q;
+}
+
+function urlVista() {
+  return `${window.location?.pathname || '/'}?${parametrosVista()}`;
+}
+
 const guardado = leerGuardado();
+const desdeEnlace = leerParametrosVista(window.location?.search || '');
 const estado = {
   modo: guardado.modo || 'real',
   operacion: guardado.operacion || 'venta',
@@ -613,6 +654,12 @@ const estado = {
   lugares: lugaresIniciales('restaurantes'),
   parecidos: { barrio: null, datos: null, error: '' },
 };
+if (desdeEnlace) {
+  const { barrio: _b, necesidades, ...filtros } = desdeEnlace;
+  Object.assign(estado, filtros);
+  if (necesidades) estado.necesidades = new Set(necesidades);
+  if (necesidades?.includes('tranquilo')) { estado.ordenBarrios = 'ruido'; estado.ruido = 'nocturno'; }
+}
 
 function guardar() {
   const { modo, operacion, moneda, presupuesto, superficie, ambientes, nivel } = estado;
@@ -622,6 +669,8 @@ function guardar() {
         zona: estado.zona,
         necesidades: [...estado.necesidades], apagadas: [...estado.apagadas], lugarFijo: estado.lugarFijo }));
   } catch { /* Sin almacenamiento local: los filtros vuelven a los valores iniciales. */ }
+  // La URL sigue a los filtros sin sumar entradas al historial: «Atrás» vuelve entre barrios, no entre tecleos.
+  if (window.history?.replaceState) window.history.replaceState(window.history.state, '', urlVista());
 }
 
 function consulta(extra = {}) {
@@ -1066,7 +1115,8 @@ function renderFicha() {
           <span>Mediana de ${b.coincidencias} ${plural(b.coincidencias, 'aviso que encaja', 'avisos que encajan')}, de ${b.avisos}
           ${plural(b.avisos, 'publicado', 'publicados')} en el barrio. Precios publicados, no tasaciones.</span></p>`
           : '<p class="ficha-resumen">Ningún aviso encaja con tu búsqueda por ahora. Podés crear la alerta igual.</p>'}
-        <button class="boton-texto ir-alerta" type="button" data-ir-alerta>Crear alerta para ${esc(b.barrio)}</button>
+        <p class="ficha-acciones"><button class="boton-texto ir-alerta" type="button" data-ir-alerta>Crear alerta para ${esc(b.barrio)}</button>
+          <button class="boton-texto" type="button" data-copiar-enlace>Copiar enlace</button></p>
       </header>
       <nav class="pestanas" role="tablist" aria-label="Secciones del barrio">${pestanas}</nav>
       ${panel('entorno', `${renderAnalisisDelitos()}${renderPiezas(e)}${renderColectivos(e)}${renderSegunNecesidades()}
@@ -2614,7 +2664,7 @@ function vistaActual() {
 function recordarVista(nueva = false, ajustes = {}) {
   if (!window.history) return;
   window.history[nueva ? 'pushState' : 'replaceState'](
-    { ...window.history.state, lugaVista: { ...vistaActual(), ...ajustes } }, '');
+    { ...window.history.state, lugaVista: { ...vistaActual(), ...ajustes } }, '', urlVista());
 }
 
 function restaurarPosicion(vista) {
@@ -3192,6 +3242,8 @@ function conectarEventos() {
     estado.pestana = PESTANAS.some(([clave]) => clave === vista.pestana) ? vista.pestana : 'entorno';
     renderPanel();
     restaurarPosicion(vista);
+    // La entrada guardaba los filtros de su momento; la URL muestra los de ahora, que son los que se ven.
+    window.history.replaceState(e.state, '', urlVista());
   });
   document.addEventListener('keydown', (e) => {
     const radio = e.target.closest('[role="radio"]');
@@ -3399,6 +3451,7 @@ function conectarEventos() {
       ($('#mail-alerta') || $('#crear-alerta'))?.focus();
     }
     if (e.target.closest('[data-ver-alertas]')) abrirAlertas();
+    if (e.target.closest('[data-copiar-enlace]')) copiarEnlace();
   });
   // Con mail, la casilla de consentimiento aparece y el botón espera a que se marque.
   $('#contenido').addEventListener('input', (e) => {
@@ -4179,6 +4232,28 @@ function abrirRecorrido() {
   dialogo.showModal();
 }
 
+// El enlace lleva la búsqueda, no el lugar fijo ni la zona dibujada.
+async function copiarEnlace() {
+  const enlace = new URL(urlVista(), window.location.href).href;
+  const copiado = await navigator.clipboard?.writeText(enlace).then(() => true, () => false) || copiarConTexto(enlace);
+  avisar(copiado ? 'Copiamos el enlace: abre este barrio con la misma búsqueda y lo que te importa. No lleva tu lugar fijo ni tu zona.'
+    : 'No se pudo copiar el enlace. Es el de la barra de direcciones: copialo de ahí.');
+}
+
+// Segundo intento, para navegadores o marcos que no dan acceso al portapapeles moderno.
+function copiarConTexto(texto) {
+  const campo = document.createElement('textarea');
+  campo.value = texto;
+  campo.setAttribute('readonly', '');
+  campo.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+  document.body.append(campo);
+  campo.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  campo.remove();
+  return ok;
+}
+
 // Abre «Lo que me importa»; en el celular, primero despliega los filtros donde vive el panel.
 function abrirPanelImporta() {
   if (celular()) {
@@ -4214,13 +4289,14 @@ async function iniciar() {
   renderHerramientasZona();
   sincronizarControles();
   conectarEventos();
-  if (debeMostrarRecorrido(guardado)) abrirRecorrido();
+  if (debeMostrarRecorrido(guardado) && !desdeEnlace) abrirRecorrido();
   if (celular()) plegarPanel(true);
   renderChips();
   precargarMapa();
   pistaMapa();
   // Mapa y datos en paralelo: antes el mapa esperaba a que llegaran los barrios y quedaba vacío.
   const inicio = cargarInicio();
+  abrirBarrioDelEnlace(inicio);
   try {
     await prepararMapa();
     // Si la persona eligió un barrio mientras el mapa cargaba, se aplica ahora.
@@ -4237,6 +4313,16 @@ async function iniciar() {
   await inicio;
   pintarCoropletas();
   renderLeyenda();
+}
+
+// El barrio de un enlace se abre recién con la lista: así se sabe si existe. Uno desconocido se ignora.
+async function abrirBarrioDelEnlace(inicio) {
+  await inicio;
+  const nombre = desdeEnlace?.barrio;
+  if (nombre && !estado.seleccionado && estado.barrios.some((b) => b.barrio === nombre)) {
+    await seleccionar(nombre, { historial: false });
+    recordarVista();
+  }
 }
 
 iniciar();
