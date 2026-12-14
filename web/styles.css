@@ -264,7 +264,7 @@ textarea { resize: vertical; line-height: var(--interlineado); }
 
 .importa-opciones input { accent-color: var(--jacaranda); width: 1rem; height: 1rem; }
 
-/* Explorador de necesidades (?explorador=1) */
+/* Explorador de necesidades */
 .importa-titulo {
   padding: 0;
   margin-bottom: var(--espacio-1);
@@ -1031,15 +1031,7 @@ textarea { resize: vertical; line-height: var(--interlineado); }
 .radar-lista .nota { margin-top: var(--espacio-3); }
 .fila-prensa { grid-column: 1 / -1; font-size: var(--t-chico); color: var(--jacaranda-oscuro); }
 
-/* Revisión de preferencias escritas */
-.preferencias-dialogo { width: min(36rem, calc(100vw - 2rem)); max-height: 85dvh; overflow: auto; }
-.preferencias-dialogo form, .preferencias-dialogo label { display: grid; gap: .4rem; }
-.preferencias-dialogo form { margin-block: var(--espacio-4); }
-.preferencias-dialogo [hidden] { display: none; }
-.preferencias-dialogo textarea { width: 100%; box-sizing: border-box; font: inherit; }
-.preferencias-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
-.preferencias-campos :is(input, select) { min-width: 0; font: inherit; }
-.preferencias-dialogo button { justify-self: start; }
+/* Formularios */
 form :where(label) { line-height: var(--interlineado); }
 #buscar-estacionamientos, #buscar-cocheras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--espacio-4); margin-block: var(--espacio-4); }
 #buscar-estacionamientos label, #buscar-cocheras label { display: grid; gap: var(--espacio-2); font-size: var(--t-chico); }
@@ -1568,7 +1560,6 @@ form :where(label) { line-height: var(--interlineado); }
   }
   .barra .filtros > * { min-width: 0; }
   .barra .filtros > .campo:has(#presupuesto), .barra .filtros > .importa,
-  .barra .filtros > #abrir-preferencias-texto { grid-column: 1 / -1; }
   .barra .campo, .barra .boton-filtro, .barra .segmentado:not(.segmentado-chico) { min-height: 44px; height: auto; }
   .barra .campo { flex-wrap: wrap; padding: 0.375rem 0.625rem; box-shadow: none; border: 1px solid var(--borde-control); border-radius: var(--radio-control); }
   .barra .campo input, .barra .campo select { font-size: 16px; min-width: 0; max-width: 100%; }

@@ -82,12 +82,45 @@ class ActorMainTests(unittest.TestCase):
     def correr(self, actor, resultado):
         llamadas = []
 
-        def run(config, seen, client, log, deadline):
+        def run(config, seen, client, log, deadline, compare):
+            # El correo lleva el juicio de la web: el Actor le pasa al núcleo la comparación por HTTP.
+            self.assertIs(compare, actor_main.compare_on_the_web)
             llamadas.append((config, seen, deadline - time.monotonic()))
             return resultado
         with patch.object(actor_main, 'Actor', actor), patch.object(actor_main, 'run', run):
             asyncio.run(actor_main.main())
         return llamadas
+
+    def test_la_comparacion_se_pide_a_la_web_con_los_campos_del_aviso(self):
+        pedidos = []
+
+        def post(url, body):
+            pedidos.append((url, body))
+            return 200, '{"metodo": "m", "comparaciones": {}}'
+        aviso = {'id': 'a:1', 'neighborhood': 'Almagro', 'currency': 'USD', 'price': 100000, 'covered_area': 40,
+                 'rooms': 2, 'age_years': 30, 'url': 'https://example.invalid/1'}
+        self.assertEqual(actor_main.compare_on_the_web('venta', [aviso], post), {'metodo': 'm', 'comparaciones': {}})
+        url, body = pedidos[0]
+        self.assertTrue(url.startswith('https://precio-entorno-caba.vercel.app/api/comparar?'))
+        self.assertIn('operacion=venta', url)
+        # Solo lo que hace falta para comparar: ni el enlace ni nada de la búsqueda.
+        self.assertEqual(body, {'avisos': [{'id': 'a:1', 'barrio': 'Almagro', 'moneda': 'USD', 'precio': 100000,
+                                            'superficie': 40, 'ambientes': 2, 'antiguedad': 30}]})
+        with self.assertRaisesRegex(RuntimeError, '503'):
+            actor_main.compare_on_the_web('venta', [aviso], lambda url, body: (503, ''))
+
+    def test_el_pedido_a_la_web_va_sin_sigilo_con_el_agente_del_proyecto_y_plazo(self):
+        recibido = {}
+
+        def post(url, **kwargs):
+            recibido.update(kwargs, url=url)
+            return types.SimpleNamespace(status=200, body=b'{"ok": 1}')
+        with patch('scrapling.fetchers.Fetcher.post', post):
+            self.assertEqual(actor_main._post('https://example.invalid/api', {'avisos': []}), (200, '{"ok": 1}'))
+        self.assertEqual((recibido['json'], recibido['stealthy_headers'], recibido['impersonate']),
+                         ({'avisos': []}, False, None))
+        self.assertEqual(recibido['timeout'], actor_main.COMPARE_TIMEOUT_S)
+        self.assertIn('precio-entorno-caba', recibido['headers']['User-Agent'])
 
     def test_entrada_invalida_deja_el_error_en_output_y_falla(self):
         actor = ActorFicticio({'busquedas': ENTRADA['busquedas']})

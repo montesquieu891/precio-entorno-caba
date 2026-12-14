@@ -27,14 +27,7 @@ const CAPAS_MAPA = [...PREFERENCIAS, { clave: 'estacionamiento', nombre: 'Estaci
 // Capas de puntos de toda la ciudad: se piden una vez, sin importar el barrio.
 const CAPAS_CIUDAD = new Set(['estacionamiento', 'clubes', 'gimnasios']);
 const CAPAS = [...CAPAS_MAPA, { clave: 'delitos', nombre: 'Delitos registrados' }];
-// Las capas de «Lo que me importa» van siempre a la vista; el resto, en «Más capas», agrupadas.
-// Una capa de «Más capas» encendida también aparece en la fila, para apagarla sin abrir el cajón.
-const MAS_CAPAS = [
-  ['Movilidad', ['trenes', 'colectivos', 'ciclovias', 'ecobici', 'estacionamiento']],
-  ['Estudio', ['universidades', 'bibliotecas']],
-  ['Actividades', ['clubes', 'gimnasios']],
-  ['Registros', ['delitos', 'rampas']],
-];
+// Con un barrio elegido, la fila del mapa muestra las capas encendidas o tocadas; el resto, detrás de «Más capas».
 const SUBTE = { A: '#18CCCC', B: '#EB0909', C: '#233AA8', D: '#02A17A', E: '#AE3D97', H: '#FFD600' };
 const COLOR = { verdes: '#5E7D4F', riesgo: '#1E88E5', escuela: '#1E2A32', cesac: '#00897B', hospital: '#795548',
   aviso: '#6A4FB3', estacionamiento: '#1671A3', clubes: '#C2410C', gimnasios: '#0F766E', colectivo: '#D81B60',
@@ -71,12 +64,8 @@ const NOTAS = {
     + 'significa que no tenga rampa, y una rampa registrada pudo haber cambiado. No certifica recorridos accesibles.',
   delitos: 'Se marcan las zonas del barrio con más hechos registrados: el 20 % de las celdas de 200 m con más hechos en el año elegido, o las que se repiten entre años. Hechos registrados por celda de 200 m. Más circulación puede concentrar más eventos y existe subregistro. No equivalen a la probabilidad individual de victimización.',
 };
-/* Explorador de necesidades (docs/plan-explorador-necesidades.md). Encendido para todos desde el 24/11/2026;
-   ?explorador=0 lo apaga, por si hay que volver atrás sin desplegar. Cada necesidad sugiere capas y columnas;
+/* Explorador de necesidades (docs/plan-explorador-necesidades.md). Cada necesidad sugiere capas y columnas;
    no filtra avisos ni arma puntajes. */
-const EXPLORADOR = (() => {
-  try { return new URLSearchParams(window.location?.search || '').get('explorador') !== '0'; } catch { return true; }
-})();
 const NECESIDADES = [
   { clave: 'sin_auto', nombre: 'Me muevo sin auto', descripcion: 'Subte y tren cercanos, y líneas de colectivo del barrio.',
     capas: ['subte', 'trenes', 'colectivos'], columnas: ['subte', 'subte_ascensor', 'tren'], advertencias: [] },
@@ -284,7 +273,7 @@ function barriosDeZona(zona, formas) {
   }).map((f) => f.properties.barrio);
 }
 
-const lugarActivo =() => (EXPLORADOR && estado.necesidades.has('lugar_fijo') && estado.lugarFijo) || null;
+const lugarActivo =() => (estado.necesidades.has('lugar_fijo') && estado.lugarFijo) || null;
 
 function metrosLugarBarrio(barrio) {
   const lugar = lugarActivo();
@@ -313,7 +302,6 @@ const RUIDO_NOCHE_DBA = 65;   // mismo umbral nocturno que ruido.json
 
 // Qué tiene que cumplir un aviso para verse fuerte, según las necesidades marcadas. Vacío: no se atenúa nada.
 function criteriosPines() {
-  if (!EXPLORADOR) return [];
   const out = [];
   if (estado.necesidades.has('sin_escaleras')) out.push('planta baja, acceso sin escalones o ascensor, según el aviso');
   if (estado.necesidades.has('tranquilo')) out.push(`menos de ${RUIDO_NOCHE_DBA} dBA de noche en la calle, o contrafrente`);
@@ -325,9 +313,9 @@ function criteriosPines() {
 function cumpleNecesidades(a) {
   if (!criteriosPines().length) return null;
   const r = a.rasgos || {};
-  if (EXPLORADOR && estado.necesidades.has('sin_escaleras')
+  if (estado.necesidades.has('sin_escaleras')
     && !(a.piso === 0 || r.acceso_sin_escalones === 1 || (r.ascensor === 1 && r.sin_ascensor !== 1))) return false;
-  if (EXPLORADOR && estado.necesidades.has('tranquilo')) {
+  if (estado.necesidades.has('tranquilo')) {
     const dba = a.cercania?.ruido_nocturno?.dba;
     if (!((dba != null && dba < RUIDO_NOCHE_DBA) || r.contrafrente === 1)) return false;
   }
@@ -345,14 +333,14 @@ function resumenCumplen(avisos = estado.avisos) {
 
 // Texto para cuando ningún aviso cumple: si está «evitar escaleras», el dato del aviso todavía es escaso.
 function textoNingunoCumple() {
-  return EXPLORADOR && estado.necesidades.has('sin_escaleras')
+  return estado.necesidades.has('sin_escaleras')
     ? 'Ningún aviso que encaja lo dice por ahora. El ascensor figura en pocos avisos todavía: preguntalo al anunciante.'
     : 'Ningún aviso que encaja cumple todo lo que elegiste. Probá con menos necesidades o en otro barrio.';
 }
 
 // El orden de la lista que vale de verdad: si la necesidad que lo habilita no está, se vuelve a «Más avisos».
 function ordenEfectivo() {
-  const tranquilo = EXPLORADOR && estado.necesidades.has('tranquilo');
+  const tranquilo = estado.necesidades.has('tranquilo');
   return (estado.ordenBarrios === 'lugar' && !lugarActivo()) || (estado.ordenBarrios === 'ruido' && !tranquilo)
     ? 'avisos' : estado.ordenBarrios;
 }
@@ -393,7 +381,7 @@ function porMes(aviso) {
 
 // Columnas extra de la tabla según las necesidades: [{ titulo, celda(aviso) }].
 function columnasExplorador() {
-  if (!EXPLORADOR || !estado.necesidades.size) return [];
+  if (!estado.necesidades.size) return [];
   const { columnas, capas } = explorador();
   const extra = Object.entries(COLUMNAS_DISTANCIA)
     .filter(([clave, def]) => columnas.includes(clave) && capas.includes(def.capa))
@@ -420,7 +408,7 @@ function cumpleFicha() {
 }
 
 function renderSegunNecesidades() {
-  if (!EXPLORADOR || !estado.necesidades.size) return '';
+  if (!estado.necesidades.size) return '';
   const r = explorador();
   const nombres = NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).map((n) => n.nombre);
   const nombreCapa = (c) => CAPAS.find((x) => x.clave === c)?.nombre || c;
@@ -570,10 +558,10 @@ const estado = {
   ambientesOMas: Boolean(guardado.ambientesOMas),
   verTodos: false,
   prefs: new Set(guardado.prefs || ['subte', 'verdes']),
-  necesidades: new Set(EXPLORADOR ? guardado.necesidades || [] : []),
-  apagadas: new Set(EXPLORADOR ? guardado.apagadas || [] : []),
+  necesidades: new Set(guardado.necesidades || []),
+  apagadas: new Set(guardado.apagadas || []),
   // { nombre, lon, lat } elegido por la persona. Solo en localStorage: no se manda en ningún pedido.
-  lugarFijo: EXPLORADOR ? lugarValido(guardado.lugarFijo) : null,
+  lugarFijo: lugarValido(guardado.lugarFijo),
   eligiendoLugar: false,
   // Zona dibujada en el mapa: [[lon, lat], …]. Solo en localStorage, como el lugar fijo.
   zona: zonaValida(guardado.zona),
@@ -622,7 +610,7 @@ function guardar() {
     localStorage.setItem('precio-entorno-filtros', JSON.stringify(
       { modo, operacion, moneda, presupuesto, superficie, ambientes, ambientesOMas: estado.ambientesOMas, nivel, prefs: [...estado.prefs],
         zona: estado.zona,
-        ...(EXPLORADOR ? { necesidades: [...estado.necesidades], apagadas: [...estado.apagadas], lugarFijo: estado.lugarFijo } : {}) }));
+        necesidades: [...estado.necesidades], apagadas: [...estado.apagadas], lugarFijo: estado.lugarFijo }));
   } catch { /* Sin almacenamiento local: los filtros vuelven a los valores iniciales. */ }
 }
 
@@ -713,7 +701,7 @@ function insignias(lineas, clase = 'insignia') {
 }
 
 function preferenciasComparacion() {
-  const claves = EXPLORADOR ? explorador().capas : [...estado.prefs];
+  const claves = explorador().capas;
   return CAPAS_MAPA.filter((p) => claves.includes(p.clave));
 }
 
@@ -734,7 +722,7 @@ function datoComparacion(clave, e) {
     case 'ruido':
       if (e.ruido?.diurno?.alto == null) return 'Sin cobertura suficiente';
       // Con «Necesito un lugar tranquilo» se suma la noche, que es la que importa para dormir.
-      return EXPLORADOR && estado.necesidades.has('tranquilo') && e.ruido.nocturno?.alto != null
+      return estado.necesidades.has('tranquilo') && e.ruido.nocturno?.alto != null
         ? `${porcentaje(e.ruido.diurno.alto)} % de celdas con 70 dBA o más de día · ${porcentaje(e.ruido.nocturno.alto)} % con 65 dBA o más de noche`
         : `${porcentaje(e.ruido.diurno.alto)} % de celdas con 70 dBA o más de día`;
     case 'riesgo': return e.riesgo_hidrico == null ? faltante : `${porcentaje(e.riesgo_hidrico)} % del área en prevención`;
@@ -809,7 +797,7 @@ function actualizarComparador() {
 
 function renderLista() {
   const lugar = lugarActivo();
-  const tranquilo = EXPLORADOR && estado.necesidades.has('tranquilo');
+  const tranquilo = estado.necesidades.has('tranquilo');
   const orden = ordenEfectivo();
   const ruidoNoche = (b) => b.entorno?.ruido?.nocturno?.alto ?? Infinity;
   const cercania = lugar ? Object.fromEntries(estado.barrios.map((b) => [b.barrio, metrosLugarBarrio(b.barrio) ?? Infinity])) : {};
@@ -2264,7 +2252,7 @@ function mostrarAvisoMapa(texto, accion, dato = '') {
 
 // Capas al elegir un barrio. Sin el explorador, las de «Lo que me importa», como siempre.
 function capasIniciales() {
-  return new Set(EXPLORADOR ? explorador().capas : estado.prefs);
+  return new Set(explorador().capas);
 }
 
 /* Prende o apaga una capa desde los chips del mapa. Con el explorador, la decisión se recuerda: prender la suma a
@@ -2273,7 +2261,7 @@ function capasIniciales() {
 function alternarCapa(clave) {
   const prender = !estado.capas.has(clave);
   if (prender) estado.capas.add(clave); else estado.capas.delete(clave);
-  if (!EXPLORADOR || !CAPAS_MAPA.some((c) => c.clave === clave)) return;
+  if (!CAPAS_MAPA.some((c) => c.clave === clave)) return;
   if (prender) {
     estado.prefs.add(clave);
     estado.apagadas.delete(clave);
@@ -2296,10 +2284,6 @@ function chipCapa(c) {
     + `<i class="chip-punto" style="background:${PUNTO_CAPA[c.clave] || '#55626B'}"></i>${esc(c.nombre)}</button>`;
 }
 
-function filaCapas() {
-  return CAPAS;
-}
-
 function renderChips() {
   const cantidad = estado.capas.size;
   const herramientas = $('#abrir-mapa');
@@ -2319,7 +2303,7 @@ function renderChips() {
   $('#capas-fila').hidden = !estado.seleccionado;
   pistaMapa();
   if (!estado.seleccionado) return;
-  const todas = filaCapas();
+  const todas = CAPAS;
   const visibles = estado.capasAbiertas ? todas : todas.filter((c) => estado.capas.has(c.clave) || estado.capasTocadas.has(c.clave));
   const ocultas = todas.length - visibles.length;
   $('#capas').innerHTML = visibles.map(chipCapa).join('')
@@ -2558,7 +2542,6 @@ const ITEMS_LEYENDA = {
 
 async function cargarEstado() {
   estado.info = await api(`/api/estado?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`);
-  $('#abrir-preferencias-texto').hidden = !estado.info.interpretar_preferencias;
 }
 
 async function cargarBarrios() {
@@ -2572,7 +2555,7 @@ async function cargarBarrios() {
 // Filtros de la búsqueda y, con necesidades elegidas, las capas de cercanía que suman columnas a los avisos.
 function pedidoAvisos() {
   const pedido = consulta();
-  if (EXPLORADOR && estado.necesidades.size) {
+  if (estado.necesidades.size) {
     const { cercania } = explorador();
     cercania.forEach((c) => pedido.append('capas', c));
     if (cercania.includes('escuelas')) pedido.set('nivel', estado.nivel);
@@ -2687,14 +2670,16 @@ function mostrarErrorArriba(mensaje, accion) {
 }
 
 let espera;
+let turnoRecarga = 0;
 function recargar() {
   clearTimeout(espera);
   espera = setTimeout(async () => {
+    const turno = ++turnoRecarga;
     guardar();
     try {
-      await cargarBarrios();
-      await cargarAvisos();
-      await cargarZona();
+      // Dos ramas a la vez: la zona necesita la lista de barrios; los avisos del barrio elegido, no.
+      await Promise.all([cargarBarrios().then(cargarZona), cargarAvisos()]);
+      if (turno !== turnoRecarga) return; // ya hay una recarga más nueva: que pinte esa
       cargarParecidos();
       if (!estado.avisos.some((a) => a.id === estado.delitos.inmueble)) estado.delitos.inmueble = '';
       if (estado.capas.has('delitos')) await actualizarCapas();
@@ -2737,8 +2722,8 @@ function sincronizarControles() {
   $('#nivel').value = estado.nivel;
   $('#franja-demo').hidden = estado.modo !== 'demo';
   // Capas que alguna necesidad elegida sugiere, aunque estén apagadas a mano.
-  const sugeridas = new Set(EXPLORADOR ? NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).flatMap((n) => n.capas) : []);
-  $('#preferencias').innerHTML = `<legend ${EXPLORADOR ? 'class="importa-titulo"' : 'hidden'}>${EXPLORADOR ? 'Capas del mapa' : 'Lo que me importa'}</legend>${PREFERENCIAS.map((p) => `
+  const sugeridas = new Set(NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).flatMap((n) => n.capas));
+  $('#preferencias').innerHTML = `<legend class="importa-titulo">Capas del mapa</legend>${PREFERENCIAS.map((p) => `
     <label><input type="checkbox" value="${p.clave}"${estado.prefs.has(p.clave) ? ' checked' : ''}>${esc(p.nombre)}${
       sugeridas.has(p.clave) && !estado.prefs.has(p.clave) ? `<small class="sugerida">${estado.apagadas.has(p.clave) ? 'sugerida, apagada' : 'sugerida'}</small>` : ''}</label>`).join('')}`;
   $('#nivel-campo').hidden = !estado.prefs.has('escuelas');
@@ -2752,7 +2737,7 @@ function sincronizarControles() {
 function renderNecesidades() {
   // Sin el interruptor no se toca nada; con una página vieja en caché tampoco hay casillas que dibujar.
   const contenedor = $('#necesidades');
-  if (!EXPLORADOR || !contenedor) return;
+  if (!contenedor) return;
   contenedor.hidden = false;
   $('#necesidades-pie').hidden = false;
   contenedor.innerHTML = `<legend class="importa-titulo">Lo que necesitás</legend>${NECESIDADES.map((n) => `
@@ -2761,7 +2746,7 @@ function renderNecesidades() {
 }
 
 function renderResumenNecesidades() {
-  if (!EXPLORADOR || !$('#necesidades-resumen')) return;
+  if (!$('#necesidades-resumen')) return;
   const r = explorador();
   const nombres = r.capas.map((c) => CAPAS.find((x) => x.clave === c)?.nombre || c);
   const columnas = columnasExplorador().map((c) => c.titulo);
@@ -2773,7 +2758,7 @@ function renderResumenNecesidades() {
 
 // La alerta compara barrio, precio, superficie y ambientes. Si hay necesidades elegidas, se aclara que no las usa.
 function notaAlertaNecesidades() {
-  if (!EXPLORADOR || !estado.necesidades.size) return '';
+  if (!estado.necesidades.size) return '';
   const nombres = NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).map((n) => `«${n.nombre}»`);
   return `<p class="nota nota-alerta-necesidades">La alerta no tiene en cuenta ${enumerar(nombres)}. Cuando llegue un aviso nuevo, revisalo en la pestaña Avisos.</p>`;
 }
@@ -2793,7 +2778,7 @@ function textoNecesidadMarcada(clave) {
 function renderLugarFijo() {
   const caja = $('#lugar-fijo');
   if (!caja) return;
-  caja.hidden = !(EXPLORADOR && estado.necesidades.has('lugar_fijo'));
+  caja.hidden = !(estado.necesidades.has('lugar_fijo'));
   if (caja.hidden) return;
   const l = estado.lugarFijo;
   const opciones = (estado.hospitales || []).map((h, i) => `<option value="${i}">${esc(h.nombre)}${h.barrio ? ` · ${esc(h.barrio)}` : ''}</option>`);
@@ -3102,138 +3087,7 @@ function plegarPanel(expandir) {
   }, reducido ? 0 : 230);
 }
 
-function conectarPreferencias() {
-  const dialogo = $('#dialogo-preferencias');
-  const interpretar = $('#interpretar-preferencias');
-  const revisar = $('#revisar-preferencias');
-  const salida = $('#estado-preferencias');
-  let pedido;
-  let capas = [];
-  let requiereConfirmacion = false;
-  const opciones = (items) => items.map(([id, label]) =>
-    '<option value="' + esc(id) + '">' + esc(label) + '</option>').join('');
-
-  function presentar(propuesta) {
-    const valores = Object.fromEntries(propuesta.campos.map((c) => [c.clave, c.valor]));
-    const barrios = [...new Set(propuesta.campos.filter((c) => c.clave === 'barrio').map((c) => c.valor))];
-    capas = propuesta.campos.filter((c) => c.clave === 'capa').map((c) => c.valor);
-    const barrio = barrios.length === 1 ? barrios[0] : barrios.length ? '' : estado.seleccionado || '';
-    const campos = [
-      ['operacion', 'Operación', valores.operacion ?? estado.operacion, [['venta', 'Comprar'], ['alquiler', 'Alquilar']]],
-      ['moneda', 'Moneda', valores.moneda ?? estado.moneda, [['USD', 'USD'], ['ARS', 'ARS']]],
-      ['presupuesto', 'Presupuesto máximo', valores.presupuesto ?? estado.presupuesto, 1000000000],
-      ['superficie', 'Superficie cubierta mínima (m²)', valores.superficie ?? estado.superficie, 2000],
-      ['ambientes', 'Ambientes', valores.ambientes ?? estado.ambientes, 20],
-      ['ambientes_o_mas', 'Cantidad de ambientes', valores.ambientes_o_mas ?? String(estado.ambientesOMas),
-        [['false', 'Exacta'], ['true', 'O más']]],
-      ['barrio', 'Barrio', barrio, [['', 'Comparación general'], ...[...new Set([
-        ...barrios, ...(barrio ? [barrio] : []), ...estado.barrios.map((b) => b.barrio)
-      ])].sort((a, b) => a.localeCompare(b, 'es')).map((b) => [b, b])]],
-    ];
-    $('#campos-preferencias').innerHTML = campos.map(([clave, label, valor, tipo]) => {
-      const origen = clave === 'barrio' && barrios.length > 1 ? 'Elegí un barrio o compará todos'
-        : clave in valores ? 'De tu descripción' : 'Valor actual';
-      const control = Array.isArray(tipo)
-        ? '<select name="' + clave + '">' + opciones(tipo) + '</select>'
-        : '<input type="number" name="' + clave + '" required min="1" step="1" max="' + tipo + '">';
-      return '<label>' + label + control + '<small>' + origen + '</small></label>';
-    }).join('');
-    campos.forEach(([clave, , valor]) => { revisar.elements.namedItem(clave).value = valor; });
-    const avisos = [
-      ...propuesta.dudas.map((d) => 'Revisá «' + d.evidencia + '» (' + d.campo + ').'),
-      ...propuesta.no_soportadas.map((c) => 'No se aplicará «' + c.evidencia + '»' +
-        (c.obligatoria ? ' (requisito indicado).' : '.')),
-      ...capas.map((c) => 'Capa del mapa: ' + PREFERENCIAS.find((p) => p.clave === c)?.nombre + '.'),
-    ];
-    requiereConfirmacion = propuesta.dudas.length > 0 || barrios.length > 1 ||
-      propuesta.no_soportadas.some((c) => c.obligatoria);
-    $('#avisos-preferencias').innerHTML = avisos.map((aviso) => '<li>' + esc(aviso) + '</li>').join('');
-    revisar.hidden = false;
-  }
-
-  $('#abrir-preferencias-texto').addEventListener('click', () => dialogo.showModal());
-  $('#cancelar-preferencias').addEventListener('click', () => dialogo.close());
-  dialogo.addEventListener('close', () => {
-    pedido?.abort();
-    pedido = null;
-    // No se borra lo escrito: si la persona cierra sin aplicar, lo encuentra al volver a abrir.
-    interpretar.querySelector('button').disabled = false;
-    revisar.hidden = true;
-    $('#campos-preferencias').replaceChildren();
-    $('#avisos-preferencias').replaceChildren();
-    salida.textContent = '';
-    capas = [];
-  });
-  interpretar.addEventListener('input', () => {
-    pedido?.abort();
-    pedido = null;
-    interpretar.querySelector('button').disabled = false;
-    revisar.hidden = true;
-    salida.textContent = '';
-  });
-  interpretar.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (pedido) return;
-    const actual = new AbortController();
-    pedido = actual;
-    const boton = interpretar.querySelector('button');
-    boton.disabled = true;
-    revisar.hidden = true;
-    salida.textContent = 'Interpretando…';
-    try {
-      const propuesta = await api('/api/preferencias/interpretar', {
-        method: 'POST', signal: actual.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texto: $('#texto-preferencias').value }),
-      });
-      if (pedido === actual) {
-        presentar(propuesta);
-        salida.textContent = '';
-      }
-    } catch (error) {
-      if (pedido === actual) salida.textContent = error.message;
-    } finally {
-      if (pedido === actual) {
-        pedido = null;
-        boton.disabled = false;
-      }
-    }
-  });
-  revisar.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (revisar.hidden) return;
-    const f = new FormData(revisar);
-    if (f.get('operacion') === 'venta' && f.get('moneda') !== 'USD') {
-      salida.textContent = 'Para comprar, elegí USD.';
-      return;
-    }
-    clearTimeout(espera);
-    const antes = { operacion: estado.operacion, moneda: estado.moneda, presupuesto: estado.presupuesto,
-      superficie: estado.superficie, ambientes: estado.ambientes, ambientesOMas: estado.ambientesOMas,
-      prefs: [...estado.prefs], seleccionado: estado.seleccionado };
-    const dudosos = requiereConfirmacion;
-    estado.operacion = f.get('operacion');
-    estado.moneda = f.get('moneda');
-    estado.presupuesto = Number(f.get('presupuesto'));
-    estado.superficie = Number(f.get('superficie'));
-    estado.ambientes = Number(f.get('ambientes'));
-    estado.ambientesOMas = f.get('ambientes_o_mas') === 'true';
-    capas.forEach((capa) => estado.prefs.add(capa));
-    $('#texto-preferencias').value = '';
-    dialogo.close();
-    await cambiarContexto();
-    await seleccionar(f.get('barrio') || null);
-    avisar(dudosos ? 'Cambiamos los filtros según tu descripción. Había datos dudosos: revisá la barra.'
-      : 'Cambiamos los filtros según tu descripción.', async () => {
-      const { seleccionado, prefs, ...filtros } = antes;
-      Object.assign(estado, filtros, { prefs: new Set(prefs) });
-      await cambiarContexto();
-      await seleccionar(seleccionado);
-    });
-  });
-}
-
 function conectarEventos() {
-  conectarPreferencias();
   const dialogoMapa = $('#dialogo-mapa');
   const ubicarLeyenda = () => {
     const destino = $(dialogoMapa.open || celular() ? '#leyenda-dialogo' : '#leyenda-mapa');
@@ -3484,7 +3338,7 @@ function conectarEventos() {
     const clave = e.target.value;
     if (e.target.checked) estado.prefs.add(clave); else estado.prefs.delete(clave);
     if (e.target.checked) estado.apagadas.delete(clave);
-    else if (EXPLORADOR && NECESIDADES.some((n) => estado.necesidades.has(n.clave) && n.capas.includes(clave))) {
+    else if (NECESIDADES.some((n) => estado.necesidades.has(n.clave) && n.capas.includes(clave))) {
       estado.apagadas.add(clave);
     }
     if (estado.seleccionado) {
@@ -3775,7 +3629,7 @@ function cambiarNivel(nivel) {
   renderPanel();
   actualizarCapas();
   if (estado.prefs.has('escuelas')) cargarParecidos();
-  if (EXPLORADOR && estado.seleccionado && explorador().cercania.includes('escuelas')) {
+  if (estado.seleccionado && explorador().cercania.includes('escuelas')) {
     cargarAvisos().then(renderPanel).catch(() => {});
   }
 }

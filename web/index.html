@@ -90,7 +90,6 @@
           </label>
         </div>
       </div>
-      <button class="boton-filtro" id="abrir-preferencias-texto" type="button" hidden>Describí tu búsqueda</button>
     </form>
   </header>
   <script>
@@ -103,24 +102,6 @@
       if (alto > 0) document.documentElement.style.setProperty('--barra-real', Math.round(alto) + 'px');
     })();
   </script>
-
-  <dialog id="dialogo-preferencias" class="dialogo preferencias-dialogo" aria-labelledby="titulo-preferencias">
-    <h2 id="titulo-preferencias">Describí tu búsqueda</h2>
-    <form id="interpretar-preferencias">
-      <label for="texto-preferencias">¿Qué estás buscando?</label>
-      <textarea id="texto-preferencias" maxlength="2000" rows="3" required
-        placeholder="Comprar en Almagro, hasta 120 mil dólares, dos ambientes o más"></textarea>
-      <button class="boton-primario" type="submit">Interpretar</button>
-    </form>
-    <p id="estado-preferencias" role="status"></p>
-    <form id="revisar-preferencias" hidden>
-      <h3>Revisá los filtros</h3>
-      <div id="campos-preferencias" class="preferencias-campos"></div>
-      <ul id="avisos-preferencias"></ul>
-      <button class="boton-primario" type="submit">Aplicar filtros</button>
-    </form>
-    <button class="boton-texto" id="cancelar-preferencias" type="button">Cancelar</button>
-  </dialog>
 
   <main class="vista">
     <p class="solo-lectura" id="estado-resultados" role="status" aria-atomic="true"></p>

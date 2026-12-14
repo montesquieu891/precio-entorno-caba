@@ -3,10 +3,25 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 
 from .. import barrios as logica
 from ..barrios import Filtro, filtro
 from ..contexto import Mode, Nivel, Operation
+
+
+class AvisoAComparar(BaseModel):
+    id: str = Field(max_length=200)
+    barrio: str = Field(max_length=80)
+    moneda: str = Field(max_length=3)
+    precio: float = Field(gt=0, le=10**10)
+    superficie: float = Field(gt=0, le=100_000)
+    ambientes: int = Field(ge=1, le=50)
+    antiguedad: int | None = Field(default=None, ge=0, le=300)
+
+
+class PedidoComparacion(BaseModel):
+    avisos: list[AvisoAComparar] = Field(min_length=1, max_length=200)
 
 
 def router(ctx):
@@ -24,6 +39,11 @@ def router(ctx):
     def listings_for(barrio: str, modo: Mode = 'demo', operacion: Operation = 'venta',
                      pedido: Filtro = Depends(filtro), capas: list[str] = Query(default=[], max_length=20), nivel: Nivel = 'primario'):
         return logica.listings_for(ctx, barrio, modo, operacion, pedido, capas, nivel)
+
+    @rutas.post('/api/comparar')
+    def compare_listings(pedido: PedidoComparacion, modo: Mode = 'real', operacion: Operation = 'venta'):
+        """Avisos de afuera frente a los parecidos vigentes de la base: lo usa el Actor de alertas para el correo."""
+        return logica.compare_listings(ctx, modo, operacion, pedido.avisos)
 
     @rutas.get('/api/barrios/{barrio}/parecidos')
     def similar(barrio: str, modo: Mode = 'demo', operacion: Operation = 'venta', pedido: Filtro = Depends(filtro),

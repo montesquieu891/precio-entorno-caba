@@ -82,26 +82,16 @@ test('el costo mensual no prende capas y una necesidad desconocida no hace nada'
   assert.deepEqual(resolver(run, ['inexistente']), resolver(run, []));
 });
 
-test('el explorador está encendido para todos; ?explorador=0 lo apaga', () => {
-  assert.equal(runtime()('EXPLORADOR'), true);
-  assert.equal(runtime('?explorador=1')('EXPLORADOR'), true);
+test('las necesidades guardadas se recuerdan al volver', () => {
   const run = runtime('', { prefs: [], necesidades: ['sin_escaleras'] });
   assert.deepEqual(run('[...estado.necesidades]'), ['sin_escaleras']);
   assert.equal(run('columnasExplorador()[0].titulo'), 'Acceso según el aviso');
+  // Un enlace viejo con ?explorador=0 ya no apaga nada: el explorador es la única forma de la app.
+  assert.deepEqual(runtime('?explorador=0', { necesidades: ['familia'] })('[...estado.necesidades]'), ['familia']);
 });
 
-test('con ?explorador=0 la app vuelve a la de antes: capas de «Lo que me importa» y nada recordado', () => {
-  const run = runtime('?explorador=0', { prefs: ['subte'], necesidades: ['familia'], apagadas: ['subte'] });
-  assert.equal(run('EXPLORADOR'), false);
-  assert.deepEqual(run('[...capasIniciales()]'), ['subte']);
-  assert.deepEqual(run('[...estado.necesidades]'), []);
-  run("estado.seleccionado = 'Almagro'; estado.capas = capasIniciales(); alternarCapa('subte');");
-  assert.deepEqual(run('[...estado.prefs]'), ['subte']);   // apagar un chip no cambia las preferencias
-});
-
-test('con el interruptor, apagar una capa sugerida dura al cambiar de barrio', () => {
-  const run = runtime('?explorador=1', { prefs: ['verdes'], necesidades: ['sin_auto'] });
-  assert.equal(run('EXPLORADOR'), true);
+test('apagar una capa sugerida dura al cambiar de barrio', () => {
+  const run = runtime('', { prefs: ['verdes'], necesidades: ['sin_auto'] });
   assert.deepEqual(run('[...capasIniciales()]'), ['subte', 'verdes', 'colectivos', 'trenes']);
   run("estado.seleccionado = 'Almagro'; estado.capas = capasIniciales(); alternarCapa('subte');");
   assert.deepEqual(run('[...capasIniciales()]'), ['verdes', 'colectivos', 'trenes']);
@@ -110,8 +100,8 @@ test('con el interruptor, apagar una capa sugerida dura al cambiar de barrio', (
   assert.deepEqual(run('[...estado.apagadas]'), []);
 });
 
-test('con el interruptor, prender un chip lo suma a «Lo que me importa»; delitos no se recuerda', () => {
-  const run = runtime('?explorador=1');
+test('prender un chip lo suma a «Lo que me importa»; delitos no se recuerda', () => {
+  const run = runtime('');
   run("estado.seleccionado = 'Almagro'; estado.capas = new Set(); alternarCapa('ruido'); alternarCapa('delitos');");
   assert.ok(run("estado.prefs.has('ruido')"));
   assert.ok(!run("estado.prefs.has('delitos')"));
@@ -119,16 +109,15 @@ test('con el interruptor, prender un chip lo suma a «Lo que me importa»; delit
 });
 
 test('las columnas siguen a las necesidades y a las capas prendidas', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['familia', 'costo_mensual'], apagadas: ['salud'] });
+  const run = runtime('', { prefs: [], necesidades: ['familia', 'costo_mensual'], apagadas: ['salud'] });
   assert.deepEqual(run('columnasExplorador().map((c) => c.titulo)'),
     ['Escuela (primario)', 'Plaza', 'El texto menciona', 'Expensas']);   // salud apagada: sin CeSAC ni hospital
   run("estado.operacion = 'alquiler';");
   assert.equal(run('columnasExplorador().at(-1).titulo'), 'Por mes');
-  assert.deepEqual(runtime('?explorador=0', { necesidades: ['familia'] })('columnasExplorador()'), []);   // apagado
 });
 
 test('los textos no confunden «no menciona» ni «sin ubicación» con «no tiene»', () => {
-  const run = runtime('?explorador=1');
+  const run = runtime('');
   const def = "COLUMNAS_DISTANCIA.subte";
   assert.equal(run(`celdaDistancia(${def}, { cercania: null })`), '—');
   assert.match(run(`celdaDistancia(${def}, { ubicacion: 'publicada', cercania: { subte: { m: 1250, estacion: 'X', linea: 'D' } } })`), /1,3 km · D/);
@@ -140,14 +129,14 @@ test('los textos no confunden «no menciona» ni «sin ubicación» con «no tie
 });
 
 test('el costo por mes no suma monedas distintas ni inventa expensas', () => {
-  const run = runtime('?explorador=1');
+  const run = runtime('');
   assert.equal(run("porMes({ precio: 800000, moneda: 'ARS', expensas: 95000 })"), 'ARS 895.000');
   assert.equal(run("porMes({ precio: 900, moneda: 'USD', expensas: 95000 })"), 'USD 900 + ARS 95.000');
   assert.match(run("porMes({ precio: 800000, moneda: 'ARS', expensas: null })"), /expensas sin informar/);
 });
 
 test('«Me muevo sin auto» suma el subte con ascensor informado y el tren', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['sin_auto'] });
+  const run = runtime('', { prefs: [], necesidades: ['sin_auto'] });
   assert.deepEqual(run('columnasExplorador().map((c) => c.titulo)'), ['Subte', 'Subte con ascensor', 'Tren']);
   assert.match(run("NOTAS.subte"), /no indica si funcionan/);
 });
@@ -169,7 +158,7 @@ test('«Voy a estudiar a una facultad» suma universidades, tren, subte y biblio
 });
 
 test('«Necesito evitar escaleras» suma acceso, subte con ascensor y salud, y pide preguntar', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['sin_escaleras'] });
+  const run = runtime('', { prefs: [], necesidades: ['sin_escaleras'] });
   const r = run('explorador()');
   assert.deepEqual(r.capas, ['subte', 'salud']);
   assert.deepEqual(run('columnasExplorador().map((c) => c.titulo)'),
@@ -179,7 +168,7 @@ test('«Necesito evitar escaleras» suma acceso, subte con ascensor y salud, y p
 });
 
 test('el acceso distingue «dice que no», «no lo menciona» y «sin dato»', () => {
-  const run = runtime('?explorador=1');
+  const run = runtime('');
   const celda = (rasgos, piso = null) => run(`celdaAcceso(${JSON.stringify({ rasgos, piso })})`);
   assert.equal(celda({ ascensor: 1, sin_ascensor: 0, acceso_sin_escalones: 0 }), 'Ascensor');
   assert.equal(celda({ ascensor: 1, sin_ascensor: 0, acceso_sin_escalones: 1 }), 'Acceso sin escalones y ascensor');
@@ -194,17 +183,15 @@ test('el acceso distingue «dice que no», «no lo menciona» y «sin dato»', (
 const HOSPITAL = { nombre: 'Hospital ficticio', lon: -58.43, lat: -34.62 };
 
 test('«Tengo que ir seguido a un lugar» suma la distancia solo con un lugar elegido', () => {
-  const sinLugar = runtime('?explorador=1', { prefs: [], necesidades: ['lugar_fijo'] });
+  const sinLugar = runtime('', { prefs: [], necesidades: ['lugar_fijo'] });
   assert.deepEqual(sinLugar('columnasExplorador().map((c) => c.titulo)'), []);
   assert.ok(sinLugar('explorador()').advertencias.some((a) => a.includes('Lüga no lo recibe')));
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['lugar_fijo', 'sin_escaleras'], lugarFijo: HOSPITAL });
+  const run = runtime('', { prefs: [], necesidades: ['lugar_fijo', 'sin_escaleras'], lugarFijo: HOSPITAL });
   assert.deepEqual(run('columnasExplorador().map((c) => c.titulo)').slice(0, 2), ['A tu lugar fijo', 'Acceso según el aviso']);
-  // Con el explorador apagado (?explorador=0), el lugar guardado no se usa.
-  assert.equal(runtime('?explorador=0', { necesidades: ['lugar_fijo'], lugarFijo: HOSPITAL })('estado.lugarFijo'), null);
 });
 
 test('la distancia al lugar fijo es en línea recta y respeta la ubicación del aviso', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['lugar_fijo'], lugarFijo: HOSPITAL });
+  const run = runtime('', { prefs: [], necesidades: ['lugar_fijo'], lugarFijo: HOSPITAL });
   const norte = -34.62 + 1000 / 111320;   // 1 km al norte
   assert.equal(run(`Math.round(metrosEntre(-58.43, -34.62, -58.43, ${norte}))`), 1000);
   assert.equal(run(`celdaLugarFijo({ ubicacion: 'publicada', lon: -58.43, lat: ${norte} })`), '1 km');
@@ -213,7 +200,7 @@ test('la distancia al lugar fijo es en línea recta y respeta la ubicación del 
 });
 
 test('distancia de un punto a un barrio: 0 adentro, al borde afuera', () => {
-  const run = runtime('?explorador=1');
+  const run = runtime('');
   const d = 1000 / 111320;
   const cuadrado = JSON.stringify({ type: 'Polygon', coordinates: [[[-58.44, -34.63], [-58.42, -34.63], [-58.42, -34.61], [-58.44, -34.61], [-58.44, -34.63]]] });
   assert.equal(run(`metrosABarrio(-58.43, -34.62, ${cuadrado})`), 0);
@@ -224,7 +211,7 @@ test('distancia de un punto a un barrio: 0 adentro, al borde afuera', () => {
 });
 
 test('el lugar fijo se valida, queda en el navegador y no viaja en los pedidos', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['lugar_fijo'], lugarFijo: HOSPITAL });
+  const run = runtime('', { prefs: [], necesidades: ['lugar_fijo'], lugarFijo: HOSPITAL });
   assert.equal(run("lugarValido({ nombre: 'Lejos', lon: -60, lat: -34.6 })"), null);
   assert.equal(run("lugarValido({ nombre: 'Sin coordenadas' })"), null);
   assert.equal(run(`lugarValido({ nombre: 'x'.repeat(300), lon: -58.43, lat: -34.62 }).nombre.length`), 120);
@@ -233,7 +220,7 @@ test('el lugar fijo se valida, queda en el navegador y no viaja en los pedidos',
 });
 
 test('«Necesito un lugar tranquilo» suma ruido de día y de noche, contrafrente y qué preguntar', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['tranquilo'] });
+  const run = runtime('', { prefs: [], necesidades: ['tranquilo'] });
   const r = run('explorador()');
   assert.deepEqual(r.capas, ['ruido']);
   assert.deepEqual(r.cercania, ['ruido']);
@@ -245,11 +232,11 @@ test('«Necesito un lugar tranquilo» suma ruido de día y de noche, contrafrent
 
 test('con la necesidad de silencio, cada barrio muestra la noche y se puede ordenar por ella', () => {
   const entorno = (dia, noche) => ({ subte_lineas: [], ruido: { diurno: { alto: dia }, nocturno: { alto: noche } } });
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['tranquilo'] });
+  const run = runtime('', { prefs: [], necesidades: ['tranquilo'] });
   assert.equal(run(`datoComparacion('ruido', ${JSON.stringify(entorno(0.5, 0.25))})`),
     '50 % de celdas con 70 dBA o más de día · 25 % con 65 dBA o más de noche');
   // Sin la necesidad, el texto de siempre.
-  assert.equal(runtime('?explorador=1', { prefs: [] })(`datoComparacion('ruido', ${JSON.stringify(entorno(0.5, 0.25))})`),
+  assert.equal(runtime('', { prefs: [] })(`datoComparacion('ruido', ${JSON.stringify(entorno(0.5, 0.25))})`),
     '50 % de celdas con 70 dBA o más de día');
   run(`estado.ordenBarrios = 'ruido'; estado.barrios = [
     { barrio: 'Ruidoso', coincidencias: 9, avisos: 9, mediana: 1, entorno: ${JSON.stringify(entorno(0.9, 0.8))} },
@@ -386,7 +373,7 @@ test('detalles: superficie redondeada, nombres visibles y «Línea» en singular
 });
 
 test('«Me muevo en bici» prende ciclovías y Ecobici; «Trabajo desde casa» suma bibliotecas', () => {
-  const run = runtime('?explorador=1', { prefs: [], necesidades: ['bicicleta', 'teletrabajo'] });
+  const run = runtime('', { prefs: [], necesidades: ['bicicleta', 'teletrabajo'] });
   const r = run('explorador()');
   assert.deepEqual(r.capas, ['ruido', 'ciclovias', 'ecobici', 'bibliotecas']);
   assert.deepEqual(r.cercania, ['ruido', 'ciclovias', 'ecobici', 'bibliotecas']);
