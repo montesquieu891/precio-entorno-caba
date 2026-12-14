@@ -13,6 +13,11 @@ avisos que ya están en la base: la importación solo actualiza su última vista
 precio. Sin ficha, el barrio sale de la dirección y los rasgos que el resumen no menciona
 quedan sin dato, no en 0.
 
+**Avisos nuevos.** Una lectura de los más recientes de cada barrio (`--barrios todos --max-avisos 25
+--sin-ficha --importar`) suma a la base los avisos recién publicados en Zonaprop. El registro guarda
+`max_avisos`, y con eso `entrenamiento.dataset` los cuenta como nuevos en el mercado: entran a la prueba
+hacia adelante de los modelos. Una lectura de barrios completos cuenta como stock.
+
 El portal devuelve como mucho unos 1.000 avisos por búsqueda (`PORTAL_MAX`). Con
 `--partir-ambientes`, cada barrio se busca en cuatro tramos (1, 2, 3 y 4 o más ambientes), cada
 uno con su propio tope, para leer completos los barrios grandes. Los avisos sin ambientes
@@ -31,7 +36,7 @@ from urllib.parse import urlsplit
 from precio_entorno.actualizar import BASES
 from precio_entorno.apify_client import ApifyClient
 from precio_entorno.descripcion import DESCRIPTION_FIELDS, traits
-from precio_entorno.importing import BARRIOS, key, parse_listings
+from precio_entorno.importing import BARRIOS, import_listings, key, parse_listings
 from precio_entorno.inmobiliarias import CATALOGS, coordinate, local_number, mob_barrio, number, record
 from precio_entorno.run_pilot import apify_tokens
 from precio_entorno.store import Store
@@ -251,6 +256,7 @@ def run(accounts, out, barrios, operation, max_items, cap_usd, margin_usd=0.25, 
     listings, log = [], {'actor': ACTOR, 'catalogo': CATALOGS[operation], 'operacion': operation,
                          'captura': captured_at, 'cuentas': [n for n, _ in accounts],
                          'tope_por_corrida_usd': cap_usd, 'margen_por_cuenta_usd': margin_usd, 'con_ficha': details,
+                         'max_avisos': max_items,
                          'partir_ambientes': split_rooms, 'corridas': []}
     for barrio, rooms in product(barrios, ROOM_BANDS if split_rooms else (None,)):
         label = barrio + (f' ({rooms_label(rooms)} amb.)' if rooms else '')
@@ -341,6 +347,14 @@ def reread(registros, clients, out):
     return listings, log
 
 
+def import_base(avisos, operation, base=None):
+    """Importa un avisos.json a la base de la operación, como cualquier lote: los avisos nuevos generan las
+    alertas de las búsquedas guardadas, y los conocidos actualizan su última vista, su estado y su precio."""
+    path = Path(avisos)
+    return import_listings(Store(Path(base or BASES[operation])), path.read_bytes(), path.name, CATALOGS[operation],
+                           operation)
+
+
 def complete_base(avisos, operation, base=None):
     """Suma a la base los datos opcionales de una relectura, solo donde la base no los tiene.
 
@@ -368,6 +382,8 @@ def main():
                         help='Cuentas de Apify según el orden del .env, en orden de uso')
     parser.add_argument('--margen-usd', type=float, default=0.25, help='Saldo que se deja libre en cada cuenta')
     parser.add_argument('--salida', type=Path)
+    parser.add_argument('--importar', action='store_true',
+                        help='Al terminar, importa los avisos a la base de la operación (genera las alertas)')
     parser.add_argument('--ejecutar', action='store_true', help='Sin esta opción solo muestra el plan')
     parser.add_argument('--autorizacion-confirmada', action='store_true',
                         help='Confirma que Zonaprop autorizó por escrito la consulta automatizada')
@@ -418,6 +434,10 @@ def main():
     except (ValueError, RuntimeError, OSError) as error:
         parser.exit(1, f'Error: {error}\n')
     print(f'Avisos: {len(listings)} · Archivo: {out / "avisos.json"}')
+    if args.importar and listings:
+        report = import_base(out / 'avisos.json', args.operacion)
+        print(f'Importados a la base de {args.operacion}: {report.added} nuevos · {report.duplicates} ya conocidos'
+              f' · {report.price_changes} con precio nuevo · {report.alerts} alertas')
 
 
 if __name__ == '__main__':

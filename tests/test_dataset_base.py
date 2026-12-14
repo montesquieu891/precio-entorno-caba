@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from entrenamiento.dataset import build, capture_origins, load_error_flags, read_store
+from entrenamiento.dataset import build, capture_origins, load_error_flags, read_store, read_zonaprop_capture
 from precio_entorno.store import Store
 
 
@@ -83,6 +83,30 @@ class StoreDatasetTests(unittest.TestCase):
         self.assertEqual(origins['mob:2'], 'incremental')
         self.assertEqual(origins['mob:3'], 'stock')
         self.assertEqual({origins[i] for i in wide}, {'stock'})
+
+    def test_zonaprop_recent_reads_are_new_listings_and_full_reads_are_stock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+
+            def capture(name, ids, received, **log):
+                folder = raw / f'zonaprop-alquiler-{name}'
+                folder.mkdir()
+                (folder / 'avisos.json').write_text(json.dumps([{'listing_id': i} for i in ids]), encoding='utf-8')
+                runs = [{'barrio': 'Caballito', 'recibidos': received}]
+                (folder / 'registro.json').write_text(json.dumps({'captura': name, 'corridas': runs, **log}),
+                                                      encoding='utf-8')
+
+            capture('20261108', ['zonaprop:1'], 50)                        # primera lectura: stock
+            (raw / 'zonaprop-alquiler-20261108-descripcion').mkdir()     # relectura: no cuenta
+            capture('20261118-2309', ['zonaprop:1', 'zonaprop:2', 'zonaprop:3'], 25)  # 25 más nuevos, sin max_avisos
+            capture('20261213-sin-ficha', ['zonaprop:4'], 1000, con_ficha=False)      # barrio completo
+            capture('20261220-0900', ['zonaprop:5'], 25, con_ficha=False, max_avisos=25)
+            capture('20261221-0900', ['zonaprop:6'], 300, con_ficha=False, max_avisos=0)
+            origins = capture_origins(raw, 'zonaprop-alquiler-', {'zonaprop:3': '2026-11-10T10:00:00+00:00'},
+                                      read_zonaprop_capture)
+        self.assertEqual(origins, {'zonaprop:1': 'stock', 'zonaprop:2': 'incremental',
+                                   'zonaprop:3': 'stock',  # la base ya lo había visto
+                                   'zonaprop:4': 'stock', 'zonaprop:5': 'incremental', 'zonaprop:6': 'stock'})
 
     def test_build_keeps_load_errors_out_of_training_only_and_zonaprop_zero_age_as_missing(self):
         rows = pd.DataFrame([

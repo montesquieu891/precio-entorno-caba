@@ -7,7 +7,9 @@ from pathlib import Path
 
 from precio_entorno.importing import parse_listings
 from precio_entorno.inmobiliarias import CATALOG
-from precio_entorno.zonaprop_apify import PORTAL_MAX, ROOM_BANDS, adapt, adapt_all, check_pricing, reread, run
+from entrenamiento.dataset import read_zonaprop_capture
+from precio_entorno.zonaprop_apify import (PORTAL_MAX, ROOM_BANDS, adapt, adapt_all, check_pricing, import_base,
+                                         reread, run)
 
 CAPTURED = '2026-11-08T12:00:00+00:00'
 
@@ -236,6 +238,18 @@ class ZonapropTests(unittest.TestCase):
         body = [c[2] for c in client.calls if c[0].endswith('/runs')][0]
         self.assertNotIn('minRooms', body)
         self.assertEqual((log['corridas'][0]['ambientes'], log['corridas'][0]['tope_portal']), (None, False))
+
+    def test_recent_read_is_imported_and_counts_as_new_listings_for_the_models(self):
+        client = FakeClient([zp_item(22), zp_item(23)])
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / 'zonaprop-venta-20261220-0900'
+            run([(1, client)], out, ['Caballito'], 'venta', 25, 0.5)
+            report = import_base(out / 'avisos.json', 'venta', Path(temp) / 'base.sqlite3')
+            again = import_base(out / 'avisos.json', 'venta', Path(temp) / 'base.sqlite3')
+            capture = read_zonaprop_capture(out, 'zonaprop-venta-')
+        self.assertEqual((report.added, again.added, again.duplicates), (2, 0, 2))
+        self.assertEqual((capture['carpeta'], capture['programada'], capture['barridos']),
+                         ('20261220-0900', True, {'zonaprop': False}))
 
 if __name__ == '__main__':
     unittest.main()

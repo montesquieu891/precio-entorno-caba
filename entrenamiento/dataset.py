@@ -18,8 +18,10 @@ Reglas, y por qué:
   lectura de la fuente, en un barrido completo o en una lectura amplia (un sitio que aportó más avisos que una
   corrida de recientes, como Mob en un barrido, que nunca puede probarse completo), o la base ya lo había visto
   antes por otra vía (la carga inicial de Mob está en `mob-alquiler-20261108/`). Son avisos viejos, nuevos solo
-  para nosotros. `importacion`: entró por un archivo importado (Zonaprop, Clarín). La prueba hacia adelante usa
-  solo `incremental`.
+  para nosotros. Zonaprop sigue la misma regla con sus carpetas (`zonaprop-<operación>-AAAAMMDD…`): una lectura
+  de los más nuevos de cada barrio es como una corrida programada, y una de barrios completos, como un barrido
+  (`read_zonaprop_capture`). `importacion`: entró por un archivo importado que no es una captura (Clarín). La
+  prueba hacia adelante usa solo `incremental`.
 - **Ventana móvil** sobre la primera vista, para no mezclar mercados de momentos distintos.
 - **Errores de carga.** Se marcan con reglas que no dependen del precio por m² del propio barrio, y
   salen del ajuste (`entrena=False`) pero no de la medición. «USD/m² en el 1 % más bajo del barrio»
@@ -66,12 +68,14 @@ DEFAULT_OUT = ROOT / 'data/processed/dataset-base'
 DEFAULT_POI = (ROOT / 'data/raw/osm-20261107', ROOT / 'data/processed/poi-badata')
 VENTANA_DIAS = 180
 RECENT_MAX = 200  # --max-avisos por defecto de precio_entorno.actualizar: una corrida de recientes no trae más
+LEGACY_RECENT = 50  # Zonaprop antes del 13/12: lecturas de los 25 o 50 más nuevos por barrio
 # Por operación: base, salida, prefijo de las carpetas de captura, moneda del objetivo y precio mínimo plausible.
 OPERACIONES = {
-    'venta': {'base': DEFAULT_DB, 'salida': DEFAULT_OUT, 'capturas': 'inmobiliarias-', 'moneda': 'USD',
-              'precio_minimo': 25_000},
+    'venta': {'base': DEFAULT_DB, 'salida': DEFAULT_OUT, 'capturas': 'inmobiliarias-', 'zonaprop': 'zonaprop-venta-',
+              'moneda': 'USD', 'precio_minimo': 25_000},
     'alquiler': {'base': ROOT / 'data/local/real-alquiler.sqlite3', 'salida': ROOT / 'data/processed/dataset-alquiler',
-                 'capturas': 'inmobiliarias-alquiler-', 'moneda': 'ARS', 'precio_minimo': 100_000},
+                 'capturas': 'inmobiliarias-alquiler-', 'zonaprop': 'zonaprop-alquiler-', 'moneda': 'ARS',
+                 'precio_minimo': 100_000},
 }
 REVIEW_ONLY_RULES = {'p01_barrio': 'precio por m² en el 1 % más bajo del barrio (solo revisar)'}
 
@@ -121,15 +125,38 @@ def read_capture(folder, prefix='inmobiliarias-'):
             'barridos': wide, 'id': ids}
 
 
-def capture_origins(raw, prefix='inmobiliarias-', first_seen=None):
+def read_zonaprop_capture(folder, prefix):
+    """Carpeta de `precio_entorno.zonaprop_apify` → el mismo formato que `read_capture`.
+
+    Una lectura de recientes (los N más nuevos de cada barrio) cuenta como programada; una lectura de todos los
+    avisos del barrio, como barrido. El registro guarda `max_avisos` desde el 14/12/2026 (0: todos). Antes no lo
+    guardaba: hasta el 07/12 todas las corridas leían los 25 o 50 más nuevos, y las del 13/12 (que ya registran
+    `con_ficha`) leyeron barrios completos. Las relecturas (`--releer`) no tienen `captura` y no cuentan.
+    """
+    avisos, log_path = folder / 'avisos.json', folder / 'registro.json'
+    if not (avisos.exists() and log_path.exists()):
+        return None
+    log = json.loads(log_path.read_text(encoding='utf-8'))
+    if 'captura' not in log:
+        return None
+    received = max((run.get('recibidos') or 0 for run in log.get('corridas') or ()), default=0)
+    limit = log.get('max_avisos')
+    recent = (0 < limit <= RECENT_MAX) if limit is not None else ('con_ficha' not in log and received <= LEGACY_RECENT)
+    ids = [r.get('listing_id') or r.get('id') for r in json.loads(avisos.read_text(encoding='utf-8'))]
+    return {'carpeta': folder.name[len(prefix):], 'programada': recent, 'barridos': {'zonaprop': not recent},
+            'id': ids}
+
+
+def capture_origins(raw, prefix='inmobiliarias-', first_seen=None, reader=read_capture):
     """{id: origen} según la primera carpeta de captura de la operación en la que aparece cada aviso.
 
     `incremental` si esa carpeta es una corrida programada posterior al primer día de la fuente, el sitio
     no se leyó de punta a punta en ella y la base no había visto el aviso antes (`first_seen`: {id:
-    primera vista ISO}, de `read_store`); si no, `stock`.
+    primera vista ISO}, de `read_store`); si no, `stock`. `reader` lee cada carpeta (`read_zonaprop_capture`
+    para las de Zonaprop).
     """
     folders = sorted(Path(raw).glob(f'{prefix}2*'))
-    captures = [c for c in map(read_capture, folders, [prefix] * len(folders)) if c]
+    captures = [c for c in map(reader, folders, [prefix] * len(folders)) if c]
     if not captures:
         return {}
     rows = pd.DataFrame(captures).explode('id').dropna(subset=['id']).reset_index(drop=True)
@@ -266,7 +293,9 @@ def assemble(operation='venta', base=None, captures=DEFAULT_RAW, poi=DEFAULT_POI
     shapes = contrato_datos.shapes_by_barrio(barrios or contrato_datos.DEFAULT_BARRIOS)
     store = read_store(base, operation)
     first_seen = dict(zip(store['id'], store['primera_vista']))
-    df, summary = build(store, capture_origins(captures, config['capturas'], first_seen),
+    origins = {**capture_origins(captures, config['capturas'], first_seen),
+               **capture_origins(captures, config['zonaprop'], first_seen, read_zonaprop_capture)}
+    df, summary = build(store, origins,
                         load_osm(*poi), window_days, shapes, matcher, operation, rates)
     summary.update(base=base.name, puntos_de_interes=[Path(p).name for p in poi])
     return df, summary

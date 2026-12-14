@@ -294,6 +294,12 @@ python -m precio_entorno.zonaprop_apify --barrios Caballito Almagro --max-avisos
 python -m precio_entorno.zonaprop_apify --barrios Caballito Palermo --operacion alquiler --max-avisos 0 --sin-ficha --partir-ambientes --tope-usd 1 --usar-resto --cuentas 5 --margen-usd 0.1
 ```
 
+- **Avisos nuevos (`--max-avisos 25 --sin-ficha --importar`):** lee los 25 avisos más recientes de cada barrio y los importa a la base, con las alertas de las búsquedas guardadas. El registro guarda `max_avisos`, y con eso `entrenamiento.dataset` cuenta como nuevos en el mercado los avisos que la base no conocía. Así entran a la prueba hacia adelante de los modelos, que antes no veía ningún aviso nuevo de Zonaprop. Una lectura de barrios completos (`--max-avisos 0`) cuenta como stock. Cuesta unos USD 1,20 por operación (48 barrios × 25 avisos).
+
+```powershell
+python -m precio_entorno.zonaprop_apify --barrios todos --operacion venta --max-avisos 25 --sin-ficha --importar --tope-usd 0.1 --usar-resto --cuentas 4 --margen-usd 0.1
+```
+
 - **Privacidad:** el actor devuelve el nombre, los correos y los teléfonos del anunciante. El adaptador nunca los escribe: solo guarda los campos del contrato en `avisos.json`, junto con el registro de costos en `registro.json`.
 - **Piloto del 8 de noviembre de 2026:**
   - **Captura:** 25 departamentos en venta por barrio en Caballito y Almagro, con ficha, en la cuenta 1 de Apify, por unos USD 0,05.
