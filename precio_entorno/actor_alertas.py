@@ -16,10 +16,9 @@ from datetime import datetime, timezone
 from itertools import chain
 from pathlib import Path
 
-from precio_entorno.contrato import MAX_BARRIOS, SEPARADOR_BARRIOS, official_neighborhoods
 from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, parse_listings
 from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, PoliteClient, listing_ids, run_capture
-from precio_entorno.alertas import ALERT_FIELDS, group
+from precio_entorno.alertas import ALERT_FIELDS, MAX_BARRIOS, SEPARADOR_BARRIOS, group, official_neighborhoods
 from precio_entorno.matching import matches
 
 OFFICIAL = frozenset(BARRIOS.values())

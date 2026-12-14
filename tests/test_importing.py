@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from precio_entorno.contrato import official_neighborhoods
+from precio_entorno.alertas import official_neighborhoods
 from precio_entorno.importing import import_crimes, import_listings, usable_pin
 from precio_entorno.matching import compare_neighborhoods
 from precio_entorno.store import Store

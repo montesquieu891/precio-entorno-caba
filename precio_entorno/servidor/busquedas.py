@@ -20,7 +20,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from .. import make_webhook, preferencias
-from ..contrato import MAX_BARRIOS, SEPARADOR_BARRIOS, official_neighborhoods
+from ..alertas import MAX_BARRIOS, SEPARADOR_BARRIOS, official_neighborhoods
 from ..matching import matches
 
 EMAIL = re.compile(r'[^@\s<>"]+@[^@\s<>"]+\.[A-Za-z]{2,}')
