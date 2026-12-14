@@ -105,9 +105,21 @@ class EvaluationProtocolTests(unittest.TestCase):
     def test_forward_test_reports_how_often_new_listings_would_alert(self):
         cal = {'global': np.sort(np.random.default_rng(0).normal(0, 0.1, 500)), 'por_fuente': {}}
         result = evaluar.forward_test(self.df, self.numeric, self.categorical, pd.Timestamp('2026-11-27'), 50, cal)
-        rate = result['calibracion_alerta']['p_menor_0.10']
+        check = result['calibracion_alerta']
+        rate = check['p_menor_0.10']
         self.assertTrue(0 <= rate['proporcion'] <= 1)
         self.assertLessEqual(rate['ic95'][0], rate['proporcion'])
+        self.assertIn(check['metodo_elegido'], evaluar.ALERT_CALIBRATIONS)
+        self.assertEqual(rate, check['por_metodo'][check['metodo_elegido']]['p_menor_0.10'])
+
+    def test_forward_alert_leaves_out_probable_load_errors(self):
+        frame = pd.DataFrame({'precio_m2': [100.0, 1.0, 100.0], 'agency': 'a', 'entrena': [True, False, True]})
+        cal = {'global': np.sort(np.random.default_rng(0).normal(0, 0.1, 500)), 'por_fuente': {}}
+        with mock.patch.object(evaluar, 'recent_calibration', return_value=None):
+            check = evaluar.forward_alert(frame, np.full(3, 100.0), cal, None, None, [], [])
+        self.assertEqual(check['p_menor_0.05']['proporcion'], 0.0)  # el error de carga, muy por debajo, no cuenta
+        self.assertEqual(set(check['por_metodo']), {'cv'})
+
 
     def test_wilson_interval(self):
         self.assertEqual(evaluar.wilson(0, 0), [None, None])
@@ -126,6 +138,52 @@ class EvaluationProtocolTests(unittest.TestCase):
         cells = evaluar.spatial_cells(df)
         self.assertEqual(cells[0], 'b' + df.loc[0, 'neighborhood'])
         self.assertTrue(cells[1].startswith('c'))
+
+def rates(proportion, anticonservative):
+    return {f'p_menor_{a:.2f}': {'proporcion': proportion * a / 0.05, 'esperado': a, 'ic95': [0, 1],
+                                 'anticonservadora': anticonservative} for a in (0.05, 0.10)}
+
+
+class AlertCalibrationTests(unittest.TestCase):
+    def test_the_calibration_that_overshoots_the_promise_least_wins_and_cv_breaks_ties(self):
+        choose = evaluar.choose_alert
+        self.assertEqual(choose({'cv': rates(0.05, False), 'reciente': rates(0.05, False)}), 'cv')
+        self.assertEqual(choose({'cv': rates(0.045, False), 'reciente': rates(0.03, False)}), 'cv')
+        self.assertEqual(choose({'cv': rates(0.064, False), 'reciente': rates(0.056, False)}), 'reciente')
+        self.assertEqual(choose({'cv': rates(0.07, True), 'reciente': rates(0.09, True)}), 'cv')
+        self.assertEqual(choose({'cv': rates(0.07, True)}), 'cv')
+
+    def test_a_calibration_with_a_wider_lower_tail_alerts_less(self):
+        rng = np.random.default_rng(0)
+        residual = rng.normal(0, 0.15, 2000)  # los avisos nuevos se dispersan más que los residuos de la CV
+        narrow = {'global': np.sort(rng.normal(0, 0.10, 3000)), 'por_fuente': {}}
+        matching = {'global': np.sort(rng.normal(0, 0.15, 800)), 'por_fuente': {}}
+        check = evaluar.alert_calibration(residual, np.full(2000, 'a'), {'cv': narrow, 'reciente': matching})
+        self.assertTrue(check['por_metodo']['cv']['p_menor_0.05']['anticonservadora'])
+        self.assertEqual(check['metodo_elegido'], 'reciente')
+        self.assertFalse(check['p_menor_0.05']['anticonservadora'])
+
+    def test_recent_calibration_uses_only_new_listings_after_the_inner_cut_without_load_errors(self):
+        df = synthetic(400, seed=3)
+        df['captured_at'] = pd.Timestamp('2026-11-01') + pd.to_timedelta(np.arange(400) % 30, unit='D')
+        df['origen_captura'] = 'incremental'
+        numeric, categorical = ['covered_area', 'total_area_m2', 'rooms', 'age_years'], ['neighborhood']
+        estimator = small_candidates(numeric, categorical)['Ridge (log)'][0]
+        cal = evaluar.recent_calibration(estimator, df, numeric, categorical)
+        cut, _, after = evaluar.deriva.inner_split(df, evaluar.with_neighbor_split)
+        self.assertEqual(len(cal['global']), int(after['entrena'].sum()))
+        self.assertTrue(np.all(np.diff(cal['global']) >= 0))
+        self.assertEqual(cal['por_fuente'], {})
+        self.assertIsNone(evaluar.recent_calibration(estimator, df.iloc[:20], numeric, categorical))
+
+    def test_report_lists_each_calibration_and_the_chosen_one(self):
+        check = {**rates(0.05, False), 'metodo_elegido': 'reciente',
+                 'por_metodo': {'cv': rates(0.07, True), 'reciente': rates(0.05, False)}}
+        text = ''.join(evaluar.alert_lines(check))
+        self.assertIn('calibración `cv`', text)
+        self.assertIn('elegida: `reciente`', text)
+        self.assertIn('más falsas gangas', text)
+        self.assertIn('p menor 0.05: 5.0%', ''.join(evaluar.alert_lines(rates(0.05, False))))
 
 
 if __name__ == '__main__':

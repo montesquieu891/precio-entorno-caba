@@ -22,6 +22,7 @@ Fuentes de cada tarjeta:
 
 import argparse
 import json
+from itertools import chain
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +116,31 @@ def read(path):
 
 CATEGORICAL_NAMES = {'neighborhood': 'el barrio', 'moneda': 'la moneda de publicación', 'agency': 'la fuente'}
 ALERT_NAMES = {'p_menor_0.05': 'p < 0,05', 'p_menor_0.10': 'p < 0,10'}
+
+ALERT_METHODS = {'cv': '`cv` (fuera de pliegue)', 'reciente': '`reciente` (avisos nuevos de la validación interna)'}
+
+
+def alert_rows(method, rates):
+    label = ALERT_METHODS.get(method, method or '—')
+    return [f"| {label} | {ALERT_NAMES.get(name, name)} | {pct(a['proporcion'])} [{pct_ci(a['ic95'])}] | "
+            f"{pct(a['esperado'], 0)} | {'sí' if a['anticonservadora'] else 'no'} |\n" for name, a in rates.items()]
+
+
+def alert_section(alert):
+    """La alerta con cada calibración y la elegida (los informes viejos traen solo las tasas, sin método)."""
+    if not alert:
+        return []
+    methods = alert.get('por_metodo') or {alert.get('metodo_elegido', ''): {
+        k: v for k, v in alert.items() if k.startswith('p_menor_')}}
+    chosen = alert.get('metodo_elegido')
+    lines = ['\n## Alerta conformal\n\n',
+             '| Calibración | Umbral | Proporción en avisos nuevos [IC 95 %] | Esperado | ¿Anticonservadora? |\n'
+             '|---|---|---|---|---|\n']
+    lines += list(chain.from_iterable(alert_rows(m, rates) for m, rates in methods.items()))
+    if chosen:
+        lines.append(f"\nEl modelo publicado usa la calibración {ALERT_METHODS.get(chosen, chosen)}. La regla: la que menos "
+                     'se pasa de lo prometido en el peor umbral; si ninguna se pasa, `cv`.\n')
+    return lines
 
 
 def num(value, digits=1):
@@ -228,12 +254,7 @@ def model_card(operation, evaluation, model, manifest=None):
                   '|---|---|---|---|---|\n', coverage_row('todos', chosen)]
         lines += [coverage_row(kind, c) for kind, c in ((ranges.get('cobertura') or {}).get('por_tipo') or {}).items()]
         lines.append(f'\nEl rango se muestra solo para los tipos de unidad que cubrieron bien: {trusted}.\n')
-    alert = fwd.get('calibracion_alerta') or {}
-    if alert:
-        lines += ['\n## Alerta conformal\n\n', '| Umbral | Proporción en avisos nuevos [IC 95 %] | Esperado | ¿Anticonservadora? |\n'
-                  '|---|---|---|---|\n']
-        lines += [f"| {ALERT_NAMES.get(name, name)} | {pct(a['proporcion'])} [{pct_ci(a['ic95'])}] | "
-                  f"{pct(a['esperado'], 0)} | {'sí' if a['anticonservadora'] else 'no'} |\n" for name, a in alert.items()]
+    lines += alert_section(fwd.get('calibracion_alerta') or {})
     lines += ['\n## Limitaciones\n\n', bullets(LIMITS[operation] + COMMON_LIMITS),
               '\n## Cómo reproducirlo\n\n', code_block(REPRODUCE[operation]),
               '\nEl notebook [`notebooks/reproduccion.ipynb`](../../notebooks/reproduccion.ipynb) corre todo desde la '
