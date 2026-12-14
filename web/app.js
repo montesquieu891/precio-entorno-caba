@@ -135,6 +135,16 @@ function explorador() {
   return resolverNecesidades(estado.necesidades, { encendidas: estado.prefs, apagadas: estado.apagadas });
 }
 
+/* Lo que le importa a la persona, en un solo lugar: las capas que eligió a mano más las que encienden sus necesidades,
+   menos las que apagó. La lista, la comparación, los barrios parecidos, el nivel de escuela y el mapa leen de acá. */
+const capasQueImportan = () => explorador().capas;
+
+// Cuántas cosas eligió: cada necesidad, y cada capa marcada a mano que ninguna necesidad enciende.
+function cantidadElegida() {
+  const { origen } = explorador();
+  return estado.necesidades.size + Object.values(origen).filter((o) => o.every((x) => x === 'manual')).length;
+}
+
 // Superficie de un aviso: algunas fuentes publican decimales («49.21»); se muestra redondeada, con formato local.
 const m2 = (valor) => (valor == null ? '—' : `${numero.format(Math.round(valor))} m²`);
 const metrosTexto = (m) => (m < 1000 ? `${numero.format(m)} m` : `${decimal.format(m / 1000)} km`);
@@ -701,7 +711,7 @@ function insignias(lineas, clase = 'insignia') {
 }
 
 function preferenciasComparacion() {
-  const claves = explorador().capas;
+  const claves = capasQueImportan();
   return CAPAS_MAPA.filter((p) => claves.includes(p.clave));
 }
 
@@ -1301,7 +1311,7 @@ function renderParecidos(barrio) {
   if (p.barrio !== barrio || (!p.datos && !p.error)) return '';
   if (p.error) return `<section class="parecidos"><h2>Barrios parecidos</h2>${bloqueError(p.error, 'parecidos')}</section>`;
   if (!p.datos.length) return '';
-  const elegidas = PREFERENCIAS.filter((x) => estado.prefs.has(x.clave)).map((x) => x.nombre.toLowerCase());
+  const elegidas = PREFERENCIAS.filter((x) => capasQueImportan().includes(x.clave)).map((x) => x.nombre.toLowerCase());
   const items = p.datos.map((x) => `<li class="parecido">
       <button type="button" class="parecido-boton" data-barrio="${esc(x.barrio)}">
         <span class="parecido-nombre">${esc(x.barrio)}</span>
@@ -1324,7 +1334,7 @@ async function cargarParecidos() {
   const barrio = estado.seleccionado;
   if (!barrio) return;
   const params = consulta({ nivel: estado.nivel });
-  estado.prefs.forEach((clave) => params.append('prefs', clave));
+  capasQueImportan().forEach((clave) => params.append('prefs', clave));
   try {
     const datos = await api(`/api/barrios/${encodeURIComponent(barrio)}/parecidos?${params}`);
     if (barrio !== estado.seleccionado) return;
@@ -2721,16 +2731,25 @@ function sincronizarControles() {
   ambientes.value = valor;
   $('#nivel').value = estado.nivel;
   $('#franja-demo').hidden = estado.modo !== 'demo';
-  // Capas que alguna necesidad elegida sugiere, aunque estén apagadas a mano.
-  const sugeridas = new Set(NECESIDADES.filter((n) => estado.necesidades.has(n.clave)).flatMap((n) => n.capas));
-  $('#preferencias').innerHTML = `<legend class="importa-titulo">Capas del mapa</legend>${PREFERENCIAS.map((p) => `
-    <label><input type="checkbox" value="${p.clave}"${estado.prefs.has(p.clave) ? ' checked' : ''}>${esc(p.nombre)}${
-      sugeridas.has(p.clave) && !estado.prefs.has(p.clave) ? `<small class="sugerida">${estado.apagadas.has(p.clave) ? 'sugerida, apagada' : 'sugerida'}</small>` : ''}</label>`).join('')}`;
-  $('#nivel-campo').hidden = !estado.prefs.has('escuelas');
+  $('#preferencias').innerHTML = `<legend class="importa-titulo">Además, en la lista y el mapa</legend>${
+    PREFERENCIAS.map(casillaCapa).join('')}`;
+  $('#nivel-campo').hidden = !capasQueImportan().includes('escuelas');
   renderResumenNecesidades();
-  const elegidas = estado.prefs.size + estado.necesidades.size;
+  const elegidas = cantidadElegida();
   $('#abrir-importa').textContent = elegidas ? `Lo que me importa: ${elegidas}` : 'Lo que me importa';
   $('#abrir-importa').classList.toggle('con-eleccion', elegidas > 0);
+}
+
+/* Casilla de una capa en «Lo que me importa». Marcada es lo que se ve: una capa que enciende una necesidad aparece
+   marcada y dice por cuál; desmarcarla la apaga aunque la necesidad siga elegida. */
+function casillaCapa(p) {
+  const { origen } = explorador();
+  const por = (origen[p.clave] || []).filter((o) => o !== 'manual')
+    .map((o) => `«${NECESIDADES.find((n) => n.clave === o).nombre}»`);
+  const apagada = estado.apagadas.has(p.clave) && NECESIDADES.some((n) => estado.necesidades.has(n.clave) && n.capas.includes(p.clave));
+  const nota = por.length ? `por ${enumerar(por)}` : apagada ? 'apagada a mano' : '';
+  return `<label><input type="checkbox" value="${p.clave}"${origen[p.clave] ? ' checked' : ''}>${esc(p.nombre)}${
+    nota ? `<small class="sugerida">${esc(nota)}</small>` : ''}</label>`;
 }
 
 // Casillas de necesidades. Se dibujan al iniciar y al restablecer, no en cada cambio, para no perder el foco.
@@ -3042,6 +3061,7 @@ async function aplicarNecesidades() {
   if (delitos) estado.capas.add('delitos');
   renderChips();
   actualizarCapas();
+  cargarParecidos(); // lo que marcaste pesa doble en los barrios parecidos
   try { await cargarAvisos(); } catch { /* La ficha sigue con los avisos anteriores. */ }
   renderPanel();
   renderLeyenda();
@@ -3347,6 +3367,7 @@ function conectarEventos() {
       actualizarCapas();
     }
     sincronizarControles();
+    $(`#preferencias [value="${clave}"]`)?.focus(); // la lista se vuelve a dibujar: el foco sigue en la casilla
     guardar();
     renderPanel();
     cargarParecidos();
@@ -3628,7 +3649,7 @@ function cambiarNivel(nivel) {
   sincronizarControles();
   renderPanel();
   actualizarCapas();
-  if (estado.prefs.has('escuelas')) cargarParecidos();
+  if (capasQueImportan().includes('escuelas')) cargarParecidos();
   if (estado.seleccionado && explorador().cercania.includes('escuelas')) {
     cargarAvisos().then(renderPanel).catch(() => {});
   }
