@@ -107,6 +107,9 @@ def headline(evaluation):
 def train(df, oof, evaluation, refs, families=None):
     """Reajusta el procedimiento con todos los avisos aptos y arma el bundle publicado."""
     operation = 'alquiler' if 'moneda' in df else 'venta'
+    if 'captured_at' in df:
+        # Las calibraciones `reciente` cortan por fecha: del CSV llega como texto.
+        df = df.assign(captured_at=pd.to_datetime(df['captured_at']))
     validate(df, target=True, operation=operation)
     numeric, categorical = model_features(df)
     ranges = evaluation.get('hacia_adelante', {}).get('rangos') or {}

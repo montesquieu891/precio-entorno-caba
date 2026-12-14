@@ -85,6 +85,21 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual(method, 'cv')  # sin avisos nuevos suficientes vuelve a los residuos fuera de pliegue
         self.assertEqual(len(cal['global']), len(self.df))
 
+    def test_training_from_a_csv_passes_real_dates_to_the_recent_calibration(self):
+        df = self.df.assign(captured_at='2026-12-01 10:00:00')  # como llega del CSV
+        seen = []
+
+        def spy(model, frame, numeric, categorical):
+            seen.append(pd.api.types.is_datetime64_any_dtype(frame['captured_at']))
+
+        chosen = {**evaluation(), 'hacia_adelante': {'calibracion_alerta': {'metodo_elegido': 'reciente'}}}
+        refs = {'dist_transporte_m': ('nearest', np.array([[-34.6, -58.43]]))}
+        with mock.patch.object(evaluar, 'candidates', fast_candidates), \
+                mock.patch('entrenamiento.entrenar.recent_calibration', side_effect=spy):
+            _, report = train(df, fake_oof(df), chosen, refs)
+        self.assertEqual(seen, [True])
+        self.assertEqual(report['alerta']['calibracion'], 'cv')  # el espía no devuelve residuos: vuelve a `cv`
+
     def test_calibration_by_source_needs_enough_residuals(self):
         df = synthetic(60)
         cal = calibration(fake_oof(df, ('a', 'a', 'b')), min_n=150)
