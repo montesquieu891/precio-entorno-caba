@@ -89,10 +89,14 @@ El rango se muestra solo para los tipos de unidad que cubrieron bien: sin pin ex
 
 ## Alerta conformal
 
-| Umbral | Proporción en avisos nuevos [IC 95 %] | Esperado | ¿Anticonservadora? |
-|---|---|---|---|
-| p < 0,05 | 6,9 % [5,5–8,6] | 5 % | sí |
-| p < 0,10 | 11,1 % [9,3–13,2] | 10 % | no |
+| Calibración | Umbral | Proporción en avisos nuevos [IC 95 %] | Esperado | ¿Anticonservadora? |
+|---|---|---|---|---|
+| `cv` (fuera de pliegue) | p < 0,05 | 6,4 % [5,0–8,1] | 5 % | no |
+| `cv` (fuera de pliegue) | p < 0,10 | 11,5 % [9,7–13,7] | 10 % | no |
+| `reciente` (avisos nuevos de la validación interna) | p < 0,05 | 5,6 % [4,3–7,2] | 5 % | no |
+| `reciente` (avisos nuevos de la validación interna) | p < 0,10 | 8,5 % [6,9–10,4] | 10 % | no |
+
+El modelo publicado usa la calibración `reciente` (avisos nuevos de la validación interna). La regla: la que menos se pasa de lo prometido en el peor umbral; si ninguna se pasa, `cv`.
 
 ## Limitaciones
 

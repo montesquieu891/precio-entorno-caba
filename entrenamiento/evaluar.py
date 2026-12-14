@@ -14,7 +14,10 @@ Un solo número por modelo, todos con el mismo protocolo:
    fuera de pliegue daría un número optimista (la «maldición del ganador»).
 2. **Prueba hacia adelante**, solo confirmatoria y nunca usada para elegir. Entrena con avisos vistos
    antes del corte y prueba con los avisos *nuevos en el mercado* (`origen_captura = incremental`)
-   publicados desde el corte, sin ids ni copias probables vistas en el entrenamiento.
+   publicados desde el corte, sin ids ni copias probables vistas en el entrenamiento. La única excepción
+   es la calibración del rango y de la alerta: se elige ahí entre `cv` (residuos fuera de pliegue) y
+   `reciente` (residuos en los avisos nuevos de la validación temporal interna), porque solo los avisos
+   nuevos dicen si la alerta promete lo que cumple. Es una elección entre dos, con `cv` por defecto.
 3. **Sensibilidad espacial.** La misma configuración con grupos de celdas de ~1 km mide cuánto del
    acierto viene de tener vecinos casi idénticos en el entrenamiento.
 
@@ -28,6 +31,7 @@ import json
 import time
 import warnings
 from datetime import datetime, timezone
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
@@ -58,6 +62,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = ROOT / 'data/processed/dataset-base/dataset_modelo.csv'
 DEFAULT_REPORT = ROOT / 'reports/modelo'
 DEFAULT_OUT = ROOT / 'data/processed/evaluacion'
+MIN_CALIBRATION_BY_SOURCE = 200
+ALERT_CALIBRATIONS = ('cv', 'reciente')
 SEED = 42
 OUTER, INNER = 5, 3
 REFERENCE = 'Mediana de comparables'
@@ -346,24 +352,73 @@ def wilson(k, n, z=1.96):
     return [round(float(c - h), 3), round(float(c + h), 3)]
 
 
-def alert_calibration(residual, sources, calibration):
+ALERT_LEVELS = (0.05, 0.10)
+
+
+def alert_rates(residual, sources, calibration):
     """Proporción de avisos nuevos con p conformal ≤ α. Si supera α por más que su intervalo, la alerta
     daría más falsas gangas que las prometidas (deriva); por debajo, es conservadora."""
     p = conformal_p(residual, sources, calibration)
     out = {}
-    for alpha in (0.05, 0.10):
+    for alpha in ALERT_LEVELS:
         k = int((p <= alpha).sum())
         out[f'p_menor_{alpha:.2f}'] = {'proporcion': round(k / len(p), 3), 'ic95': wilson(k, len(p)),
                                        'esperado': alpha, 'anticonservadora': bool(wilson(k, len(p))[0] > alpha)}
     return out
 
 
-def oof_calibration(oof, before=None):
-    """Residuos log fuera de pliegue del procedimiento (avisos sin errores de carga), opcionalmente antes de una fecha."""
+def alert_levels(check):
+    """Las tasas por umbral de un control de la alerta, sin el método ni el detalle por calibración."""
+    return {k: v for k, v in (check or {}).items() if k.startswith('p_menor_')}
+
+
+def excess(rates):
+    """Cuánto se pasa la alerta de lo prometido en el peor umbral (0 si en ninguno da más alertas que α)."""
+    return max(0.0, *(r['proporcion'] - r['esperado'] for r in rates.values()))
+
+
+def choose_alert(rates):
+    """La calibración que menos se pasa de lo prometido en los avisos nuevos; si ninguna se pasa o empatan, `cv`,
+    que tiene más residuos. Mismo criterio que el rango: la calibración se elige en avisos nuevos."""
+    return min((m for m in ALERT_CALIBRATIONS if m in rates), key=lambda m: excess(rates[m]))
+
+
+def alert_calibration(residual, sources, calibrations):
+    """Tasa de alertas en avisos nuevos con cada calibración, y la elegida (sus tasas quedan arriba).
+
+    Solo avisos sin errores de carga: el servicio nunca alerta un probable error de carga."""
+    rates = {name: alert_rates(residual, sources, cal) for name, cal in calibrations.items() if cal is not None}
+    chosen = choose_alert(rates)
+    return {**rates[chosen], 'metodo_elegido': chosen, 'por_metodo': rates}
+
+
+def oof_calibration(oof, before=None, min_n=MIN_CALIBRATION_BY_SOURCE):
+    """Calibración `cv`: residuos log(precio / estimación) fuera de pliegue del procedimiento, ordenados.
+
+    Solo avisos sin errores de carga: la calibración describe un aviso «normal», que es la hipótesis nula de la
+    alerta. Por fuente solo si hay al menos `min_n` residuos (Mondrian conformal). Opcionalmente, antes de una fecha.
+    """
     rows = oof[(oof['modelo'] == 'Procedimiento publicado') & oof['entrena'].astype(bool)]
     if before is not None:
         rows = rows[pd.to_datetime(rows['captured_at']) < before]
-    return {'global': np.sort(np.log(rows['precio_m2'] / rows['estimacion']).to_numpy()), 'por_fuente': {}}
+    residual = np.log(rows['precio_m2'] / rows['estimacion'])
+    by_source = {str(k): np.sort(v.to_numpy()) for k, v in residual.groupby(rows['agency']) if len(v) >= min_n}
+    return {'global': np.sort(residual.to_numpy()), 'por_fuente': by_source}
+
+
+def recent_calibration(estimator, train, numeric, categorical):
+    """Calibración `reciente`: residuos log en los avisos nuevos de la validación temporal interna (solo global).
+
+    Son pocos, pero del mismo tipo que los que alerta el servicio: avisos que acaban de salir, estimados por un
+    modelo que entrenó con lo publicado antes. None si no hay avisos nuevos suficientes antes del corte."""
+    split = deriva.inner_split(train, with_neighbor_split)
+    if split is None:
+        return None
+    cut, before, after = split
+    after = after[after['entrena']] if 'entrena' in after else after
+    model = deriva.fit(estimator, before, numeric, categorical, cut)
+    residual = np.log(after['precio_m2'].to_numpy() / model.predict(inputs(after, numeric, categorical)))
+    return {'global': np.sort(residual), 'por_fuente': {}}
 
 
 def forward_test(df, numeric, categorical, cut, draws, calibration=None):
@@ -389,11 +444,19 @@ def forward_test(df, numeric, categorical, cut, draws, calibration=None):
             'por_edificio': {k: scores(g, draws) for k, g in model_rows.groupby(building_kind(model_rows))
                              if len(g) >= 15},
             'edificios_en_la_prueba': int(test['grupo'].nunique()),
-            'calibracion_alerta': (alert_calibration(np.log(frame['precio_m2'] / pred), frame['agency'], calibration)
+            'calibracion_alerta': (forward_alert(frame, pred, calibration, best, train, numeric, categorical)
                                    if calibration else None),
             'remedios_deriva': drift_remedies(best, train, test, cut, numeric, categorical, model_rows, draws),
             'rangos': intervalos.forward_intervals(train, test, numeric, categorical, quantile_params(searches),
                                                    with_neighbor_split)}
+
+
+def forward_alert(frame, pred, calibration, best, train, numeric, categorical):
+    """La alerta en los avisos nuevos (sin errores de carga) con la calibración `cv` y la `reciente`."""
+    rows = frame['entrena'].astype(bool).to_numpy()
+    residual = np.log(frame['precio_m2'].to_numpy() / pred)[rows]
+    calibrations = {'cv': calibration, 'reciente': recent_calibration(best, train, numeric, categorical)}
+    return alert_calibration(residual, frame['agency'].to_numpy()[rows], calibrations)
 
 
 def quantile_params(searches):
@@ -488,10 +551,24 @@ def cut_table(label, groups):
                           f"{s['mdape_pct']} % | {s['sesgo_mediano']} |\n" for key, s in groups.items())
 
 
-def calibration_line(key, c):
+def calibration_line(key, c, method=''):
     warning = '; la alerta daría más falsas gangas que las prometidas' if c['anticonservadora'] else ''
-    return (f"- Avisos nuevos con {key.replace('_', ' ')}: {c['proporcion']:.1%} "
+    return (f"- Avisos nuevos con {key.replace('_', ' ')}{method}: {c['proporcion']:.1%} "
             f"[{c['ic95'][0]:.1%}, {c['ic95'][1]:.1%}] (esperado {c['esperado']:.0%}{warning})\n")
+
+
+def method_alert_lines(method, rates):
+    return [calibration_line(key, c, f' (calibración `{method}`)' if method else '') for key, c in rates.items()]
+
+
+def alert_lines(check):
+    """La alerta con cada calibración y la elegida (los informes viejos traen solo las tasas, sin método)."""
+    if not check:
+        return []
+    methods = check.get('por_metodo') or {'': alert_levels(check)}
+    lines = list(chain.from_iterable(method_alert_lines(m, rates) for m, rates in methods.items()))
+    chosen = check.get('metodo_elegido')
+    return lines + ([f'- Calibración de la alerta elegida: `{chosen}`\n'] if chosen else [])
 
 
 def markdown(report):
@@ -517,7 +594,7 @@ def markdown(report):
                      f"(familia elegida: {fwd['familia_elegida']}).\n\n"
                      f"- Procedimiento: MAE {p['mae']} [{p['mae_ic95'][0]}, {p['mae_ic95'][1]}], sesgo mediano {p['sesgo_mediano']}\n"
                      f"- Comparables: MAE {r['mae']}\n- ΔMAE: {d['delta_mae']} [{d['ic95'][0]}, {d['ic95'][1]}]\n")
-        lines += [calibration_line(key, c) for key, c in (fwd.get('calibracion_alerta') or {}).items()]
+        lines += alert_lines(fwd.get('calibracion_alerta'))
         lines += remedies_lines(fwd.get('remedios_deriva') or {})
         lines += range_lines(fwd.get('rangos'))
     sp = report.get('sensibilidad_espacial')

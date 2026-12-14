@@ -102,9 +102,27 @@ mide con 974 avisos nuevos:
 - Procedimiento: MAE 3.590,1 [3.261,1; 4.001,3]. Comparables: 4.704,1. **ΔMAE −1.114 [−1.333; −911].** Sesgo mediano −68.
 - Por fuente: Zonaprop (803) 3.535 y sesgo −120; Century21 (89) 4.071; Mob (82) 3.606 y sesgo +576.
 - Rango P10–P90: 11,4 % por debajo y 10,9 % por encima.
-- **La alerta no está calibrada:** el 6,9 % [5,5 %; 8,6 %] de los avisos nuevos tiene p < 0,05, contra el 5 % prometido.
-  Con 53 avisos esto no se veía. La alerta de alquiler da más falsas gangas que las que anuncia, y hay que corregirla
-  antes de confiar en ella.
+- **La alerta no estaba calibrada:** el 6,9 % [5,5 %; 8,6 %] de los avisos nuevos tenía p < 0,05, contra el 5 %
+  prometido. Con 53 avisos esto no se veía. Se corrigió el mismo día (ver abajo).
+
+**Corrección de la alerta (14/12/2026).** Dos causas:
+
+1. **La prueba no medía lo mismo que el servicio.** Contaba los probables errores de carga, que el servicio nunca alerta,
+   y usaba solo los residuos globales, cuando el modelo publicado calibra por fuente. Midiendo lo mismo que el servicio,
+   la calibración de siempre (`cv`, residuos fuera de pliegue) da 6,4 % [5,0; 8,1] con p < 0,05 y 11,5 % [9,7; 13,7]
+   con p < 0,10.
+2. **Los avisos nuevos se dispersan más que los residuos de la CV.** El percentil 5 del residuo log es −0,34 en los
+   avisos nuevos y −0,31 en la CV. Calibrar por moneda o por fuente no lo arregla: en pesos, la cola de la CV es todavía
+   más angosta.
+
+El remedio es calibrar con avisos del mismo tipo que los que alerta el servicio. La calibración `reciente` usa los
+residuos en los avisos nuevos de la validación temporal interna (774 antes del corte): da **5,6 % [4,3; 7,2] con
+p < 0,05 y 8,5 % [6,9; 10,4] con p < 0,10**. La prueba hacia adelante elige entre `cv` y `reciente` igual que con el
+rango: la que menos se pasa de lo prometido en el peor umbral, y `cv` si ninguna se pasa. En alquiler gana `reciente`;
+en venta sigue `cv` (4,5 % y 8,6 %), porque `reciente` sería conservadora de más (3,1 % y 5,8 %). La elección mira la
+misma prueba que informa la tasa, así que la cifra de `reciente` es algo optimista. La próxima prueba con avisos
+posteriores la confirma o no. El artefacto guarda la calibración elegida (`calibracion` y `report.alerta`), y el ciclo
+la aplica igual en la compuerta del retador.
 
 ## 5. Rango P10–P90 y lectura
 

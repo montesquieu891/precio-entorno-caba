@@ -94,6 +94,16 @@ class TestTarjetas(unittest.TestCase):
         self.assertIn('No es una tasación', text)
         self.assertIn('el barrio', text)
 
+    def test_alert_section_shows_each_calibration_and_the_one_the_model_uses(self):
+        rate = {'proporcion': 0.069, 'ic95': [0.055, 0.086], 'esperado': 0.05, 'anticonservadora': True}
+        ok = {'proporcion': 0.056, 'ic95': [0.043, 0.072], 'esperado': 0.05, 'anticonservadora': False}
+        text = ''.join(tarjetas.alert_section({'p_menor_0.05': ok, 'metodo_elegido': 'reciente',
+                                               'por_metodo': {'cv': {'p_menor_0.05': rate},
+                                                              'reciente': {'p_menor_0.05': ok}}}))
+        self.assertIn('| `cv` (fuera de pliegue) | p < 0,05 | 6,9 % [5,5–8,6] | 5 % | sí |', text)
+        self.assertIn('El modelo publicado usa la calibración `reciente`', text)
+        self.assertIn('| — | p < 0,10 |', ''.join(tarjetas.alert_section(EVALUATION['hacia_adelante']['calibracion_alerta'])))
+
     def test_rent_card_uses_its_unit_and_its_limitations(self):
         text = tarjetas.model_card('alquiler', EVALUATION, {**MODEL, 'variables_categoricas': ['neighborhood', 'moneda']})
         self.assertIn('ARS/m² por mes', text)

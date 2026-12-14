@@ -1,6 +1,6 @@
 # Evaluación del modelo de venta · protocolo único
 
-Generado: 2026-12-14T07:23 · 7887 avisos (6166 grupos) · scikit-learn 1.7.2 · objetivo en USD/m²
+Generado: 2026-12-14T20:03 · 7887 avisos (6166 grupos) · scikit-learn 1.7.2 · objetivo en USD/m²
 
 Un solo número por modelo con el mismo protocolo: CV anidada agrupada 5×3. La familia y los
 hiperparámetros se eligen en el pliegue interno, y el MAE externo mide el procedimiento que se publica.
@@ -125,8 +125,11 @@ Entrena con 4360 avisos vistos antes del 2026-11-29 y prueba con 1067 avisos nue
 - Procedimiento: MAE 434.5 [379.2, 503.9], sesgo mediano -46.6
 - Comparables: MAE 629.4
 - ΔMAE: -194.9 [-234.8, -156.7]
-- Avisos nuevos con p menor 0.05: 4.3% [3.2%, 5.7%] (esperado 5%)
-- Avisos nuevos con p menor 0.10: 8.5% [7.0%, 10.4%] (esperado 10%)
+- Avisos nuevos con p menor 0.05 (calibración `cv`): 4.5% [3.4%, 5.9%] (esperado 5%)
+- Avisos nuevos con p menor 0.10 (calibración `cv`): 8.6% [7.0%, 10.4%] (esperado 10%)
+- Avisos nuevos con p menor 0.05 (calibración `reciente`): 3.1% [2.2%, 4.3%] (esperado 5%)
+- Avisos nuevos con p menor 0.10 (calibración `reciente`): 5.8% [4.6%, 7.4%] (esperado 10%)
+- Calibración de la alerta elegida: `cv`
 
 ### Remedios para la deriva
 

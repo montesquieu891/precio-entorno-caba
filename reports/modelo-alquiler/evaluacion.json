@@ -1,5 +1,5 @@
 {
-  "generado_utc": "2026-12-14T07:32:30+00:00",
+  "generado_utc": "2026-12-14T19:53:58+00:00",
   "operacion": "alquiler",
   "unidad": "ARS/m² por mes",
   "sklearn": "1.7.2",
@@ -1158,22 +1158,65 @@
     "edificios_en_la_prueba": 903,
     "calibracion_alerta": {
       "p_menor_0.05": {
-        "proporcion": 0.069,
+        "proporcion": 0.056,
         "ic95": [
-          0.055,
-          0.086
+          0.043,
+          0.072
         ],
         "esperado": 0.05,
-        "anticonservadora": true
+        "anticonservadora": false
       },
       "p_menor_0.10": {
-        "proporcion": 0.111,
+        "proporcion": 0.085,
         "ic95": [
-          0.093,
-          0.132
+          0.069,
+          0.104
         ],
         "esperado": 0.1,
         "anticonservadora": false
+      },
+      "metodo_elegido": "reciente",
+      "por_metodo": {
+        "cv": {
+          "p_menor_0.05": {
+            "proporcion": 0.064,
+            "ic95": [
+              0.05,
+              0.081
+            ],
+            "esperado": 0.05,
+            "anticonservadora": false
+          },
+          "p_menor_0.10": {
+            "proporcion": 0.115,
+            "ic95": [
+              0.097,
+              0.137
+            ],
+            "esperado": 0.1,
+            "anticonservadora": false
+          }
+        },
+        "reciente": {
+          "p_menor_0.05": {
+            "proporcion": 0.056,
+            "ic95": [
+              0.043,
+              0.072
+            ],
+            "esperado": 0.05,
+            "anticonservadora": false
+          },
+          "p_menor_0.10": {
+            "proporcion": 0.085,
+            "ic95": [
+              0.069,
+              0.104
+            ],
+            "esperado": 0.1,
+            "anticonservadora": false
+          }
+        }
       }
     },
     "remedios_deriva": {

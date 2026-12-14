@@ -19,8 +19,9 @@ El MAE que acompaña al artefacto es el de la CV anidada de `entrenamiento.evalu
 procedimiento (elegir familia e hiperparámetros con validación agrupada y reajustar con todo), que es
 exactamente lo que se guarda acá. El artefacto lleva también:
 - `referencias_poi`: los puntos de interés, para que el Actor calcule las variables de entorno sin leer archivos;
-- `calibracion`: los residuos logarítmicos fuera de pliegue (globales y por fuente), para el p-valor
-  conformal de la alerta (`negocio.py`);
+- `calibracion`: los residuos logarítmicos para el p-valor conformal de la alerta (`negocio.py`), con la
+  calibración que eligió la prueba hacia adelante: `cv` (fuera de pliegue, globales y por fuente) o `reciente`
+  (avisos nuevos de la validación temporal interna, globales);
 - `ids_entrenamiento`: los avisos usados en el ajuste, para no presentarlos como avisos nuevos;
 - `referencias_vecinos`: pines precisos y log(USD/m²) del entrenamiento, para las variables de vecinos;
 - `medianas_superficie`: la superficie mediana por barrio y ambientes, para la regla de errores de carga del servicio;
@@ -48,27 +49,32 @@ from actores.analytics.src.inferencia import load, predict
 from entrenamiento import indice_barrios, intervalos
 from entrenamiento.comparar_modelos import load_dataset
 from entrenamiento.dataset import DEFAULT_POI, OPERACIONES, poi_references
-from entrenamiento.evaluar import (DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT, model_features,
-                                   quantile_params, select, training_refs, with_neighbor_split)
+from entrenamiento.evaluar import (DEFAULT_DATASET, DEFAULT_OUT as DEFAULT_EVAL, DEFAULT_REPORT,
+                                   MIN_CALIBRATION_BY_SOURCE, model_features, oof_calibration, quantile_params,
+                                   recent_calibration, select, training_refs, with_neighbor_split)
 from entrenamiento.modelo import load_osm
 from precio_entorno.valuaciones import standard_unit
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / 'data/processed/inferencia'
 PROCEDURE = 'Procedimiento publicado'
-MIN_CALIBRATION_BY_SOURCE = 200
 
 
 def calibration(oof, min_n=MIN_CALIBRATION_BY_SOURCE):
-    """Residuos log(precio / estimación) fuera de pliegue del procedimiento, ordenados.
+    """Calibración `cv` de la alerta: residuos log fuera de pliegue (globales y por fuente), ordenados."""
+    return oof_calibration(oof, min_n=min_n)
 
-    Solo avisos sin errores de carga: la calibración describe un aviso «normal», que es la hipótesis
-    nula de la alerta. Por fuente solo si hay al menos `min_n` residuos (Mondrian conformal).
-    """
-    rows = oof[(oof['modelo'] == PROCEDURE) & oof['entrena'].astype(bool)]
-    residual = np.log(rows['precio_m2'] / rows['estimacion'])
-    by_source = {str(k): np.sort(v.to_numpy()) for k, v in residual.groupby(rows['agency']) if len(v) >= min_n}
-    return {'global': np.sort(residual.to_numpy()), 'por_fuente': by_source}
+
+def alert_calibration_for(method, oof, model, df, numeric, categorical):
+    """La calibración de la alerta que eligió la prueba hacia adelante, y su nombre.
+
+    `reciente` usa los residuos en los avisos nuevos de la validación temporal interna sobre todos los datos;
+    si no hay avisos nuevos suficientes, vuelve a `cv`."""
+    if method == 'reciente':
+        recent = recent_calibration(model, df, numeric, categorical)
+        if recent is not None:
+            return recent, 'reciente'
+    return calibration(oof), 'cv'
 
 
 def trusted_segments(ranges):
@@ -105,10 +111,12 @@ def train(df, oof, evaluation, refs, families=None):
     numeric, categorical = model_features(df)
     ranges = evaluation.get('hacia_adelante', {}).get('rangos') or {}
     method = ranges.get('metodo_elegido', 'cv')
+    alert_method = (evaluation.get('hacia_adelante', {}).get('calibracion_alerta') or {}).get('metodo_elegido', 'cv')
     with threadpool_limits(limits=1):
         chosen, model, searches = select(with_neighbor_split(df), numeric, categorical, families)
         interval = intervalos.train_intervals(df, numeric, categorical, quantile_params(searches), method,
                                               with_neighbor_split)
+        alert, alert_method = alert_calibration_for(alert_method, oof, model, df, numeric, categorical)
     interval['tipos_confiables'] = trusted_segments(ranges)
     fit_rows = df[df['entrena']] if 'entrena' in df else df
     unit = standard_unit(df)
@@ -127,6 +135,8 @@ def train(df, oof, evaluation, refs, families=None):
         'indice_barrios': {'unidad_estandar': unit, 'reajustes_para_el_desvio_del_modelo': index_sd['reajustes']},
         'rango': {'alfa_por_cola': interval['alfa_por_cola'], 'calibracion': interval['metodo'],
                   'ajuste_log': interval['ajuste'], 'tipos_confiables': interval['tipos_confiables']},
+        'alerta': {'calibracion': alert_method, 'residuos': int(len(alert['global'])),
+                   'fuentes_con_calibracion_propia': sorted(alert['por_fuente'])},
         **headline(evaluation),
         'nota': 'Precio de publicación (primera vista), no tasación ni precio de cierre. El MAE es el del '
                 'procedimiento en CV anidada agrupada; la prueba hacia adelante es la confirmación temporal.',
@@ -134,7 +144,7 @@ def train(df, oof, evaluation, refs, families=None):
     bundle = {'model': model, 'numeric': numeric, 'categorical': categorical,
               'barrios': sorted(df['neighborhood'].unique()), 'referencias_poi': refs,
               'referencias_vecinos': training_refs(df), 'intervalo': interval,
-              'calibracion': calibration(oof), 'ids_entrenamiento': sorted(fit_rows['id']),
+              'calibracion': alert, 'ids_entrenamiento': sorted(fit_rows['id']),
               'medianas_superficie': area_medians(df), 'unidad_estandar': unit, 'indice_incertidumbre': index_sd,
               'operacion': operation, 'moneda_objetivo': OPERACIONES[operation]['moneda'],
               'precio_minimo': OPERACIONES[operation]['precio_minimo'], 'report': report}

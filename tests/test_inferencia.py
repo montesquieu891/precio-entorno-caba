@@ -11,7 +11,7 @@ from unittest import mock
 from actores.analytics.src import inferencia
 from actores.analytics.src.inferencia import load, predict_clean
 from entrenamiento import evaluar
-from entrenamiento.entrenar import PROCEDURE, calibration, predict, save, train
+from entrenamiento.entrenar import PROCEDURE, alert_calibration_for, calibration, predict, save, train
 from test_comparar_modelos import synthetic
 
 FAST = {'Ridge (log)': {'regressor__ridge__alpha': [10]},
@@ -72,6 +72,18 @@ class InferenceTests(unittest.TestCase):
         x = spy.call_args.args[0]
         if 'dist_transporte_m' in x:
             self.assertTrue(x['dist_transporte_m'].notna().all())
+
+    def test_bundle_uses_the_alert_calibration_the_forward_test_chose(self):
+        self.assertEqual(self.report['alerta']['calibracion'], 'cv')
+        oof = fake_oof(self.df)
+        recent = {'global': np.array([-0.2, 0.0, 0.1]), 'por_fuente': {}}
+        with mock.patch('entrenamiento.entrenar.recent_calibration', return_value=recent):
+            self.assertEqual(alert_calibration_for('reciente', oof, None, self.df, [], []), (recent, 'reciente'))
+            self.assertEqual(alert_calibration_for('cv', oof, None, self.df, [], [])[1], 'cv')
+        with mock.patch('entrenamiento.entrenar.recent_calibration', return_value=None):
+            cal, method = alert_calibration_for('reciente', oof, None, self.df, [], [])
+        self.assertEqual(method, 'cv')  # sin avisos nuevos suficientes vuelve a los residuos fuera de pliegue
+        self.assertEqual(len(cal['global']), len(self.df))
 
     def test_calibration_by_source_needs_enough_residuals(self):
         df = synthetic(60)

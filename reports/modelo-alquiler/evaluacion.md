@@ -1,6 +1,6 @@
 # Evaluación del modelo de alquiler · protocolo único
 
-Generado: 2026-12-14T07:32 · 16863 avisos (11086 grupos) · scikit-learn 1.7.2 · objetivo en ARS/m² por mes
+Generado: 2026-12-14T19:53 · 16863 avisos (11086 grupos) · scikit-learn 1.7.2 · objetivo en ARS/m² por mes
 
 Un solo número por modelo con el mismo protocolo: CV anidada agrupada 5×3. La familia y los
 hiperparámetros se eligen en el pliegue interno, y el MAE externo mide el procedimiento que se publica.
@@ -115,8 +115,11 @@ Entrena con 4248 avisos vistos antes del 2026-11-29 y prueba con 974 avisos nuev
 - Procedimiento: MAE 3590.1 [3261.1, 4001.3], sesgo mediano -68.2
 - Comparables: MAE 4704.1
 - ΔMAE: -1114.0 [-1333.0, -911.2]
-- Avisos nuevos con p menor 0.05: 6.9% [5.5%, 8.6%] (esperado 5%; la alerta daría más falsas gangas que las prometidas)
-- Avisos nuevos con p menor 0.10: 11.1% [9.3%, 13.2%] (esperado 10%)
+- Avisos nuevos con p menor 0.05 (calibración `cv`): 6.4% [5.0%, 8.1%] (esperado 5%)
+- Avisos nuevos con p menor 0.10 (calibración `cv`): 11.5% [9.7%, 13.7%] (esperado 10%)
+- Avisos nuevos con p menor 0.05 (calibración `reciente`): 5.6% [4.3%, 7.2%] (esperado 5%)
+- Avisos nuevos con p menor 0.10 (calibración `reciente`): 8.5% [6.9%, 10.4%] (esperado 10%)
+- Calibración de la alerta elegida: `reciente`
 
 ### Remedios para la deriva
 

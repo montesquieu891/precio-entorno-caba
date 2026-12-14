@@ -14,8 +14,8 @@ Sumar muestra en cada tirada solo es correcto con estas reglas, y el ciclo las a
 - **Compuerta.** Un retador queda como candidato solo si cumple cuatro condiciones:
   1. su ΔMAE contra el campeón es negativo, con un IC 95 % por bootstrap de grupos que excluye el 0;
   2. ninguna fuente con al menos 30 avisos de prueba empeora más del 10 %;
-  3. la alerta no es anticonservadora: la proporción de avisos nuevos con p conformal ≤ 0,10 no supera
-     el 10 % por más que su intervalo de Wilson;
+  3. la alerta no es anticonservadora: con la calibración elegida (`cv` o `reciente`, ver `entrenamiento.evaluar`),
+     la proporción de avisos nuevos con p conformal ≤ 0,10 no supera el 10 % por más que su intervalo de Wilson;
   4. su rango P10–P90 cubre bien: cada cola queda dentro de ±5 puntos de lo nominal en los avisos nuevos.
 - **Curva de aprendizaje** sobre la misma prueba: dice si más muestra todavía baja el error (`rinde_mas_muestra`).
 - **Monitores del campeón** (los lee `precio_entorno.salud`): sesgo mediano absoluto y relativo en avisos nuevos, PSI
@@ -47,8 +47,8 @@ from actores.analytics.src.entrada import inputs
 from entrenamiento import dataset as ds
 from entrenamiento import entrenar, intervalos
 from entrenamiento.evaluar import (SEED, alert_calibration, cluster_bootstrap, evaluate, fixed_oof_errors,
-                                   model_features, prepare, quantile_params, scores, select, with_neighbor_split,
-                                   write_outputs)
+                                   model_features, prepare, quantile_params, recent_calibration, scores, select,
+                                   with_neighbor_split, write_outputs)
 from entrenamiento.evaluar import wilson
 from entrenamiento.modelo import comparables
 from precio_entorno.validacion_temporal import exclude_seen
@@ -133,6 +133,15 @@ def challenger_calibration(train, numeric, categorical, estimator):
     errors = fixed_oof_errors(fit, fit['grupo'], estimator, numeric, categorical)
     pred = errors + fit['precio_m2'].to_numpy()
     return {'global': np.sort(np.log(fit['precio_m2'].to_numpy() / pred)), 'por_fuente': {}}
+
+
+def challenger_alert(test, challenger, train, numeric, categorical, estimator):
+    """La alerta del retador en los avisos nuevos sin errores de carga, con la calibración `cv` y la `reciente`."""
+    rows = test['entrena'].astype(bool).to_numpy()
+    residual = np.log(test['precio_m2'].to_numpy() / challenger)[rows]
+    calibrations = {'cv': challenger_calibration(train, numeric, categorical, estimator),
+                    'reciente': recent_calibration(estimator, train, numeric, categorical)}
+    return alert_calibration(residual, test['agency'].to_numpy()[rows], calibrations)
 
 
 def paired(test, a, b, draws):
@@ -314,8 +323,7 @@ def compare(df, days, champion, draws):
         else:
             reference, label = comparables(train[train['entrena']], test)[0], 'comparables'
         estimator = fixed_estimator(searches, chosen)
-        check = alert_calibration(np.log(test['precio_m2'].to_numpy() / challenger), test['agency'],
-                                  challenger_calibration(train, numeric, categorical, estimator))
+        check = challenger_alert(test, challenger, train, numeric, categorical, estimator)
         sources = by_source(test, challenger, reference)
         delta = paired(test, challenger, reference, draws)
         ranges = intervalos.forward_intervals(train, test, numeric, categorical, quantile_params(searches),

@@ -1,5 +1,5 @@
 {
-  "generado_utc": "2026-12-14T07:23:20+00:00",
+  "generado_utc": "2026-12-14T20:03:17+00:00",
   "operacion": "venta",
   "unidad": "USD/m²",
   "sklearn": "1.7.2",
@@ -1217,22 +1217,65 @@
     "edificios_en_la_prueba": 897,
     "calibracion_alerta": {
       "p_menor_0.05": {
-        "proporcion": 0.043,
+        "proporcion": 0.045,
         "ic95": [
-          0.032,
-          0.057
+          0.034,
+          0.059
         ],
         "esperado": 0.05,
         "anticonservadora": false
       },
       "p_menor_0.10": {
-        "proporcion": 0.085,
+        "proporcion": 0.086,
         "ic95": [
           0.07,
           0.104
         ],
         "esperado": 0.1,
         "anticonservadora": false
+      },
+      "metodo_elegido": "cv",
+      "por_metodo": {
+        "cv": {
+          "p_menor_0.05": {
+            "proporcion": 0.045,
+            "ic95": [
+              0.034,
+              0.059
+            ],
+            "esperado": 0.05,
+            "anticonservadora": false
+          },
+          "p_menor_0.10": {
+            "proporcion": 0.086,
+            "ic95": [
+              0.07,
+              0.104
+            ],
+            "esperado": 0.1,
+            "anticonservadora": false
+          }
+        },
+        "reciente": {
+          "p_menor_0.05": {
+            "proporcion": 0.031,
+            "ic95": [
+              0.022,
+              0.043
+            ],
+            "esperado": 0.05,
+            "anticonservadora": false
+          },
+          "p_menor_0.10": {
+            "proporcion": 0.058,
+            "ic95": [
+              0.046,
+              0.074
+            ],
+            "esperado": 0.1,
+            "anticonservadora": false
+          }
+        }
       }
     },
     "remedios_deriva": {
