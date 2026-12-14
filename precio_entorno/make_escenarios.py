@@ -6,9 +6,11 @@
   enlace del correo). Sin confirmar, el escenario de alertas no la lee: nadie recibe avisos
   que no pidió.
 - «Precio y Entorno CABA - Alertas con Apify» (programado): lee las búsquedas activas sin los
-  mails, corre el Actor `precio-entorno-alertas`, registra la corrida en «Corridas» y, por cada
-  búsqueda con avisos nuevos, busca el mail en la planilla, manda el correo y agrega una fila por
-  aviso en la pestaña de alertas.
+  mails y lanza el Actor `precio-entorno-alertas` sin esperarlo.
+- Al terminar la corrida, un webhook de Apify llama a la ruta `corrida` del escenario de búsquedas:
+  registra la corrida en «Corridas» y, por cada búsqueda con avisos nuevos, busca el mail en la
+  planilla, manda el correo y agrega una fila por aviso en la pestaña de alertas. Así una corrida
+  larga no pierde sus alertas (D8) y siguen siendo dos escenarios activos, el tope del plan Free.
 
 El token se lee de MAKE_API_TOKEN y nunca se imprime. La URL del webhook de búsquedas se guarda
 en el .env (MAKE_BUSQUEDAS_WEBHOOK_URL), fuera de Git. Los blueprints se arman acá, así el flujo
@@ -18,6 +20,7 @@ Uso: python -m precio_entorno.make_escenarios {encabezados|crear|actualizar-busq
 """
 
 import argparse
+import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -138,7 +141,7 @@ def confirmation_email(hook_url):
             '<p style="color:#666;font-size:12px">Lüga. Precios de publicación, no tasaciones.</p>')
 
 
-def searches_blueprint(hook_id, hook_url, team_email):
+def searches_blueprint(hook_id, hook_url, team_email, key):
     b = 'busqueda'
     alta = [
         add_row(3, SHEET_SEARCHES, [
@@ -188,7 +191,8 @@ def searches_blueprint(hook_id, hook_url, team_email):
         module(1, 'gateway:CustomWebHook', 1, {}, 0, parameters={'hook': hook_id, 'maxResults': 1}),
         {'id': 2, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
          'metadata': {'designer': {'x': 300, 'y': 0}},
-         'routes': [{'flow': alta}, {'flow': confirmar}, {'flow': baja}, {'flow': salud}]},
+         'routes': [{'flow': alta}, {'flow': confirmar}, {'flow': baja}, {'flow': salud},
+                    {'flow': run_result_route(hook_url, team_email, key)}]},
     ]
     return blueprint(NAMES['busquedas'], flow, instant=True)
 
@@ -207,60 +211,89 @@ HAS_SEARCHES = {'name': 'Hay búsquedas activas',
                 'conditions': [[{'a': '{{2.text}}', 'b': '"id":"[^"]+"', 'o': 'text:pattern'}]]}
 
 
-def alerts_blueprint(unsubscribe_url, team_email, max_listings=100):
+def alerts_blueprint(max_listings=100):
+    """Programado: lee las búsquedas activas sin los mails y lanza el Actor **sin esperarlo**. El resultado vuelve
+    por el webhook de Apify a la ruta `corrida` del escenario de búsquedas (`run_result_route`), así una corrida
+    larga ya no pierde sus alertas por el corte de 300 s de la espera sincrónica (D8)."""
     actor_input = ('{"busquedas":[{{2.text}}],"autorizacionConfirmada":true,'
                    f'"maxAvisosPorSitio":{max_listings},"alertarPrimeraCorrida":false}}')
-    unsubscribe = f'{unsubscribe_url}?tipo=baja&id={{{{5.busqueda}}}}'
-    email_body = ('{{5.html}}<p style="color:#666;font-size:12px">Lüga. '
-                  f'<a href="{unsubscribe}">No quiero recibir más avisos de esta búsqueda</a>.</p>')
-    run_log = [
-        add_row(4, SHEET_RUNS, [NOW, '{{3.status}}', '{{3.statusMessage}}', '{{3.id}}', '{{3.usageTotalUsd}}'],
-                1200, -150),
-        module(9, 'google-email:sendAnEmail', 4, {
-            'to': [team_email], 'subject': 'Lüga: la corrida de alertas terminó en {{3.status}}',
-            'content': '<p>Corrida {{3.id}}: {{3.status}}.</p><p>{{3.statusMessage}}</p>', 'bodyType': 'rawHtml'},
-            1500, -150, {'__IMTCONN__': CONN['gmail']},
-            condition('Falló', '{{3.status}}', 'SUCCEEDED', 'text:notequal')),
-    ]
-    emails = [
-        module(5, 'apify:fetchDatasetItems', 1, {'type': 'clean', 'format': 'json', 'limit': str(MAX_SEARCHES),
-                                                 'datasetId': '{{3.defaultDatasetId}}'},
-               1200, 150, {'__IMTCONN__': CONN['apify']},
-               condition('Terminó bien', '{{3.status}}', 'SUCCEEDED')),
-        # Con el dataset vacío, Apify igual entrega un paquete vacío: sin estos filtros llega al Gmail sin
-        # destinatario y Make marca la corrida con error (y la apaga a los tres errores seguidos).
-        find_rows(6, [('id', '{{5.busqueda}}'), ('activa', 'si')], 1500, 150, limit=1) | {
-            'filter': condition('Hay avisos', '{{5.busqueda}}', '', 'exist')},
-        # Un correo que falla (dirección rechazada, cupo de Gmail) no frena los de las otras búsquedas ni cuenta
-        # para apagar el escenario: se avisa al equipo y la corrida sigue (bulkhead por búsqueda).
-        module(7, 'google-email:sendAnEmail', 4, {
-            'to': [col(6, 'email')], 'subject': '{{5.asunto}}', 'content': email_body, 'bodyType': 'rawHtml'},
-            1800, 150, {'__IMTCONN__': CONN['gmail']}, condition('Con mail', col(6, 'email'), '', 'exist')) | {
-            'onerror': [
-                module(12, 'google-email:sendAnEmail', 4, {
-                    'to': [team_email], 'subject': 'Lüga: no salió el correo de alertas de la búsqueda {{5.busqueda}}',
-                    'content': '<p>Make no pudo mandar el correo de la búsqueda {{5.busqueda}} ({{5.asunto}}). '
-                               'Las otras búsquedas siguieron. El detalle está en el historial del escenario.</p>',
-                    'bodyType': 'rawHtml'}, 1800, 450, {'__IMTCONN__': CONN['gmail']}),
-                ignore(13, 2100, 450)]},
-        module(8, 'builtin:BasicFeeder', 1, {'array': '{{5.alertas}}'}, 2100, 150),
-        # El registro de alertas en Sheets es auxiliar: si falla, la corrida sigue.
-        add_row(10, SHEET_ALERTS, [NOW, '{{8.operacion}}', '{{8.busqueda}}', '{{8.aviso}}', '{{8.barrio}}',
-                                   '{{8.precio}}', '{{8.moneda}}', '{{8.expensas_ars}}', '{{8.superficie_m2}}',
-                                   '{{8.ambientes}}', '{{8.url}}'], 2400, 150) | {'onerror': [ignore(14, 2400, 450)]},
-    ]
     flow = [
         find_rows(1, [('activa', 'si')], 0),
         module(2, 'util:TextAggregator', 1, {'value': criteria_json(1)}, 300,
                parameters={'feeder': 1, 'rowSeparator': 'other', 'otherRowSeparator': ','}),
         # Sin búsquedas activas el agregador sale vacío y el input no es JSON válido: no se corre nada.
-        module(3, 'apify:runActorNew', 1, {'actorId': ACTOR_ID, 'runSync': True, 'actor_search_type': 'user',
+        module(3, 'apify:runActorNew', 1, {'actorId': ACTOR_ID, 'runSync': False, 'actor_search_type': 'user',
                                            f'inputBody{ACTOR_ID}': actor_input},
                600, parameters={'__IMTCONN__': CONN['apify']}, filter_=HAS_SEARCHES),
-        {'id': 11, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
-         'metadata': {'designer': {'x': 900, 'y': 0}}, 'routes': [{'flow': run_log}, {'flow': emails}]},
     ]
     return blueprint(NAMES['alertas'], flow, instant=False)
+
+
+def run_key(token=None):
+    """Clave que el webhook de Apify manda en cada aviso de corrida y la ruta `corrida` exige: sin ella, quien conozca
+    la URL del webhook podría hacer leer a Make un dataset público ajeno y mandar ese texto a una persona.
+
+    Se deriva de MAKE_API_TOKEN (que ya tienen este equipo y GitHub Actions) para no sumar otro secreto. Si se rota
+    el token, cambia la clave: `salud.py` lo nota como diferencia y hay que volver a publicar `actualizar-alertas`."""
+    token = token or variable('MAKE_API_TOKEN')
+    if not token:
+        raise SystemExit('Falta MAKE_API_TOKEN en el entorno o en el .env.')
+    return hashlib.sha256(f'luga-corrida:{token}'.encode()).hexdigest()[:32]
+
+
+def run_result_route(unsubscribe_url, team_email, key):
+    """Ruta `corrida` del escenario de búsquedas: la llama el webhook de Apify al terminar cada corrida del Actor de
+    alertas, con la corrida en `1.run`. Registra la corrida, avisa al equipo si falló y manda un correo por búsqueda
+    con avisos nuevos."""
+    run = '1.run'
+    unsubscribe = f'{unsubscribe_url}?tipo=baja&id={{{{16.busqueda}}}}'
+    email_body = ('{{16.html}}<p style="color:#666;font-size:12px">Lüga. '
+                  f'<a href="{unsubscribe}">No quiero recibir más avisos de esta búsqueda</a>.</p>')
+    run_log = [
+        add_row(14, SHEET_RUNS, [NOW, f'{{{{{run}.status}}}}', f'{{{{{run}.statusMessage}}}}', f'{{{{{run}.id}}}}',
+                                 f'{{{{{run}.usageTotalUsd}}}}'], 1200, 750),
+        module(15, 'google-email:sendAnEmail', 4, {
+            'to': [team_email], 'subject': f'Lüga: la corrida de alertas terminó en {{{{{run}.status}}}}',
+            'content': f'<p>Corrida {{{{{run}.id}}}}: {{{{{run}.status}}}}.</p><p>{{{{{run}.statusMessage}}}}</p>',
+            'bodyType': 'rawHtml'},
+            1500, 750, {'__IMTCONN__': CONN['gmail']},
+            condition('Falló', f'{{{{{run}.status}}}}', 'SUCCEEDED', 'text:notequal')),
+    ]
+    emails = [
+        module(16, 'apify:fetchDatasetItems', 1, {'type': 'clean', 'format': 'json', 'limit': str(MAX_SEARCHES),
+                                                  'datasetId': f'{{{{{run}.defaultDatasetId}}}}'},
+               1200, 1050, {'__IMTCONN__': CONN['apify']},
+               condition('Terminó bien', f'{{{{{run}.status}}}}', 'SUCCEEDED')),
+        # Con el dataset vacío, Apify igual entrega un paquete vacío: sin estos filtros llega al Gmail sin
+        # destinatario y Make marca la ejecución con error (y apaga el escenario a los tres errores seguidos).
+        find_rows(17, [('id', '{{16.busqueda}}'), ('activa', 'si')], 1500, 1050, limit=1) | {
+            'filter': condition('Hay avisos', '{{16.busqueda}}', '', 'exist')},
+        # Un correo que falla (dirección rechazada, cupo de Gmail) no frena los de las otras búsquedas ni cuenta
+        # para apagar el escenario: se avisa al equipo y la ejecución sigue (bulkhead por búsqueda).
+        module(18, 'google-email:sendAnEmail', 4, {
+            'to': [col(17, 'email')], 'subject': '{{16.asunto}}', 'content': email_body, 'bodyType': 'rawHtml'},
+            1800, 1050, {'__IMTCONN__': CONN['gmail']}, condition('Con mail', col(17, 'email'), '', 'exist')) | {
+            'onerror': [
+                module(19, 'google-email:sendAnEmail', 4, {
+                    'to': [team_email], 'subject': 'Lüga: no salió el correo de alertas de la búsqueda {{16.busqueda}}',
+                    'content': '<p>Make no pudo mandar el correo de la búsqueda {{16.busqueda}} ({{16.asunto}}). '
+                               'Las otras búsquedas siguieron. El detalle está en el historial del escenario.</p>',
+                    'bodyType': 'rawHtml'}, 1800, 1350, {'__IMTCONN__': CONN['gmail']}),
+                ignore(20, 2100, 1350)]},
+        module(21, 'builtin:BasicFeeder', 1, {'array': '{{16.alertas}}'}, 2100, 1050),
+        # El registro de alertas en Sheets es auxiliar: si falla, la ejecución sigue.
+        add_row(22, SHEET_ALERTS, [NOW, '{{21.operacion}}', '{{21.busqueda}}', '{{21.aviso}}', '{{21.barrio}}',
+                                   '{{21.precio}}', '{{21.moneda}}', '{{21.expensas_ars}}', '{{21.superficie_m2}}',
+                                   '{{21.ambientes}}', '{{21.url}}'], 2400, 1050) | {'onerror': [ignore(23, 2400, 1350)]},
+    ]
+    # Se responde enseguida: Apify da el aviso por entregado y Make sigue con el registro y los correos.
+    check = {'name': 'Corrida de Apify', 'conditions': [[
+        {'a': '{{1.tipo}}', 'b': 'corrida', 'o': 'text:equal'}, {'a': '{{1.clave}}', 'b': key, 'o': 'text:equal'}]]}
+    return [
+        respond(24, 200, '{"ok": true}', 'application/json', 600, 900) | {'filter': check},
+        {'id': 25, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None,
+         'metadata': {'designer': {'x': 900, 'y': 900}}, 'routes': [{'flow': run_log}, {'flow': emails}]},
+    ]
 
 
 def headers_blueprint():
@@ -295,8 +328,8 @@ def hook():
 def generated(key, target, team_email):
     """Blueprint que este archivo publica para `key` ('busquedas' o 'alertas'), con el webhook `target`."""
     if key == 'busquedas':
-        return searches_blueprint(target['id'], target['url'], team_email)
-    return alerts_blueprint(target['url'], team_email)
+        return searches_blueprint(target['id'], target['url'], team_email, run_key())
+    return alerts_blueprint()
 
 
 def published(scenario_id):
@@ -361,6 +394,26 @@ def replace_blueprint(key, bp):
     print(scenario['id'], NAMES[key], f'actualizado. Blueprint anterior en {backup.relative_to(ROOT)}.')
 
 
+def point_webhook(target):
+    """Crea o corrige el webhook de Apify que avisa a la ruta `corrida` cuando termina una corrida de alertas."""
+    from precio_entorno.apify_alertas import ensure_webhook, token
+    from precio_entorno.apify_analytics import Apify
+    apify_key = token()
+    if not apify_key:
+        raise SystemExit('Falta APIFY_ALERTAS_TOKEN o la cuenta 4 de Apify en el .env.')
+    webhook = ensure_webhook(Apify(apify_key), target['url'], run_key())
+    print(f'Webhook de Apify {webhook} apuntado a la ruta «corrida» del escenario de búsquedas.')
+
+
+def publish_alerts(target, team_email):
+    """Pasa las alertas a corrida sin espera, en el orden que no pierde avisos: primero el webhook de Apify y la
+    ruta `corrida` que lo recibe, y recién después el escenario programado que lanza el Actor sin esperarlo."""
+    point_webhook(target)
+    replace_blueprint('busquedas', generated('busquedas', target, team_email))
+    replace_blueprint('alertas', generated('alertas', target, team_email))
+    print('El escenario de alertas lanza el Actor sin esperarlo. La programación y el estado activo no cambian.')
+
+
 def required_team_email():
     team_email = variable('MAKE_EQUIPO_EMAIL')
     if not team_email:
@@ -399,6 +452,7 @@ def main():
         if NAMES['alertas'] not in existing:
             existing[NAMES['alertas']] = create_scenario(
                 generated('alertas', target, team_email), {'type': 'indefinitely', 'interval': EVERY_TWO_DAYS})
+        point_webhook(target)
         for key in ('busquedas', 'alertas'):
             print(existing[NAMES[key]]['id'], NAMES[key])
         print('MAKE_BUSQUEDAS_WEBHOOK_URL quedó en el .env.')
@@ -406,8 +460,7 @@ def main():
         replace_blueprint('busquedas', generated('busquedas', hook(), required_team_email()))
         print('Altas con confirmación, bajas y avisos de salud al equipo.')
     elif args.accion == 'actualizar-alertas':
-        replace_blueprint('alertas', generated('alertas', hook(), required_team_email()))
-        print('Sin correo cuando la corrida no trae avisos. La programación y el estado activo no cambian.')
+        publish_alerts(hook(), required_team_email())
     else:
         for name, s in scenarios().items():
             print(s['id'], name, 'activo' if s['isActive'] else 'inactivo')

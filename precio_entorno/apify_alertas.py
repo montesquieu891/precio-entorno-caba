@@ -79,6 +79,38 @@ def last_searches(api, actor_id=ACTOR_ID):
     return json.loads(output).get('busquedas')
 
 
+# Webhook que avisa a Make cuando termina una corrida: Make lanza el Actor sin esperarlo (make_escenarios, D8).
+WEBHOOK_EVENTS = ('ACTOR.RUN.SUCCEEDED', 'ACTOR.RUN.FAILED', 'ACTOR.RUN.TIMED_OUT', 'ACTOR.RUN.ABORTED')
+WEBHOOK_DESCRIPTION = 'Lüga: avisa a Make que terminó una corrida de alertas'
+
+
+def webhook_spec(url, key, actor_id=ACTOR_ID):
+    """El webhook del Actor de alertas. Apify reemplaza `{{eventType}}` y `{{resource}}` (la corrida) por JSON."""
+    payload = '{"tipo": "corrida", "clave": "' + key + '", "evento": {{eventType}}, "run": {{resource}}}'
+    return {'eventTypes': list(WEBHOOK_EVENTS), 'condition': {'actorId': actor_id}, 'requestUrl': url,
+            'payloadTemplate': payload, 'description': WEBHOOK_DESCRIPTION, 'isAdHoc': False}
+
+
+def find_webhook(api, actor_id=ACTOR_ID):
+    """El webhook de Lüga en el Actor, o None. Solo lee."""
+    items = api.json('GET', f'acts/{actor_id}/webhooks', params={'limit': 100})['items']
+    return next((item for item in items if item.get('description') == WEBHOOK_DESCRIPTION), None)
+
+
+def ensure_webhook(api, url, key, actor_id=ACTOR_ID):
+    """Crea el webhook o lo deja igual a `webhook_spec`. Devuelve su id. No corre el Actor."""
+    spec, current = webhook_spec(url, key, actor_id), find_webhook(api, actor_id)
+    if current:
+        return api.json('PUT', f'webhooks/{current["id"]}', body=spec)['id']
+    return api.json('POST', 'webhooks', body=spec)['id']
+
+
+def last_dispatch(api, webhook_id):
+    """Estado de la última entrega del webhook (SUCCEEDED, FAILED, ACTIVE) o None si todavía no entregó nada."""
+    items = api.json('GET', f'webhooks/{webhook_id}/dispatches', params={'desc': 1, 'limit': 1})['items']
+    return items[0]['status'] if items else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('accion', choices=('subir',))

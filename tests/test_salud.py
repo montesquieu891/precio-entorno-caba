@@ -140,15 +140,18 @@ class MakeTests(unittest.TestCase):
         self.assertEqual(salud.check_searches(159), [])
         self.assertIn('Hay 160 búsquedas activas', salud.check_searches(160)[0])
 
-    def test_alert_run_duration_stays_under_the_sync_wait(self):
-        # Duraciones en milisegundos, como las da Make. Cuenta solo la última ejecución terminada.
-        logs = [{'eventType': 'EXECUTION_END', 'status': 1, 'timestamp': '2026-12-08T18:15:08Z', 'duration': 75711},
-                {'eventType': 'MODIFY', 'timestamp': '2026-12-08T18:10:00Z'},
-                {'eventType': 'EXECUTION_END', 'status': 1, 'timestamp': '2026-12-08T18:04:00Z', 'duration': 250000}]
-        self.assertEqual(salud.check_duration(logs), [])
-        self.assertEqual(salud.check_duration([]), [])
-        slow = salud.check_duration(logs[1:])
-        self.assertIn('del 08/12 18:04 UTC tardó 250 s', slow[0])
+    def test_without_the_apify_webhook_no_email_goes_out(self):
+        # Make lanza el Actor sin esperarlo: si falta el webhook o falla su entrega, nadie lee el resultado.
+        self.assertIn('no existe el webhook', salud.check_run_webhook(None, None)[0])
+        self.assertIn('falló', salud.check_run_webhook({'id': 'w'}, 'FAILED')[0])
+        self.assertEqual(salud.check_run_webhook({'id': 'w'}, 'SUCCEEDED'), [])
+        self.assertEqual(salud.check_run_webhook({'id': 'w'}, None), [])  # todavía sin corridas
+        with patch('precio_entorno.apify_alertas.token', return_value=None):
+            self.assertIn('falta APIFY_ALERTAS_TOKEN', salud.webhook_problems()[0])
+        with patch('precio_entorno.apify_alertas.token', return_value='t'), \
+                patch('precio_entorno.apify_alertas.find_webhook', return_value={'id': 'w'}), \
+                patch('precio_entorno.apify_alertas.last_dispatch', return_value='FAILED'):
+            self.assertIn('falló', salud.webhook_problems()[0])
 
     def test_search_count_needs_the_actor_token(self):
         with patch('precio_entorno.apify_alertas.token', return_value=None):
@@ -160,12 +163,13 @@ class MakeTests(unittest.TestCase):
     def test_blueprints_published_in_make_must_match_the_generator(self):
         hook = {'id': 1, 'url': WEBHOOK_MAKE}
         found = {NAMES['busquedas']: {'id': 10}, NAMES['alertas']: {'id': 20}}
-        live = {10: make_escenarios.generated('busquedas', hook, 'equipo@example.com'),
-                20: make_escenarios.generated('alertas', hook, 'equipo@example.com')}
+        with patch.dict('os.environ', {'MAKE_API_TOKEN': 't'}):
+            live = {10: make_escenarios.generated('busquedas', hook, 'equipo@example.com'),
+                    20: make_escenarios.generated('alertas', hook, 'equipo@example.com')}
         live[20]['flow'][2]['mapper'] = {'actorId': 'otro'}
         with patch.object(make_escenarios, 'find_hook', return_value=hook), \
                 patch.object(make_escenarios, 'published', side_effect=live.get), \
-                patch.dict('os.environ', {'MAKE_EQUIPO_EMAIL': 'equipo@example.com'}):
+                patch.dict('os.environ', {'MAKE_EQUIPO_EMAIL': 'equipo@example.com', 'MAKE_API_TOKEN': 't'}):
             problems = salud.check_blueprints(found)
         self.assertEqual(len(problems), 1)
         self.assertIn(f"«{NAMES['alertas']}» no coincide con make_escenarios.py en los módulos 3", problems[0])

@@ -23,10 +23,10 @@ from precio_entorno.matching import matches
 
 OFFICIAL = frozenset(BARRIOS.values())
 MAX_SEARCHES = 200
-# Plazo de captura, contado desde que arranca el Actor. Make espera la corrida 300 s como mucho: si no termina
-# antes, no lee el dataset y esas alertas se pierden (TECH-DEBT D8). Con el plazo, el sitio que no llegó queda
-# «detenido» y sus avisos no se marcan vistos: salen en la corrida siguiente. Deja margen para un pedido en curso
-# (hasta 60 s con su reintento) y para publicar; `salud.MAX_RUN_S` (240 s) avisa si igual se acerca al corte.
+# Plazo de captura, contado desde que arranca el Actor. Nació para el corte de 300 s de la espera sincrónica de Make
+# (TECH-DEBT D8); desde el 14/12 Make lanza el Actor sin esperarlo y el resultado vuelve por un webhook, así que el
+# plazo ya no protege alertas: acota la duración y el costo de cada corrida. El sitio que no llegó queda «detenido»
+# y sus avisos no se marcan vistos: salen en la corrida siguiente.
 CAPTURE_BUDGET_S = 180
 MAX_LISTINGS_PER_SITE = 200
 
