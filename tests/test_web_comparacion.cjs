@@ -58,3 +58,36 @@ test('cada aviso dice cuándo se vio y la nota cuenta los que quedan afuera', ()
     + 'En toda la ciudad quedan afuera 4.036 que no volvimos a ver: pueden haberse vendido o alquilado.');
   assert.equal(run(`(estado.modo = 'demo', notaVigencia(${vigencia}))`), '');
 });
+
+test('segunda opinión: el formulario se valida y la moneda sigue a la operación', () => {
+  const run = runtime();
+  assert.deepEqual(run(`leerOpinion({ operacion: 'venta', barrio: 'Almagro', moneda: 'ARS', precio: 'USD 118.000',
+    superficie: '52', ambientes: '2', antiguedad: '' })`),
+  { operacion: 'venta', aviso: { id: 'consulta', barrio: 'Almagro', moneda: 'USD', precio: 118000, superficie: 52,
+    ambientes: 2, antiguedad: null } });
+  assert.equal(run(`leerOpinion({ operacion: 'alquiler', barrio: 'Boedo', moneda: 'USD', precio: '700',
+    superficie: '40', ambientes: '1', antiguedad: '35' }).aviso.moneda`), 'USD');
+  assert.match(run(`leerOpinion({ operacion: 'venta', barrio: '', precio: '1', superficie: '1' }).error`), /barrio/);
+  assert.match(run(`leerOpinion({ operacion: 'venta', barrio: 'Almagro', precio: '', superficie: '1' }).error`), /precio/);
+  assert.match(run(`leerOpinion({ operacion: 'venta', barrio: 'Almagro', precio: '9', superficie: '0' }).error`), /superficie/);
+  assert.match(run(`leerOpinion({ operacion: 'venta', barrio: 'Almagro', precio: '9', superficie: '40', antiguedad: '900' }).error`), /antigüedad/);
+});
+
+test('segunda opinión: el veredicto dice posición, mediana y rango, y aclara que no es una tasación', () => {
+  const run = runtime();
+  const aviso = { id: 'consulta', barrio: 'Almagro', moneda: 'USD', precio: 118000, superficie: 52, ambientes: 2 };
+  const html = run(`renderOpinion({ n: 14, posicion: 'debajo', precio_m2: 2269, mediana_m2: 2600, p25_m2: 2350,
+    p75_m2: 2800, diferencia_pct: -13, criterios: ['mismo barrio y moneda', '±1 ambiente'] }, ${JSON.stringify(aviso)}, 'venta')`);
+  assert.match(html, /Más bajo que la mayoría/);
+  assert.match(html, /14 avisos parecidos/);
+  assert.match(html, /−13 %/);
+  assert.match(html, /no es una tasación/);
+  assert.match(html, /data-ver-barrio-opinion="Almagro"/);
+  // Con otra operación que la de la búsqueda activa no se ofrece abrir el barrio.
+  assert.doesNotMatch(run(`renderOpinion({ n: 9, posicion: 'dentro', precio_m2: 1, mediana_m2: 1, p25_m2: 1, p75_m2: 1,
+    diferencia_pct: 0, criterios: [] }, ${JSON.stringify(aviso)}, 'alquiler')`), /data-ver-barrio-opinion/);
+  const sin = run(`renderOpinion({ n: 3, posicion: null, motivo: 'Hay 3 avisos parecidos; hacen falta al menos 8 para comparar.' },
+    ${JSON.stringify(aviso)}, 'venta')`);
+  assert.match(sin, /Sin veredicto/);
+  assert.match(sin, /hacen falta al menos 8/);
+});

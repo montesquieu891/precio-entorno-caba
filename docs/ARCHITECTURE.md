@@ -53,7 +53,7 @@ El patrón que causó D1: dos archivos que tienen que decir lo mismo, sin una fu
 | Web → escenario de búsquedas → planilla → escenario de alertas → Actor → correo | `test_cadena_make` (resuelve las plantillas de los blueprints, sin red) | Hecho |
 | Lo que carga la web al arrancar ↔ dependencias de Vercel | `test_vercel_app.DependenciasDeVercelTests` | Hecho |
 | `.actor/requirements.txt` ↔ `requirements.txt` | `test_apify_alertas.test_shared_dependencies_have_the_same_version_…` | Hecho |
-| Comparación del correo ↔ comparación de la ficha | Una sola fuente: el Actor la pide a la web (`POST /api/comparar`, `comparables.comparar_todos`); `test_api.test_outside_listings_get_the_same_comparison_as_the_neighborhood_page` | Hecho (14/12/2026) |
+| Comparación del correo ↔ comparación de la ficha ↔ segunda opinión | Una sola fuente: el Actor y el diálogo «¿Está en línea el precio?» la piden a la web (`POST /api/comparar`, `comparables.comparar_todos`); `test_api.test_outside_listings_get_the_same_comparison_as_the_neighborhood_page` | Hecho (14/12/2026) |
 | Blueprints publicados en Make ↔ `make_escenarios.py` | `salud.py` vigila que estén activos y válidos, no que sean iguales al código | Anotado: comparar en `salud.py` |
 
 Regla para lo que venga: si un valor vive en dos archivos, o se deja una sola fuente o se agrega una prueba que los compare. Una prueba que solo mira un lado no cuenta.
