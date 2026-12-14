@@ -1281,7 +1281,8 @@ form :where(label) { line-height: var(--interlineado); }
 .campo-mail:has(input:user-invalid) { border-color: var(--alerta); }
 .consentimiento { display: flex; align-items: flex-start; gap: var(--espacio-2); margin: var(--espacio-2) 0 0; font-size: var(--t-chico); cursor: pointer; }
 .consentimiento input { margin: 0.125rem 0 0; accent-color: var(--jacaranda-oscuro); }
-.ir-alerta { display: block; margin-top: var(--espacio-2); color: var(--jacaranda-oscuro); font-weight: 600; }
+.ficha-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--espacio-4); margin: var(--espacio-2) 0 0; }
+.ir-alerta { display: block; color: var(--jacaranda-oscuro); font-weight: 600; }
 .estado .boton-texto { margin-left: var(--espacio-1); }
 /* Errores: qué pasó y «Probar de nuevo», sin borrar lo que ya se veía debajo. */
 .aviso-error {

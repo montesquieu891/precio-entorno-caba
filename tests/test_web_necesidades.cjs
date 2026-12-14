@@ -455,3 +455,27 @@ test('el recorrido muestra en qué paso está, permite saltearlo y termina en «
   assert.match(ultimo, /value="familia" checked/);
   assert.match(ultimo, /No ocultan avisos ni arman un puntaje/);
 });
+
+test('un enlace con la búsqueda manda sobre lo guardado y valida cada campo', () => {
+  const run = runtime('?operacion=alquiler&moneda=USD&hasta=900&desde=50&ambientes=3%2B&importa=sin_auto,inventada&barrio=Almagro',
+    { operacion: 'venta', presupuesto: 150000, necesidades: ['familia'] });
+  assert.deepEqual(run(`({ o: estado.operacion, m: estado.moneda, p: estado.presupuesto, s: estado.superficie,
+    a: estado.ambientes, mas: estado.ambientesOMas, n: [...estado.necesidades], b: desdeEnlace.barrio })`),
+  { o: 'alquiler', m: 'USD', p: 900, s: 50, a: 3, mas: true, n: ['sin_auto'], b: 'Almagro' });
+  // Valores fuera de rango o de otra operación no entran; sin parámetros no hay enlace.
+  assert.deepEqual(run(`leerParametrosVista('?operacion=venta&moneda=ARS&hasta=-3&desde=99999&ambientes=9')`),
+    { operacion: 'venta', moneda: 'USD' });
+  assert.equal(run(`leerParametrosVista('')`), null);
+  assert.equal(run(`leerParametrosVista('?otra=1')`), null);
+});
+
+test('la URL describe la búsqueda sin el lugar fijo ni la zona, y vuelve a leerse igual', () => {
+  const run = runtime('', { operacion: 'venta' });
+  run(`Object.assign(estado, { seleccionado: 'Villa Crespo', presupuesto: 120000, superficie: 45, ambientes: 2,
+    ambientesOMas: true, necesidades: new Set(['tranquilo', 'sin_auto']),
+    lugarFijo: { nombre: 'Hospital', lon: -58.4, lat: -34.6 }, zona: [[-58.4, -34.6], [-58.41, -34.6], [-58.41, -34.61]] })`);
+  const q = run('parametrosVista().toString()');
+  assert.equal(q, 'barrio=Villa+Crespo&operacion=venta&hasta=120000&desde=45&ambientes=2%2B&importa=tranquilo%2Csin_auto');
+  assert.deepEqual(run(`leerParametrosVista('?${q}')`), { operacion: 'venta', moneda: 'USD', presupuesto: 120000, superficie: 45,
+    ambientes: 2, ambientesOMas: true, necesidades: ['tranquilo', 'sin_auto'], barrio: 'Villa Crespo' });
+});
