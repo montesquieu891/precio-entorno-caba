@@ -63,9 +63,7 @@ class WritableBasesTests(unittest.TestCase):
 
 class PaqueteTests(unittest.TestCase):
     def test_el_paquete_no_lleva_las_busquedas_de_quien_despliega(self):
-        spec = importlib.util.spec_from_file_location('preparar_vercel', ROOT / 'scripts/preparar_vercel.py')
-        preparar = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(preparar)
+        preparar = cargar_preparar()
         with tempfile.TemporaryDirectory() as temp:
             origen, salida = Path(temp) / 'repo', Path(temp) / 'paquete'
             for name in preparar.BASES:
@@ -78,6 +76,51 @@ class PaqueteTests(unittest.TestCase):
             for name in preparar.BASES:
                 copia = Store(salida / 'data/local' / name)
                 self.assertEqual((len(copia.listings()), copia.searches(), copia.alerts()), (1, [], []))
+
+
+def cargar_preparar():
+    spec = importlib.util.spec_from_file_location('preparar_vercel', ROOT / 'scripts/preparar_vercel.py')
+    preparar = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(preparar)
+    return preparar
+
+
+class ModulosDeLaWebTests(unittest.TestCase):
+    """Vercel recibe solo los módulos que alcanza la web: los análisis del capstone quedan en el repositorio."""
+
+    def setUp(self):
+        self.preparar = cargar_preparar()
+        self.archivos = {p.relative_to(ROOT).as_posix() for p in self.preparar.web_modules()}
+
+    def test_lleva_la_entrada_sus_paquetes_y_lo_que_importan_las_rutas(self):
+        for archivo in ('precio_entorno/vercel_app.py', 'precio_entorno/__init__.py', 'precio_entorno/store.py',
+                        'precio_entorno/servidor/__init__.py', 'precio_entorno/servidor/rutas/__init__.py',
+                        'precio_entorno/servidor/rutas/barrios.py', 'precio_entorno/ubicacion.py'):
+            self.assertIn(archivo, self.archivos)
+
+    def test_deja_afuera_el_analisis_make_apify_y_streamlit(self):
+        for archivo in ('precio_entorno/eda_avisos.py', 'precio_entorno/anova_barrios.py',
+                        'precio_entorno/auditoria_estadistica.py', 'precio_entorno/make_escenarios.py',
+                        'precio_entorno/apify_analytics.py', 'precio_entorno/panel/importar.py'):
+            self.assertNotIn(archivo, self.archivos)
+
+    def test_la_web_arranca_solo_con_esos_modulos_y_sin_matplotlib(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as temp:
+            for archivo in self.archivos:
+                destino = Path(temp) / 'paquete' / archivo
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                destino.write_bytes((ROOT / archivo).read_bytes())
+            env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+            env['PRECIO_ENTORNO_TMP'] = str(Path(temp) / 'tmp')
+            codigo = ('import sys, precio_entorno.vercel_app as v; '
+                      'print(v.__file__); print("matplotlib" in sys.modules)')
+            hecho = subprocess.run([sys.executable, '-c', codigo], cwd=Path(temp) / 'paquete', env=env,
+                                   capture_output=True, text=True)
+            self.assertEqual(hecho.returncode, 0, hecho.stderr[-600:])
+            archivo, matplotlib = hecho.stdout.strip().splitlines()[-2:]
+            self.assertTrue(Path(archivo).resolve().is_relative_to(Path(temp).resolve()))
+            self.assertEqual(matplotlib, 'False')
 
 
 class ArranqueTests(unittest.TestCase):
