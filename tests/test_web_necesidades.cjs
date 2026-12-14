@@ -424,3 +424,34 @@ test('el nivel de escuela aparece también cuando lo pide una necesidad', () => 
   run("estado.necesidades.clear(); sincronizarControles()");
   assert.equal(run("document.querySelector('#nivel-campo').hidden"), true);
 });
+
+test('el recorrido aparece solo en la primera visita', () => {
+  const run = runtime();
+  assert.equal(run('debeMostrarRecorrido({})'), true);
+  assert.equal(run('debeMostrarRecorrido(null)'), true);
+  assert.equal(run('debeMostrarRecorrido({ operacion: "venta" })'), false);
+});
+
+test('el recorrido lleva lo elegido al estado y deja los números vacíos como estaban', () => {
+  const run = runtime();
+  run(`aplicarRecorrido({ operacion: 'alquiler', moneda: 'ARS', presupuesto: null, superficie: null,
+    ambientes: '3+', necesidades: ['tranquilo', 'inventada'] })`);
+  assert.deepEqual(run(`({ o: estado.operacion, m: estado.moneda, p: estado.presupuesto, s: estado.superficie,
+    a: estado.ambientes, mas: estado.ambientesOMas, n: [...estado.necesidades], orden: estado.ordenBarrios, ruido: estado.ruido })`),
+  { o: 'alquiler', m: 'ARS', p: 800000, s: 40, a: 3, mas: true, n: ['tranquilo'], orden: 'ruido', ruido: 'nocturno' });
+  run(`aplicarRecorrido({ operacion: 'venta', moneda: 'ARS', presupuesto: 95000, superficie: 55, ambientes: '2', necesidades: [] })`);
+  assert.deepEqual(run('[estado.moneda, estado.presupuesto, estado.superficie, estado.ambientesOMas, estado.necesidades.size]'),
+    ['USD', 95000, 55, false, 0]);
+});
+
+test('el recorrido muestra en qué paso está, permite saltearlo y termina en «Ver barrios»', () => {
+  const run = runtime();
+  const primero = run('renderRecorrido(borradorRecorrido())');
+  assert.match(primero, /Paso 1 de 3/);
+  assert.match(primero, /data-recorrido="saltear"/);
+  assert.doesNotMatch(primero, /data-recorrido="atras"/);
+  const ultimo = run('renderRecorrido({ ...borradorRecorrido(), paso: 2, necesidades: ["familia"] })');
+  assert.match(ultimo, /Ver barrios/);
+  assert.match(ultimo, /value="familia" checked/);
+  assert.match(ultimo, /No ocultan avisos ni arman un puntaje/);
+});
