@@ -653,6 +653,7 @@ const estado = {
   leyendaAbierta: false,
   lugares: lugaresIniciales('restaurantes'),
   parecidos: { barrio: null, datos: null, error: '' },
+  alertaExtra: new Set(), // barrios sumados a la alerta del barrio abierto (parecidos o en comparación)
 };
 if (desdeEnlace) {
   const { barrio: _b, necesidades, ...filtros } = desdeEnlace;
@@ -1081,10 +1082,11 @@ function renderFicha() {
   const alerta = `${interes ? `<p class="nota interes-tanda" role="status">Te estás anotando en la primera tanda de
       «${esc(interes.nombre)}» (${precioNivel(interes)}). Dejá tu mail: te escribimos cuando abra, y recién ahí decidís si pagás.
       <button class="boton-texto" type="button" data-quitar-interes>No anotarme</button></p>` : ''}
-      <h2>Guardá tu búsqueda en ${esc(b.barrio)}</h2>
-      <div class="alerta-resumen"><strong>${estado.operacion === 'venta' ? 'Comprar' : 'Alquilar'} · ${esc(b.barrio)}</strong>
+      <h2>Guardá tu búsqueda en <span class="alerta-barrios-texto">${esc(textoBarriosAlerta())}</span></h2>
+      <div class="alerta-resumen"><strong>${estado.operacion === 'venta' ? 'Comprar' : 'Alquilar'} · <span class="alerta-barrios-texto">${esc(textoBarriosAlerta())}</span></strong>
         <p>${textoBusquedaAlerta()}.</p>
         <span>${estado.modo === 'demo' ? 'Datos de ejemplo · avisos ficticios' : 'Datos reales · precios de publicación'}</span></div>
+      ${renderBarriosAlerta(b.barrio)}
       <p class="nota">Los avisos nuevos que encajen aparecerán en Mis alertas. Los que ya están publicados no generan una alerta.</p>
       ${notaAlertaNecesidades()}
       ${estado.modo === 'real' ? `<div class="alerta-mail">
@@ -1097,7 +1099,7 @@ function renderFicha() {
           Acepto que usen este mail solo para mandarme los avisos nuevos de esta búsqueda.</label>
         <p class="fuente" id="ayuda-mail">El mail es opcional. Sin mail, consultá los avisos nuevos en Mis alertas. Si lo dejás, te mandamos un correo para confirmar la alerta; desde ahí también los recibís por correo, con un enlace para darte de baja.</p>
       </div>` : '<p class="nota">Esta alerta es de ejemplo: usa avisos ficticios y no envía correos.</p>'}
-      <button class="boton-primario" type="submit" id="crear-alerta">Crear alerta para ${esc(b.barrio)}</button>`;
+      <button class="boton-primario" type="submit" id="crear-alerta">Crear alerta para <span class="alerta-barrios-texto">${esc(textoBarriosAlerta())}</span></button>`;
   const panel = (clave, contenido) => `<div class="pestana-panel" role="tabpanel" id="panel-${clave}"
     aria-labelledby="pestana-${clave}"${estado.pestana === clave ? '' : ' hidden'}>${contenido}</div>`;
   const pestanas = PESTANAS.map(([clave, nombre]) => `<button type="button" role="tab" id="pestana-${clave}"
@@ -2683,6 +2685,7 @@ async function seleccionar(nombre, { historial = true } = {}) {
     mapa.setFeatureState({ source: 'barrios', id: estado.seleccionado }, { sel: false });
   }
   estado.seleccionado = nombre;
+  if (cambia) estado.alertaExtra = new Set();
   estado.pestana = nombre && estado.eligiendoAlerta ? 'alerta' : 'entorno';
   if (cambia && historial) recordarVista(true, { scroll: 0, foco: '' });
   estado.eligiendoAlerta = false;
@@ -3458,7 +3461,10 @@ function conectarEventos() {
     if (e.target.matches('#mail-alerta')) e.target.removeAttribute('aria-invalid');
     if (e.target.matches('#mail-alerta, #consentimiento-alerta')) actualizarAlerta();
   });
-  $('#contenido').addEventListener('change', (e) => { if (e.target.matches('#consentimiento-alerta')) actualizarAlerta(); });
+  $('#contenido').addEventListener('change', (e) => {
+    if (e.target.matches('#consentimiento-alerta')) actualizarAlerta();
+    if (e.target.matches('[data-alerta-barrio]')) cambiarBarrioAlerta(e.target);
+  });
   $('#contenido').addEventListener('keydown', (e) => {
     const tab = e.target.closest('[data-pestana]');
     if (!tab || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
@@ -3706,6 +3712,47 @@ function cambiarNivel(nivel) {
 }
 
 // Los filtros que guarda la alerta, dichos como se ven en la barra.
+// Una alerta puede seguir hasta 5 barrios: el abierto y los que se sumen. El Actor y la planilla los reciben en
+// el mismo campo, separados por coma (contrato.official_neighborhoods).
+const MAX_BARRIOS_ALERTA = 5;
+
+function candidatosAlerta(barrio) {
+  const parecidos = estado.parecidos.barrio === barrio ? (estado.parecidos.datos || []).map((x) => x.barrio) : [];
+  return [...new Set([...estado.comparando, ...parecidos])].filter((n) => n !== barrio).slice(0, 6);
+}
+
+function barriosAlerta() {
+  return [estado.seleccionado, ...[...estado.alertaExtra].filter((n) => n !== estado.seleccionado)]
+    .filter(Boolean).slice(0, MAX_BARRIOS_ALERTA);
+}
+
+const textoBarriosAlerta = () => enumerar(barriosAlerta());
+
+function renderBarriosAlerta(barrio) {
+  const candidatos = candidatosAlerta(barrio);
+  if (!candidatos.length) return '';
+  const lleno = barriosAlerta().length >= MAX_BARRIOS_ALERTA;
+  return `<fieldset class="alerta-barrios"><legend>Sumá barrios a la misma alerta</legend>
+      ${candidatos.map((n) => {
+        const marcado = estado.alertaExtra.has(n);
+        return `<label><input type="checkbox" data-alerta-barrio="${esc(n)}"${marcado ? ' checked' : ''}${
+          !marcado && lleno ? ' disabled' : ''}> ${esc(n)}</label>`;
+      }).join('')}
+      <p class="fuente">Los que estás comparando y los parecidos por su entorno. Hasta ${MAX_BARRIOS_ALERTA} barrios en total:
+        los avisos nuevos de todos llegan juntos, en un solo correo.</p>
+    </fieldset>`;
+}
+
+// Marcar un barrio no redibuja la ficha (se perdería el mail a medio escribir): se actualizan los textos y las casillas.
+function cambiarBarrioAlerta(casilla) {
+  const nombre = casilla.dataset.alertaBarrio;
+  if (casilla.checked && barriosAlerta().length < MAX_BARRIOS_ALERTA) estado.alertaExtra.add(nombre);
+  else { estado.alertaExtra.delete(nombre); casilla.checked = false; }
+  document.querySelectorAll('.alerta-barrios-texto').forEach((n) => { n.textContent = textoBarriosAlerta(); });
+  const lleno = barriosAlerta().length >= MAX_BARRIOS_ALERTA;
+  document.querySelectorAll('[data-alerta-barrio]').forEach((c) => { c.disabled = !c.checked && lleno; });
+}
+
 function textoBusquedaAlerta() {
   const ambientes = `${estado.ambientes} ${plural(estado.ambientes, 'ambiente', 'ambientes')}${estado.ambientesOMas ? ' o más' : ''}`;
   return `hasta ${dinero(estado.presupuesto, estado.moneda)}, desde ${estado.superficie} m², ${ambientes}`;
@@ -3790,7 +3837,7 @@ function sinContexto({ modo: _m, operacion: _o, perfil: _p, ...busqueda }) {
 
 function guardarEnNavegador() {
   const { lista, creada } = agregarBusquedaLocal(leerBusquedasLocales(), {
-    modo: estado.modo, operacion: estado.operacion, barrio: estado.seleccionado, presupuesto: estado.presupuesto,
+    modo: estado.modo, operacion: estado.operacion, barrio: barriosAlerta().join(', '), presupuesto: estado.presupuesto,
     superficie: estado.superficie, ambientes: estado.ambientes, moneda: estado.moneda,
     ambientes_o_mas: Boolean(estado.ambientesOMas), perfil: perfilActual(),
   });
@@ -3841,14 +3888,14 @@ async function crearAlerta(boton) {
     const respuesta = await api(`/api/busquedas?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ barrio: estado.seleccionado, presupuesto: estado.presupuesto,
+      body: JSON.stringify({ barrio: barriosAlerta().join(', '), presupuesto: estado.presupuesto,
         superficie: estado.superficie, ambientes: estado.ambientes, moneda: estado.moneda,
         ambientes_o_mas: estado.ambientesOMas,
         ...(email ? { email, consentimiento } : {}), ...(interes ? { interes } : {}) }),
     });
     const { correo } = respuesta;
     const creada = busquedasEnNavegador() ? guardarEnNavegador() : respuesta.creada;
-    const barrio = esc(estado.seleccionado);
+    const barrio = esc(textoBarriosAlerta());
     const anotado = interes && correo && correo.enviado
       ? ` Quedaste anotado en la primera tanda de «${esc(nivelInteres().nombre)}»: te escribimos cuando abra.` : '';
     const local = creada
@@ -3982,9 +4029,10 @@ function abrirBusqueda(id) {
   sincronizarControles();
   renderLugarFijo();
   recargar();
-  seleccionar(b.barrio);
-  avisar(b.perfil ? `Abriste ${b.barrio} con los filtros y lo que te importaba en esa alerta.`
-    : `Abriste ${b.barrio} con los filtros de esa alerta.`);
+  const [primero] = String(b.barrio).split(',').map((n) => n.trim());
+  seleccionar(primero);
+  avisar(b.perfil ? `Abriste ${primero} con los filtros y lo que te importaba en esa alerta.`
+    : `Abriste ${primero} con los filtros de esa alerta.`);
 }
 
 async function abrirAlertas() {

@@ -20,6 +20,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from .. import make_webhook, preferencias
+from ..contrato import MAX_BARRIOS, SEPARADOR_BARRIOS, official_neighborhoods
 from ..matching import matches
 
 EMAIL = re.compile(r'[^@\s<>"]+@[^@\s<>"]+\.[A-Za-z]{2,}')
@@ -69,7 +70,7 @@ def client_ip(request):
 
 
 class Criterios(BaseModel):
-    barrio: str
+    barrio: str = Field(max_length=200)  # uno o varios barrios: «Almagro, Caballito»
     presupuesto: int = Field(ge=1, le=MAXIMO)
     superficie: int = Field(ge=1, le=MAXIMO)
     ambientes: int = Field(ge=1, le=20)
@@ -168,8 +169,19 @@ def send_subscription(ctx, search, email, operacion):
     return {'enviado': False, 'motivo': 'Make no recibió el alta. Probá de nuevo más tarde.'}
 
 
+def check_barrios(ctx, busqueda):
+    """Valida el campo barrio (uno o varios) y lo deja escrito como lo guarda la planilla: «Almagro, Caballito»."""
+    found = official_neighborhoods(busqueda.barrio)
+    if found is None:
+        if ',' not in busqueda.barrio:
+            ctx.check_barrio(busqueda.barrio)  # un solo barrio desconocido: 404, como en el resto de la API
+        raise HTTPException(422, f'Una alerta sigue de uno a {MAX_BARRIOS} barrios oficiales de CABA, separados por coma.')
+    busqueda.barrio = SEPARADOR_BARRIOS.join(found)
+    return found
+
+
 def save_search(ctx, search, modo, operacion, ip='desconocida'):
-    ctx.check_barrio(search.barrio)
+    check_barrios(ctx, search)
     ctx.check_currency(operacion, search.moneda)
     email = (search.email or '').strip() or None
     if email:
@@ -196,8 +208,9 @@ def browser_search_out(b):
 def entered_for(busqueda, entries, modo):
     """Avisos que entraron (primera captura o precio nuevo) después de crear la búsqueda y le encajan."""
     desde = moment(busqueda.desde)
+    barrios = official_neighborhoods(busqueda.barrio) or ()
     return [alert_out({**e, 'search_id': busqueda.id}, modo) for e in entries
-            if (e['entered_at'] or '') >= desde and e['neighborhood'] == busqueda.barrio
+            if (e['entered_at'] or '') >= desde and e['neighborhood'] in barrios
             and matches(e, busqueda.presupuesto, busqueda.superficie, busqueda.ambientes, busqueda.moneda,
                         busqueda.ambientes_o_mas)]
 
@@ -205,7 +218,7 @@ def entered_for(busqueda, entries, modo):
 def browser_matches(ctx, pedido, modo, operacion):
     """Lo mismo que `searches`, para las búsquedas que guarda el navegador. No guarda nada."""
     for busqueda in pedido.busquedas:
-        ctx.check_barrio(busqueda.barrio)
+        check_barrios(ctx, busqueda)
         ctx.check_currency(operacion, busqueda.moneda)
     entries = ctx.bases.read(ctx.bases.store(modo, operacion), 'entries')
     return {'busquedas': [browser_search_out(b) for b in pedido.busquedas],

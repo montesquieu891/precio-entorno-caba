@@ -6,7 +6,7 @@
     "busquedas": {
       "title": "Búsquedas activas",
       "type": "array",
-      "description": "Una entrada por búsqueda, sin datos personales: id, operacion (venta o alquiler), barrio, presupuesto, moneda (USD o ARS), superficie mínima, ambientes y ambientesOMas.",
+      "description": "Una entrada por búsqueda, sin datos personales: id, operacion (venta o alquiler), barrio (uno o hasta 5 separados por coma: «Almagro, Caballito»), presupuesto, moneda (USD o ARS), superficie mínima, ambientes y ambientesOMas.",
       "editor": "json",
       "prefill": [
         {"id": 1, "operacion": "venta", "barrio": "Caballito", "presupuesto": 130000, "moneda": "USD", "superficie": 40, "ambientes": 2, "ambientesOMas": true},

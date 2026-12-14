@@ -444,6 +444,13 @@ class ApiTests(unittest.TestCase):
                 with self.subTest(name):
                     response = client.post('/api/busquedas/coincidencias', params=real, json={'busquedas': [search]})
                     self.assertIn(response.status_code, (404, 422))
+            # Una alerta puede seguir varios barrios: el aviso entra si está en cualquiera.
+            varios = dict(guardada, id='k2', barrio='boedo, Caballito')
+            result = client.post('/api/busquedas/coincidencias', params=real, json={'busquedas': [varios]}).json()
+            self.assertEqual(result['busquedas'][0]['barrio'], 'Boedo, Caballito')
+            self.assertEqual(sorted(a['id'] for a in result['alertas']), ['antes', 'despues', 'otro-barrio'])
+            seis = 'Almagro, Boedo, Flores, Palermo, Caballito, Chacarita'
+            self.assertEqual(client.post('/api/busquedas', params=real, json=dict(alta, barrio=seis)).status_code, 422)
             too_many = {'busquedas': [dict(guardada, id=str(i)) for i in range(51)]}
             self.assertEqual(client.post('/api/busquedas/coincidencias', params=real, json=too_many).status_code, 422)
         local = self.client.get('/api/estado').json()

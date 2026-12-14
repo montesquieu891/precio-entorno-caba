@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from precio_entorno.contrato import official_neighborhoods
 from precio_entorno.importing import import_crimes, import_listings, usable_pin
 from precio_entorno.matching import compare_neighborhoods
 from precio_entorno.store import Store
@@ -26,6 +27,22 @@ class ImportTests(unittest.TestCase):
         self.assertTrue(self.store.delete_search(search_id))
         self.assertEqual((self.store.searches(), self.store.alerts()), ([], []))
         self.assertFalse(self.store.delete_search(search_id))
+
+    def test_a_search_can_follow_several_neighborhoods(self):
+        self.assertEqual(official_neighborhoods('almagro,  Caballito, almagro'), ('Almagro', 'Caballito'))
+        self.assertEqual(official_neighborhoods('Villa Crespo'), ('Villa Crespo',))
+        for bad in ('', ' , ', 'Almagro, Narnia', 'Almagro, Boedo, Flores, Palermo, Caballito, Chacarita', None):
+            with self.subTest(bad):
+                self.assertIsNone(official_neighborhoods(bad))
+        # La base local también encuentra el aviso en cualquiera de los barrios, y no en otros que lo contienen.
+        self.store.save_search('Almagro, Caballito', 110000, 40, 2)
+        self.store.save_search('Villa General Mitre', 110000, 40, 2)
+        base = {'price': 100000, 'covered_area': 45, 'rooms': 2, 'url': 'https://example.invalid/x', 'currency': 'USD',
+                'total_area_m2': None, 'latitude': None, 'longitude': None, 'location_accuracy_m': None,
+                'captured_at': '2026-12-14T12:00:00+00:00'}
+        self.store.ingest([dict(base, id='c', neighborhood='Caballito'), dict(base, id='p', neighborhood='Palermo'),
+                           dict(base, id='m', neighborhood='Mitre')], source='prueba')
+        self.assertEqual([(a['search_id'], a['id']) for a in self.store.alerts()], [(1, 'c')])
 
     def test_csv_validates_and_alerts_only_once(self):
         self.store.save_search('Caballito', 110000, 40, 2)
