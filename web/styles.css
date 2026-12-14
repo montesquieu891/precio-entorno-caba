@@ -1664,3 +1664,10 @@ table.avisos tr.cumple > td:first-child { box-shadow: inset 3px 0 0 #6A4FB3; }
   .acciones-busqueda .boton-texto { display: block; min-height: 44px; }
   .acciones-busqueda .boton-texto + .boton-texto { margin-left: 0; }
 }
+
+/* Alerta de varios barrios */
+.alerta-barrios { border: 1px solid var(--cordon); border-radius: var(--radio-control); padding: var(--espacio-3) var(--espacio-4); margin: var(--espacio-4) 0; display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-4); }
+.alerta-barrios legend { font-weight: 600; padding: 0 var(--espacio-1); }
+.alerta-barrios label { display: inline-flex; align-items: center; gap: var(--espacio-2); min-height: 44px; }
+.alerta-barrios label:has(input:disabled) { color: var(--asfalto-suave); }
+.alerta-barrios .fuente { flex-basis: 100%; margin: 0; }

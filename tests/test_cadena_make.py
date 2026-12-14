@@ -121,8 +121,19 @@ class ChainTests(unittest.TestCase):
         self.assertNotIn('persona@ficticio.invalid', json.dumps(raw))
         (search,) = parse_input(raw)['searches']
         self.assertEqual(search, {'id': 'Ab3_x9', 'operation': 'alquiler', 'neighborhood': 'Caballito',
-                                  'currency': 'ARS', 'budget': 1500000, 'min_area': 40, 'rooms': 2,
-                                  'or_more': False})
+                                  'neighborhoods': ('Caballito',), 'currency': 'ARS', 'budget': 1500000,
+                                  'min_area': 40, 'rooms': 2, 'or_more': False})
+
+    def test_an_alert_for_several_neighborhoods_crosses_make_unchanged(self):
+        # Varios barrios viajan en el mismo campo: la fila de la planilla y la entrada del Actor no cambian de forma.
+        search = {'barrio': 'Almagro, Caballito', 'presupuesto': 1500000, 'moneda': 'ARS', 'superficie': 40,
+                  'ambientes': 2, 'ambientes_o_mas': False}
+        self.signup = make_webhook.subscription('Ab3_x9', 'alquiler', search, 'persona@ficticio.invalid',
+                                                '2026-12-08T12:00:00+00:00')
+        row = self.sheet_row()
+        self.assertEqual(row[m.COL['barrio']], 'Almagro, Caballito')
+        (parsed,) = parse_input(self.actor_input(row))['searches']
+        self.assertEqual((parsed['neighborhood'], parsed['neighborhoods']), ('Almagro, Caballito', ('Almagro', 'Caballito')))
 
     def test_an_actor_alert_reaches_the_person_and_the_alerts_sheet(self):
         row = self.sheet_row()

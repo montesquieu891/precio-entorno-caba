@@ -152,6 +152,21 @@ class RunTests(unittest.TestCase):
         again, _, summary = self.run_with({'ficticia': site(listings)}, seen)
         self.assertEqual((again, summary['alertas']), ([], 0))  # Nada se alerta dos veces.
 
+    def test_one_search_can_follow_several_neighborhoods(self):
+        searches = [{'id': 'v', 'operacion': 'venta', 'barrio': 'almagro, Caballito', 'presupuesto': 110000,
+                     'superficie': 40, 'ambientes': 2}]
+        listings = [('1', 'Caballito', 100000, 2), ('2', 'Almagro', 105000, 2), ('3', 'Palermo', 90000, 2)]
+        with patch.dict(inmobiliarias.SITES, {'ficticia': site(listings)}, clear=True), \
+                patch('precio_entorno.actor_alertas.DEFAULT_SITES', ('ficticia',)):
+            config = parse_input({'busquedas': searches, 'autorizacionConfirmada': True, 'sitios': ['ficticia'],
+                                  'alertarPrimeraCorrida': True})
+            items, _, _ = run(config, {}, client=self.client, echo=lambda line: None, now='2026-12-14T12:00:00+00:00')
+        self.assertEqual(config['searches'][0]['neighborhood'], 'Almagro, Caballito')
+        self.assertEqual([i['avisos'] for i in items], [['ficticia:1', 'ficticia:2']])
+        self.assertTrue(items[0]['descripcion'].startswith('Almagro, Caballito · hasta USD 110.000'))
+        with self.assertRaisesRegex(ValueError, 'lista de hasta 5'):
+            parse_input({'busquedas': [dict(searches[0], barrio='Almagro, Narnia')], 'autorizacionConfirmada': True})
+
     def test_alert_first_run_when_asked(self):
         items, _, _ = self.run_with({'ficticia': site([('1', 'Caballito', 100000, 2)])}, {}, alert_first=True)
         self.assertEqual([i['avisos'] for i in items], [['ficticia:1']])

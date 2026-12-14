@@ -103,3 +103,22 @@ test('abrir una búsqueda guardada vuelve a sus filtros y a su perfil, sin clave
   assert.match(run(`textoPerfil({ necesidades: ['sin_auto', 'tranquilo'] })`), /Te importaba: Me muevo sin auto y Necesito un lugar tranquilo/);
   assert.equal(run('textoPerfil(undefined)'), '');
 });
+
+test('la alerta suma barrios en comparación y parecidos, hasta 5, y los guarda en un solo campo', () => {
+  const run = runtime();
+  run(`Object.assign(estado, { modo: 'real', operacion: 'venta', seleccionado: 'Almagro', presupuesto: 120000,
+    superficie: 40, ambientes: 2, moneda: 'USD', ambientesOMas: false, comparando: new Set(['Almagro', 'Boedo']),
+    parecidos: { barrio: 'Almagro', datos: [{ barrio: 'Boedo' }, { barrio: 'Caballito' }, { barrio: 'Flores' },
+      { barrio: 'Palermo' }, { barrio: 'Chacarita' }, { barrio: 'Colegiales' }, { barrio: 'Núñez' }], error: '' } })`);
+  assert.deepEqual(run(`candidatosAlerta('Almagro')`), ['Boedo', 'Caballito', 'Flores', 'Palermo', 'Chacarita', 'Colegiales']);
+  assert.equal(run('textoBarriosAlerta()'), 'Almagro');
+  run(`['Boedo', 'Caballito', 'Flores', 'Palermo', 'Chacarita'].forEach((n) => estado.alertaExtra.add(n))`);
+  assert.deepEqual(run('barriosAlerta()'), ['Almagro', 'Boedo', 'Caballito', 'Flores', 'Palermo']);
+  const html = run(`renderBarriosAlerta('Almagro')`);
+  assert.match(html, /data-alerta-barrio="Colegiales" disabled/);   // lleno: no se puede sumar otro
+  assert.match(html, /data-alerta-barrio="Boedo" checked/);
+  run('guardarEnNavegador()');
+  assert.equal(run('leerBusquedasLocales()[0].barrio'), 'Almagro, Boedo, Caballito, Flores, Palermo');
+  // Sin barrios para sumar, no hay casillas.
+  assert.equal(run(`estado.comparando = new Set(); estado.parecidos = { barrio: null, datos: null, error: '' }; renderBarriosAlerta('Almagro')`), '');
+});

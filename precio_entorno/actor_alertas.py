@@ -16,7 +16,8 @@ from datetime import datetime, timezone
 from itertools import chain
 from pathlib import Path
 
-from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, key, parse_listings
+from precio_entorno.contrato import MAX_BARRIOS, SEPARADOR_BARRIOS, official_neighborhoods
+from precio_entorno.importing import BARRIOS, CURRENCIES, OPERATIONS, parse_listings
 from precio_entorno.inmobiliarias import CATALOGS, DEFAULT_SITES, PoliteClient, listing_ids, run_capture
 from precio_entorno.alertas import ALERT_FIELDS, group
 from precio_entorno.matching import matches
@@ -66,9 +67,10 @@ def parse_searches(raw):
         operation = item.get('operacion', 'venta')
         if operation not in OPERATIONS:
             raise ValueError(f'Búsqueda {n}: operación desconocida «{operation}».')
-        neighborhood = BARRIOS.get(key(item.get('barrio', '')))
-        if neighborhood is None:
-            raise ValueError(f'Búsqueda {n}: «{item.get("barrio")}» no es un barrio oficial de CABA.')
+        neighborhoods = official_neighborhoods(item.get('barrio', ''))
+        if neighborhoods is None:
+            raise ValueError(f'Búsqueda {n}: «{item.get("barrio")}» no es un barrio oficial de CABA '
+                             f'ni una lista de hasta {MAX_BARRIOS} separados por coma.')
         currency = CURRENCIES[operation].get(str(item.get('moneda', 'USD')).strip().upper())
         if currency is None:
             raise ValueError(f'Búsqueda {n}: moneda no válida para {operation}.')
@@ -77,7 +79,8 @@ def parse_searches(raw):
             raise ValueError(f'Búsqueda {n}: falta un «id» único.')
         ids.add(search_id)
         searches.append({
-            'id': search_id, 'operation': operation, 'neighborhood': neighborhood, 'currency': currency,
+            'id': search_id, 'operation': operation, 'neighborhood': SEPARADOR_BARRIOS.join(neighborhoods),
+            'neighborhoods': neighborhoods, 'currency': currency,
             'budget': _int(item.get('presupuesto'), 'presupuesto'),
             'min_area': _int(item.get('superficie', 1), 'superficie', maximum=2000),
             'rooms': _int(item.get('ambientes', 1), 'ambientes', maximum=20),
@@ -200,7 +203,7 @@ def alert_count(items):
 
 def _found(fresh, search):
     """Alertas de los avisos nuevos que cumplen la búsqueda."""
-    return [_alert(l, search) for l in fresh if l['neighborhood'] == search['neighborhood']
+    return [_alert(l, search) for l in fresh if l['neighborhood'] in search['neighborhoods']
             and matches(l, search['budget'], search['min_area'], search['rooms'], search['currency'],
                         search['or_more'])]
 

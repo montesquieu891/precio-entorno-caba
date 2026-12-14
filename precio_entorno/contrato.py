@@ -29,6 +29,21 @@ BARRIOS = {key(name): name for name in (
     'Villa Devoto|Villa General Mitre|Villa Lugano|Villa Luro|Villa Ortúzar|Villa Pueyrredón|'
     'Villa Real|Villa Riachuelo|Villa Santa Rita|Villa Soldati|Villa Urquiza'
 ).split('|')}
+
+# Una búsqueda puede seguir varios barrios en el mismo campo «barrio»: «Almagro, Caballito». Así la planilla de
+# Make y el correo no cambian, y el Actor sigue capturando por sitio, no por barrio: más barrios no cuestan más.
+SEPARADOR_BARRIOS = ', '
+MAX_BARRIOS = 5
+
+
+def official_neighborhoods(value):
+    """Barrios oficiales de un texto como «almagro, Caballito», sin repetir y en su orden.
+
+    Devuelve None si no hay ninguno, si alguno no es oficial o si son más de MAX_BARRIOS.
+    """
+    found = [BARRIOS.get(key(part)) for part in str(value or '').split(',') if part.strip()]
+    unique = tuple(dict.fromkeys(found))
+    return unique if unique and None not in unique and len(unique) <= MAX_BARRIOS else None
 BARRIOS.update({
     'boca': 'La Boca', 'paternal': 'La Paternal', 'monserrat': 'Montserrat',
     'villa_gral._mitre': 'Villa General Mitre',

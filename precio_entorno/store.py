@@ -189,10 +189,12 @@ class Store:
 
     @staticmethod
     def _match(db, item, currency):
-        # Una búsqueda solo recibe avisos publicados en su misma moneda, y cada aviso una sola vez.
+        # Una búsqueda solo recibe avisos publicados en su misma moneda, y cada aviso una sola vez. Su barrio puede
+        # ser una lista («Almagro, Caballito», ver contrato.official_neighborhoods): el aviso tiene que estar en uno.
         return db.execute("""
             INSERT OR IGNORE INTO alerts (search_id, listing_id)
-            SELECT id, :id FROM searches WHERE neighborhood = :neighborhood
+            SELECT id, :id FROM searches
+            WHERE (neighborhood = :neighborhood OR ', ' || neighborhood || ', ' LIKE '%, ' || :neighborhood || ', %')
                 AND budget >= :price AND min_area <= :covered_area
                 AND (rooms = :rooms OR (rooms_or_more = 1 AND rooms < :rooms))
                 AND currency = :currency
