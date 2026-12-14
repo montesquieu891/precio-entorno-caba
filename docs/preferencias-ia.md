@@ -1,6 +1,6 @@
 # Piloto de interpretación de preferencias
 
-El buscador oculta «Describí tu búsqueda» de forma predeterminada. El intérprete propone filtros para revisión y el botón Aplicar no crea alertas.
+El 14/12/2026 se retiró de la web el diálogo «Describí tu búsqueda», que estaba oculto desde el principio: se cargaba en cada visita sin usarse. El intérprete, su ruta `/api/preferencias/interpretar` (apagada salvo con `PRECIO_ENTORNO_IA=1`), el tope de gasto y la evaluación siguen igual. Si el piloto pasa el umbral de abajo, el diálogo se recupera del historial de Git (`web/app.js`, función `conectarPreferencias`) y se integra al perfil de búsqueda. El intérprete propone filtros para revisión y aplicar no crea alertas.
 
 Para evaluar reglas sin red:
 
