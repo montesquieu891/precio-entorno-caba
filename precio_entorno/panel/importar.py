@@ -1,4 +1,6 @@
-"""Paso 3 del panel: probar la actualización con la demo o importar archivos locales autorizados."""
+"""Probar la actualización con la demo o importar archivos locales autorizados."""
+
+from datetime import datetime, timezone
 
 import streamlit as st
 
@@ -10,33 +12,41 @@ from .sesion import FIXTURES
 
 def show_report(label, report):
     st.info(f'{label} · Filas leídas {report.read} · Incorporadas {report.added} · '
-            f'Duplicadas {report.duplicates} · Descartadas {report.discarded} · Alertas nuevas {report.alerts}')
+            f'Duplicadas {report.duplicates} · Descartadas {report.discarded}')
     fields = sorted(report.missing.keys() | report.invalid.keys())
     if fields:
         st.dataframe([{'Campo': name, 'Faltantes': report.missing[name], 'Inválidos': report.invalid[name]}
                       for name in fields], hide_index=True)
 
 
-def demo_update(sesion, searches):
-    """Importa el lote nuevo ficticio para ver cómo aparecen las alertas."""
+def demo_batch(operation, now=None):
+    """El lote nuevo ficticio, con la hora de importación como captura: así la web lo cuenta como entrado después
+    de las alertas que ya estaban guardadas en el navegador."""
+    captured = (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat()
+    batch = FIXTURES['new'] if operation == 'venta' else demo_rentals(FIXTURES['alquiler']['new'])
+    return [{**item, 'captured_at': captured} for item in batch]
+
+
+def demo_update(sesion):
+    """Importa el lote nuevo ficticio. Las alertas se ven en la web: las búsquedas viven en el navegador."""
     operation, store = sesion.operation, sesion.store
-    st.subheader('3. Probá la actualización')
+    st.subheader('Probá la actualización')
     example = 'Caballito con los filtros iniciales' + (' en ARS' if operation == 'alquiler' else '')
-    st.write(f'Guardá una búsqueda antes de importar el lote nuevo. Para el ejemplo, elegí {example}.')
-    if st.button('Importar lote nuevo de la demo', disabled=not searches):
-        if operation == 'venta':
-            added, matches = store.ingest(FIXTURES['new'])
-        else:
-            added, matches = store.ingest(demo_rentals(FIXTURES['alquiler']['new']), source='demo-alquiler')
-        st.session_state[f'demo_report-{operation}'] = f'Avisos nuevos: {added}. Alertas nuevas: {matches}.'
+    st.write(f'Primero, en la web con «De ejemplo», creá una alerta: por ejemplo, {example}. Después importá el '
+             'lote nuevo y abrí «Mis alertas» en la web: los avisos que entraron y encajan aparecen ahí.')
+    if st.button('Importar lote nuevo de la demo'):
+        source = None if operation == 'venta' else 'demo-alquiler'
+        added, _ = store.ingest(demo_batch(operation), source=source)
+        st.session_state[f'demo_report-{operation}'] = f'Avisos nuevos: {added}. Miralos en «Mis alertas» de la web.'
         st.rerun()
     if f'demo_report-{operation}' in st.session_state:
         st.info(st.session_state[f'demo_report-{operation}'])
 
 
-def listings_form(sesion, listings):
+def listings_form(sesion):
     """Formulario de avisos vigentes de un catálogo autorizado."""
     operation = sesion.operation
+    listings = sesion.store.listings()
     with st.form(f'listings-import-{operation}'):
         catalog = st.text_input('Nombre del catálogo autorizado',
                                 value=listings[0]['source'] if listings else CATALOGS[operation])
@@ -79,10 +89,10 @@ def crimes_form(sesion):
         show_report('Mapa del Delito', st.session_state[f'crime_report-{operation}'])
 
 
-def mostrar(sesion, eleccion, searches):
+def mostrar(sesion):
     if sesion.demo:
-        demo_update(sesion, searches)
+        demo_update(sesion)
         return
-    st.subheader('3. Importá datos locales')
-    listings_form(sesion, eleccion.listings)
+    st.subheader('Importá datos locales')
+    listings_form(sesion)
     crimes_form(sesion)

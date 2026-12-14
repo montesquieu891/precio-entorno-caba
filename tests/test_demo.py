@@ -31,3 +31,18 @@ class DemoTests(unittest.TestCase):
         result = compare_neighborhoods(rows, 100000, 40, 2)
         self.assertEqual([(row['Barrio'], row['Coincidencias']) for row in result],
                          [('Caballito', 1), ('Almagro', 0)])
+
+    def test_the_demo_batch_enters_after_the_saved_searches(self):
+        """La web compara la entrada del aviso con la fecha de la búsqueda guardada en el navegador: sin fecha de
+        captura, el lote de la demo nunca aparecería en «Mis alertas»."""
+        from datetime import datetime, timezone
+        from precio_entorno.panel.importar import demo_batch
+        now = datetime(2026, 12, 14, 20, 30, 15, 123456, tzinfo=timezone.utc)
+        for operation in ('venta', 'alquiler'):
+            batch = demo_batch(operation, now)
+            self.assertTrue(batch)
+            self.assertEqual({item['captured_at'] for item in batch}, {'2026-12-14T20:30:15+00:00'})
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(Path(folder) / 'demo.sqlite3')
+            store.ingest(demo_batch('venta', now))
+            self.assertTrue(all(item['entered_at'] == '2026-12-14T20:30:15+00:00' for item in store.entries()))

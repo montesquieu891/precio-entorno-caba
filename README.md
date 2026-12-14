@@ -188,7 +188,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Abrir la dirección local que indique Streamlit. La primera carga crea la base en `data/local/demo.sqlite3` y agrega el lote inicial de avisos ficticios.
+Abrir la dirección local que indique Streamlit. La primera carga crea la base en `data/local/demo.sqlite3` y agrega el lote inicial de avisos ficticios. El panel solo carga datos: para comparar barrios y ver alertas, usar la interfaz web.
 
 ### Interfaz web
 

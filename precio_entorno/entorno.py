@@ -94,7 +94,6 @@ SOURCES = {
                  'Mapa Escolar del Ministerio de Educación'),
     'hospitales': ('poi', 'hospitales.geojson', None, 'Hospitales', 'Ministerio de Salud'),
 }
-SUBTE_COLORS = {'A': '#18CCCC', 'B': '#EB0909', 'C': '#233AA8', 'D': '#02A17A', 'E': '#AE3D97', 'H': '#FFD600'}
 GASTRONOMIA = ('restaurantes', 'cafes', 'bares')
 # Recreación: tipo de la app → nombre para el mapa. El orden es el de la ficha y la leyenda.
 RECREACION = {'cine': 'Cine', 'teatro': 'Teatro', 'museo': 'Museo', 'cultural': 'Centro cultural o galería'}
@@ -1062,37 +1061,6 @@ def load(folder):
     if (folder / 'ciclovias.geojson').exists():
         data['ciclovias'] = read(folder / 'ciclovias.geojson')
     return data
-
-
-def percent(value):
-    return None if value is None else round(value * 100)
-
-
-def comparison_columns(summary, preferences, level='primario'):
-    """Columnas descriptivas para la tabla de barrios. No combina capas en un puntaje."""
-    if summary is None:
-        return {}
-    row = {}
-    if 'Subte' in preferences:
-        row['Líneas de subte'] = ' · '.join(summary['subte_lineas']) or '—'
-        row['Estaciones de subte'] = summary['subte_estaciones']
-    if 'Plazas y parques' in preferences:
-        row['Plazas y parques'] = summary['verdes_cantidad']
-        row['Superficie verde (ha)'] = summary['verdes_ha']
-    if 'Escuelas' in preferences:
-        counts = summary['escuelas'].get(level, {})
-        row[f'Escuelas de nivel {level}'] = sum(counts.values())
-        row[f'De gestión estatal ({level})'] = counts.get('Estatal', 0)
-    if 'Salud' in preferences:
-        row['CeSAC'] = summary['cesac']
-        row['Hospitales'] = summary['hospitales']
-    if 'Ruido' in preferences:
-        for period, label in (('diurno', 'de día'), ('nocturno', 'de noche')):
-            row[f"Ruido ≥{LOUD_DBA[period]} dBA {label} (% de celdas relevadas)"] = percent(
-                summary['ruido'][period]['alto'])
-    if 'Riesgo hídrico' in preferences:
-        row['Superficie en área de riesgo hídrico (%)'] = percent(summary['riesgo_hidrico'])
-    return row
 
 
 def bbox_of(feature_collection, name, margin_m=800):

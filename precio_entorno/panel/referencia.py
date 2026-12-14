@@ -4,24 +4,29 @@ import pandas as pd
 import streamlit as st
 
 
+def miles(value):
+    """Número entero con punto de miles, como se escribe en la Argentina."""
+    return f'{value:,.0f}'.replace(',', '.')
+
+
 def evaluation_note(bundle):
-    """Métricas de prueba del modelo publicado."""
+    """Métricas del modelo publicado: validación cruzada anidada y, si la hay, la prueba hacia adelante."""
     evaluation = bundle['report']
     c1, c2, c3 = st.columns(3)
-    c1.metric('MAE de prueba (USD/m²)', f"{evaluation['modelo_prueba']['mae']:,.0f}")
-    c2.metric('MAE baseline (USD/m²)', f"{evaluation['baseline_prueba']['mae']:,.0f}")
-    c3.metric('Prueba dentro de ±20 %', f"{evaluation['dentro_20_pct_prueba']:.1%}")
-    st.caption(f"Modelo {bundle['version']} · {evaluation['prueba']} observaciones de prueba · "
-               f"Entrenado {evaluation['fecha_utc'][:10]}. Prueba histórica, sin validación temporal.")
-    if 'prueba_solo_campos_importador' in evaluation:
-        st.caption('Con los campos básicos del importador, sin enriquecimiento, el MAE de prueba es '
-                   f"{evaluation['prueba_solo_campos_importador']['mae']:,.0f} USD/m².")
+    c1.metric('MAE en validación cruzada (USD/m²)', miles(evaluation['mae_procedimiento_cv']))
+    c2.metric('MAE de referencia (USD/m²)', miles(evaluation['mae_referencia_cv']))
+    c3.metric('Dentro de ±20 %', f"{evaluation['dentro_20_pct_cv'] * 100:.1f} %".replace('.', ','))
+    st.caption(f"Modelo {bundle['version']} · {evaluation['protocolo']} · {miles(evaluation['avisos_ajuste'])} avisos · "
+               f"Entrenado {evaluation['fecha_utc'][:10]}.")
+    adelante = (evaluation.get('hacia_adelante') or {}).get('procedimiento')
+    if adelante:
+        st.caption(f"Prueba hacia adelante desde el {evaluation['hacia_adelante']['corte']}: MAE "
+                   f"{miles(adelante['mae'])} USD/m² en {miles(adelante['n'])} avisos.")
 
 
-def references(bundle, predict, eleccion):
+def references(bundle, predict, listings, neighborhood):
     """Referencias para los avisos en USD del barrio elegido, con descarga."""
-    candidates = [r for r in eleccion.listings
-                  if r['neighborhood'] == eleccion.neighborhood and r.get('currency') == 'USD']
+    candidates = [r for r in listings if r['neighborhood'] == neighborhood]
     if candidates:
         frame = pd.DataFrame(candidates)
         frame['agency'] = frame['id'].str.split(':').str[0]
@@ -35,7 +40,7 @@ def references(bundle, predict, eleccion):
                'Los delitos registrados se mantienen como contexto separado.')
 
 
-def mostrar(sesion, eleccion):
+def mostrar(sesion):
     """Solo con datos reales de venta: el modelo se entrenó con avisos de venta en USD."""
     if sesion.demo or sesion.operation != 'venta':
         return
@@ -45,9 +50,11 @@ def mostrar(sesion, eleccion):
     if not MODELO.exists():
         st.info('Todavía no se generó el modelo de referencia de publicación.')
         return
+    listings = [r for r in sesion.store.listings() if r.get('currency') == 'USD']
+    neighborhood = st.selectbox('Barrio', sorted({r['neighborhood'] for r in listings}), key='referencia-barrio')
     try:
         bundle = load()
         evaluation_note(bundle)
-        references(bundle, predict, eleccion)
+        references(bundle, predict, listings, neighborhood)
     except (OSError, ValueError, KeyError) as error:
         st.error(f'No se pudo generar la referencia: {error}')

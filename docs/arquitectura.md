@@ -179,7 +179,7 @@ Una flecha de A a B significa que A importa B. `badata_poi`, `store`, `matching`
 | `eda_avisos` | 253 | Informe exploratorio de la captura de venta | Captura de venta | `data/processed/avisos/` y figuras |
 | `modelo` | 356 | Pipeline del capstone: variables, partición por grupos, placebo, controles y puntos de interés | Avisos, delitos y POI | `data/processed/modelo*/` |
 | `radar` y `radar_clasificar` | 652 y 479 | Radar de tendencias barriales: recolecta notas de Clarín, LA NACION y TN por feed, sitemap o sección pública, las clasifica por barrio, tema y aperturas, y arma el boletín de `/api/radar`. Ver [radar.md](radar.md). | Feeds y notas de los medios | `data/local/radar/` |
-| `app.py` | 304 | Interfaz: operación, modo, preferencias, comparación, mapa del entorno, contexto de delitos, búsquedas, alertas e importación | Las cuatro bases SQLite | Las cuatro bases SQLite |
+| `app.py` y `panel/` | 18 (más `panel/`) | Panel de carga: operación, modo, importación de avisos y delitos, lote nuevo de la demo y referencia de precio del modelo | Las cuatro bases SQLite | Las cuatro bases SQLite |
 
 ## 5. Base de datos
 
@@ -488,16 +488,15 @@ El `id` es aleatorio (`secrets.token_urlsafe`): identifica la búsqueda ante el 
 
 ## 10. App
 
-`python -m streamlit run app.py`. La app elige la base según dos preguntas y sigue el flujo del producto: preferencias → comparación de barrios → búsqueda guardada → alerta.
+`python -m streamlit run app.py`. El panel elige la base según dos preguntas y solo carga datos. El flujo del producto (preferencias → comparación de barrios → búsqueda guardada → alerta) está en la interfaz web.
 
 | Bloque | Qué hace | Módulos |
 | --- | --- | --- |
 | ¿Qué querés hacer? | Comprar o Alquilar: cambia de base y de catálogo | `inmobiliarias.CATALOGS` |
 | Datos de trabajo | Demo ficticia o Datos reales, nunca mezclados | `store` |
-| 1. Qué estás buscando | Presupuesto, superficie mínima, ambientes y, en alquiler, la moneda. ¿Qué te importa del entorno? elige las columnas y las capas. | `mapa.PREFERENCES` |
-| 2. Compará barrios | Barrios con más opciones y su precio mediano, columnas de entorno elegidas, mapa del barrio con capas activables y contexto de delitos registrados con período y unidad geográfica | `matching`, `entorno`, `mapa`, `store.crime_summary` |
-| Guardar búsqueda y alertas | Guarda la búsqueda y lista las alertas, con moneda y expensas | `store` |
-| 3. Importá datos / Probá la actualización | Carga archivos autorizados y el CSV de delitos, o simula avisos nuevos en la demo | `importing` |
+| Importá datos locales | Datos reales: carga avisos de un catálogo autorizado y el CSV del Mapa del Delito | `importing` |
+| Probá la actualización | Demo: importa el lote nuevo ficticio con la hora como fecha de captura. Las alertas que encajan se ven en «Mis alertas» de la web | `panel.importar.demo_batch` |
+| Referencia de precio publicado | Datos reales de venta: métricas del modelo y referencias del barrio elegido, con descarga CSV | `actores.analytics.src.inferencia` |
 
 ## 11. Configuración y secretos
 

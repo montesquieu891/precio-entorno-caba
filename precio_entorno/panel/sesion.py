@@ -30,8 +30,7 @@ def seed_demo(store, operation):
         store.seed(FIXTURES['initial'])
     else:
         store.ingest(demo_rentals(FIXTURES['alquiler']['initial']), source='demo-alquiler')
-    st.caption('Los avisos y los delitos de la demo son ficticios. Las capas del mapa y las columnas de entorno '
-               'son datos abiertos reales de Buenos Aires Data.')
+    st.caption('Los avisos y los delitos de la demo son ficticios.')
 
 
 def abrir():
@@ -52,7 +51,6 @@ def abrir():
         seed_demo(store, operation)
     else:
         st.caption('Datos reales · Catálogo autorizado y Mapa del Delito de CABA, cargados desde archivos locales.')
-    st.write('Compará barrios según tu presupuesto y guardá una búsqueda para ver nuevos avisos que encajen.'
-             if operation == 'venta' else
-             'Compará barrios según tu presupuesto mensual y guardá una búsqueda para ver nuevos alquileres que encajen.')
+    st.write('Este panel carga datos. Para comparar barrios, guardar búsquedas y ver alertas, usá la web '
+             '(`python -m precio_entorno.api`, en http://127.0.0.1:8000).')
     return Sesion(goal, mode, operation, demo, store)

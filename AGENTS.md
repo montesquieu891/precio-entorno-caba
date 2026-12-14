@@ -9,5 +9,5 @@
 - Verificar con `python -m unittest discover -s tests -v` y `node --test tests/*.cjs`. GitHub Actions corre las dos en cada PR (`.github/workflows/pruebas.yml`).
 - Python 3.13. Las dependencias directas van en `requirements.in`; `requirements.txt` fija todas las versiones (scikit-learn 1.7.2, igual que los Actores) y se regenera con `uv pip compile` (comando en `requirements.in`).
 - La interfaz web arranca con `python -m precio_entorno.api` y se abre en http://127.0.0.1:8000. Necesita las capas de `data/processed/entorno/`, que se generan con `python -m precio_entorno.entorno`.
-- La app de Streamlit, para importar datos y probar la actualización, arranca con `python -m streamlit run app.py`.
+- La app de Streamlit arranca con `python -m streamlit run app.py` y solo carga datos: avisos de un catálogo autorizado, el CSV del Mapa del Delito y el lote nuevo de la demo. Con datos reales de venta muestra también la referencia de precio del modelo. Comparar barrios, guardar búsquedas y ver alertas es de la interfaz web: la actualización de la demo se comprueba en «Mis alertas» de la web.
 - El radar de tendencias barriales se recolecta con `python -m precio_entorno.radar` (lunes 9:00 por la tarea de Windows). Es una capa editorial: no mezclar sus conteos con avisos, delitos ni datos ficticios, y no guardar el texto de las notas.

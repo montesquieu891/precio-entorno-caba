@@ -138,18 +138,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual((report.added, report.duplicates, report.discarded), (5, 1, 1))
         self.assertEqual(report.missing['franja'], 1)
         self.assertEqual(report.missing['barrio'], 1)
-        self.assertEqual(self.store.crime_summary('Villa General Mitre', '2024-02')[0]['count'], 1)
         file, periods = self.store.crime_periods()
         self.assertEqual(file['filename'], fixture.name)
         self.assertEqual(periods, ['2024-02', '2024-01'])
-        self.assertEqual(self.store.crime_summary('Caballito', '2024-01'),
-                         [{'kind': 'Robo', 'hour': 0, 'count': 5}])
-        self.assertEqual(self.store.crime_summary('Almagro', '2024-01')[0]['count'], 0)
-        self.assertEqual(self.store.crime_summary('Almagro', '2024-02'), [])
-        self.assertIsNone(self.store.crime_summary('Caballito', '2024-02')[0]['hour'])
         repeat = import_crimes(self.store, *args)
         self.assertEqual((repeat.added, repeat.duplicates), (0, 6))
-        self.assertEqual(self.store.crime_summary('Caballito', '2024-01')[0]['count'], 5)
+        # Otro archivo reemplaza al anterior: el contexto es siempre el último CSV cargado.
         self.assertEqual(import_crimes(self.store, args[0].replace(b'Robo', b'Lesiones'), 'otra.csv').added, 5)
-        self.assertEqual(self.store.crime_summary('Caballito', '2024-01')[0]['kind'], 'Lesiones')
+        self.assertEqual(self.store.crime_periods()[0]['filename'], 'otra.csv')
 

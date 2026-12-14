@@ -346,14 +346,6 @@ class Store:
             """)
             return dict(file) if file else None, [row['period'] for row in periods]
 
-    def crime_summary(self, neighborhood, period):
-        with closing(self.connect()) as db:
-            return [dict(row) for row in db.execute("""
-                SELECT kind, hour, SUM(count) AS count FROM crimes
-                WHERE neighborhood = ? AND substr(event_date, 1, 7) = ?
-                GROUP BY kind, hour ORDER BY kind, hour
-            """, (neighborhood, period))]
-
 
 def _moment(text):
     moment = datetime.fromisoformat(text)
