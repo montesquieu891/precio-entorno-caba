@@ -84,6 +84,21 @@ Desglosado por tipo de unidad:
 
 La alerta conformal sigue calibrada en avisos nuevos: marca con p < 0,05 al 3,7 % [2,0 %; 6,8 %] (esperado: 5 %).
 
+**Actualización del 14/12/2026: con los avisos nuevos de Zonaprop.** Hasta esta fecha, la prueba no veía ningún aviso
+nuevo de Zonaprop: todos contaban como importados. Con las lecturas de recientes del 6 y 7 de diciembre contadas como
+avisos nuevos ([datos](datos.md)), la misma prueba mide con 1.067 avisos en vez de 267:
+
+| | MAE | IC 95 % | Sesgo mediano |
+|---|---|---|---|
+| Procedimiento | 434,5 | 379,2–503,9 | −46,6 |
+| Comparables | 629,4 | | |
+| ΔMAE | −194,9 | −234,8; −156,7 | |
+
+- La brecha entre la CV (404) y los avisos nuevos (588) era sobre todo de la muestra chica: con 1.067 avisos queda en 434.
+- Zonaprop, 748 avisos: MAE 382,9 y sesgo −19. Century21, 297: MAE 577,2 y sesgo −187.
+- Los emprendimientos (224 avisos) siguen subestimados: MAE 586,2 y sesgo −282.
+- Alerta: p < 0,05 en el 4,3 % [3,2 %; 5,7 %] de los avisos nuevos. Rango P10–P90: 9,2 % por debajo y 9,5 % por encima.
+
 ### 3.3 ¿Mejor que la v1?
 
 La CV de la v1 (379,5) no se puede comparar con la de la v2 (404,3), porque las particiones son distintas. La partición

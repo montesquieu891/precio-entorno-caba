@@ -25,52 +25,53 @@
 
 ## Datos
 
-- 7.834 avisos y 6.124 grupos (copias del mismo inmueble y unidades del mismo edificio). Ventana de 180 días hasta el 07/12/2026; primera vista por mes: 11/2026 4.516, 12/2026 3.318.
-- Fuentes: zonaprop 3.358, century21 3.117, remax 917, migliorisi 424, clarin 18.
-- Origen: stock 3.630, importacion 3.376, incremental 828 («incremental» = nuevo en el mercado).
+- 7.887 avisos y 6.166 grupos (copias del mismo inmueble y unidades del mismo edificio). Ventana de 180 días hasta el 13/12/2026; primera vista por mes: 11/2026 4.516, 12/2026 3.371.
+- Fuentes: zonaprop 3.358, century21 3.168, remax 917, migliorisi 426, clarin 18.
+- Origen: stock 5.902, incremental 1.967, importacion 18 («incremental» = nuevo en el mercado).
 
 Más detalle en la [tarjeta de datos](datos.md).
 
 ## Desempeño: CV anidada agrupada por edificio
 
-7.834 avisos en 6.124 grupos. La familia y los hiperparámetros se eligen en el pliegue interno: el MAE mide el procedimiento que se publica.
+7.887 avisos en 6.166 grupos. La familia y los hiperparámetros se eligen en el pliegue interno: el MAE mide el procedimiento que se publica.
 
 | | n | MAE | IC 95 % | MdAPE | ±20 % | Sesgo mediano | ΔMAE contra comparables [IC 95 %] |
 |---|---|---|---|---|---|---|---|
-| Mediana de comparables | 7.834 | 636,1 | 614,3–659,9 | 18,1 % | 54 % | −4,0 | — |
-| Ridge (log) | 7.834 | 497,9 | 482,6–514,9 | 14,1 % | 65 % | 17,7 | −138,2 [−153,0; −123,7] |
-| HGB (USD/m², pérdida absoluta) | 7.834 | 424,5 | 408,8–441,6 | 11,7 % | 72 % | 1,7 | −211,6 [−225,7; −198,1] |
-| HGB (log) | 7.834 | 404,3 | 390,7–419,5 | 11,4 % | 74 % | −17,4 | −231,7 [−247,5; −216,2] |
-| LightGBM (log) | 7.834 | 404,7 | 390,2–420,6 | 11,3 % | 74 % | −18,9 | −231,4 [−248,1; −217,0] |
-| Procedimiento publicado | 7.834 | 404,3 | 390,7–419,5 | 11,4 % | 74 % | −17,4 | −231,7 [−247,5; −216,2] |
-| Procedimiento · solo campos básicos | 7.834 | 561,9 | 544,3–582,3 | 16,0 % | 60 % | −7,1 | −74,1 [−85,8; −63,3] |
-| Procedimiento · básicos + entorno | 7.834 | 504,2 | 488,6–522,1 | 14,6 % | 64 % | −64,4 | −131,9 [−146,1; −118,2] |
+| Mediana de comparables | 7.887 | 633,9 | 613,5–657,4 | 18,3 % | 54 % | 0,0 | — |
+| Ridge (log) | 7.887 | 498,2 | 483,4–514,9 | 14,2 % | 65 % | 11,0 | −135,7 [−149,9; −122,0] |
+| HGB (USD/m², pérdida absoluta) | 7.887 | 426,7 | 410,5–443,9 | 11,7 % | 72 % | −1,1 | −207,2 [−219,9; −194,6] |
+| HGB (log) | 7.887 | 404,2 | 388,9–420,2 | 11,3 % | 74 % | −20,7 | −229,7 [−245,3; −215,6] |
+| LightGBM (log) | 7.887 | 406,0 | 390,6–422,9 | 11,4 % | 74 % | −17,3 | −227,9 [−244,5; −212,7] |
+| Procedimiento publicado | 7.887 | 404,2 | 388,9–420,2 | 11,3 % | 74 % | −20,7 | −229,7 [−245,3; −215,6] |
+| Procedimiento · solo campos básicos | 7.887 | 564,0 | 547,1–584,3 | 16,0 % | 59 % | −6,9 | −69,9 [−81,4; −59,3] |
+| Procedimiento · básicos + entorno | 7.887 | 506,2 | 490,2–523,8 | 14,7 % | 64 % | −67,1 | −127,7 [−141,5; −115,5] |
 
 ## Prueba hacia adelante (confirmatoria)
 
-Entrena con 4.360 avisos vistos antes del 29/11/2026 y se mide con 267 avisos nuevos en el mercado desde esa fecha, sin los que ya estaban en el entrenamiento con otro id.
+Entrena con 4.360 avisos vistos antes del 29/11/2026 y se mide con 1.067 avisos nuevos en el mercado desde esa fecha, sin los que ya estaban en el entrenamiento con otro id.
 
 | | n | MAE | IC 95 % | MdAPE | ±20 % | Sesgo mediano | ΔMAE contra comparables [IC 95 %] |
 |---|---|---|---|---|---|---|---|
-| Mediana de comparables | 267 | 772,6 | 593,1–920,1 | 21,6 % | 45 % | −382,7 | — |
-| Procedimiento publicado | 267 | 588,4 | 419,6–773,2 | 14,5 % | 65 % | −210,4 | −184,1 [−293,1; −73,6] |
+| Mediana de comparables | 1.067 | 629,4 | 565,8–693,0 | 19,2 % | 52 % | −76,8 | — |
+| Procedimiento publicado | 1.067 | 434,5 | 379,2–503,9 | 11,9 % | 72 % | −46,6 | −194,9 [−234,8; −156,7] |
 
-Sesgo mediano = estimación − precio publicado: −210,4 USD/m² (subestima los avisos nuevos).
+Sesgo mediano = estimación − precio publicado: −46,6 USD/m² (subestima los avisos nuevos).
 
 **Por fuente**
 
 | | n | MAE | IC 95 % | MdAPE | ±20 % | Sesgo mediano | ΔMAE contra comparables [IC 95 %] |
 |---|---|---|---|---|---|---|---|
-| century21 | 247 | 616,4 | 439,1–801,7 | 15,2 % | 64 % | −258,8 | — |
-| migliorisi | 20 | 243,4 | 159,3–348,1 | 7,8 % | 85 % | −2,5 | — |
+| zonaprop | 748 | 382,9 | 346,4–421,2 | 11,2 % | 75 % | −19,0 | — |
+| century21 | 297 | 577,2 | 412,6–741,7 | 14,5 % | 66 % | −187,2 | — |
+| migliorisi | 22 | 262,8 | 172,8–368,4 | 7,8 % | 82 % | −23,1 | — |
 
 **Por tipo de unidad**
 
 | | n | MAE | IC 95 % | MdAPE | ±20 % | Sesgo mediano | ΔMAE contra comparables [IC 95 %] |
 |---|---|---|---|---|---|---|---|
-| unidad suelta | 119 | 458,6 | 349,9–620,0 | 12,6 % | 73 % | −37,1 | — |
-| emprendimiento (3+ avisos en el edificio) | 99 | 872,9 | 492,2–1.185,7 | 20,2 % | 48 % | −736,2 | — |
-| sin pin exacto | 49 | 329,1 | 249,3–409,9 | 10,4 % | 80 % | 70,2 | — |
+| unidad suelta | 778 | 396,9 | 357,7–440,0 | 11,5 % | 74 % | −1,7 | — |
+| emprendimiento (3+ avisos en el edificio) | 224 | 586,2 | 387,7–785,0 | 15,1 % | 64 % | −282,0 | — |
+| sin pin exacto | 65 | 361,4 | 281,3–448,0 | 11,1 % | 77 % | 60,9 | — |
 
 ## Rango P10–P90 (regresión cuantílica conformalizada)
 
@@ -78,10 +79,10 @@ Cada cola debería dejar afuera el 10 % de los avisos. Calibración elegida: `cv
 
 | Avisos nuevos | n | Por debajo [IC 95 %] | Por encima [IC 95 %] | Ancho relativo mediano |
 |---|---|---|---|---|
-| todos | 267 | 5,6 % [3,4–9,1] | 12,4 % [8,9–16,8] | 50 % |
-| emprendimiento (3+ avisos en el edificio) | 99 | 0,0 % [0,0–3,7] | 23,2 % [16,0–32,5] | 49 % |
-| sin pin exacto | 49 | 6,1 % [2,1–16,5] | 6,1 % [2,1–16,5] | 47 % |
-| unidad suelta | 119 | 10,1 % [5,9–16,8] | 5,9 % [2,9–11,6] | 54 % |
+| todos | 1.067 | 9,2 % [7,6–11,1] | 9,5 % [7,9–11,4] | 50 % |
+| emprendimiento (3+ avisos en el edificio) | 224 | 6,2 % [3,8–10,2] | 14,3 % [10,3–19,5] | 50 % |
+| sin pin exacto | 65 | 9,2 % [4,3–18,7] | 7,7 % [3,3–16,8] | 47 % |
+| unidad suelta | 778 | 10,0 % [8,1–12,3] | 8,2 % [6,5–10,4] | 51 % |
 
 El rango se muestra solo para los tipos de unidad que cubrieron bien: sin pin exacto, unidad suelta.
 
@@ -89,8 +90,8 @@ El rango se muestra solo para los tipos de unidad que cubrieron bien: sin pin ex
 
 | Umbral | Proporción en avisos nuevos [IC 95 %] | Esperado | ¿Anticonservadora? |
 |---|---|---|---|
-| p < 0,05 | 3,7 % [2,0–6,8] | 5 % | no |
-| p < 0,10 | 7,5 % [4,9–11,3] | 10 % | no |
+| p < 0,05 | 4,3 % [3,2–5,7] | 5 % | no |
+| p < 0,10 | 8,5 % [7,0–10,4] | 10 % | no |
 
 ## Limitaciones
 

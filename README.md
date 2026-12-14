@@ -149,10 +149,10 @@ Además, `RESUMEN_INFERENCIA` trae los conteos por lectura y el error que aplica
 
 | Modelo | CV anidada agrupada: MAE [IC 95 %] | Contra la mediana de comparables | Avisos nuevos en el mercado: MAE (n) | ΔMAE hacia adelante [IC 95 %] |
 | --- | ---: | ---: | ---: | ---: |
-| [Venta](docs/tarjetas/modelo-venta.md), USD/m² | 404,3 [390,7–419,5] · MdAPE 11,4 % | 636,1 → 404,3 (−36 %) | 588,4 (267, desde el 29/11) | −184,1 [−293,1; −73,6] |
-| [Alquiler](docs/tarjetas/modelo-alquiler.md), ARS/m² por mes | 3.493,9 [3.340,8–3.642,1] · MdAPE 11,6 % | 4.562,9 → 3.493,9 (−23 %) | 4.078,8 (321, desde el 07/12) | −1.172,3 [−1.540,5; −813,5] |
+| [Venta](docs/tarjetas/modelo-venta.md), USD/m² | 404,2 [388,9–420,2] · MdAPE 11,3 % | 633,9 → 404,2 (−36 %) | 434,5 (1.067, desde el 29/11) | −194,9 [−234,8; −156,7] |
+| [Alquiler](docs/tarjetas/modelo-alquiler.md), ARS/m² por mes | 3.909,7 [3.769,6–4.068,2] · MdAPE 11,5 % | 5.445,9 → 3.909,7 (−28 %) | 3.590,1 (974, desde el 29/11) | −1.114,0 [−1.333,0; −911,2] |
 
-El rango P10–P90 deja afuera, en avisos nuevos, el 5,6 % por debajo y el 12,4 % por encima en venta, y el 7,5 % y el 6,9 % en alquiler (lo nominal es 10 % por cola). El [emparejador de duplicados](docs/tarjetas/emparejador.md) tiene una precisión de 0,967 [0,883–1,000]. El [índice por barrio](docs/tarjetas/indice-barrios.md) compara la misma unidad estándar en los 48 barrios, con su IC. El [notebook de reproducción](notebooks/reproduccion.ipynb) rehace todo desde las bases y compara las cifras.
+El rango P10–P90 deja afuera, en avisos nuevos, el 9,2 % por debajo y el 9,5 % por encima en venta, y el 11,4 % y el 10,9 % en alquiler (lo nominal es 10 % por cola). Desde el 14/12, los avisos nuevos incluyen los de Zonaprop: antes la prueba hacia adelante no veía ninguno, y medía con 267 avisos en venta y 53 en alquiler ([datos](docs/datos.md)). En alquiler, el 6,9 % [5,5–8,6 %] de los avisos nuevos tiene p ≤ 0,05 cuando lo prometido es 5 %: la alerta de alquiler da más falsas gangas que las que anuncia. El [emparejador de duplicados](docs/tarjetas/emparejador.md) tiene una precisión de 0,967 [0,883–1,000]. El [índice por barrio](docs/tarjetas/indice-barrios.md) compara la misma unidad estándar en los 48 barrios, con su IC. El [notebook de reproducción](notebooks/reproduccion.ipynb) rehace todo desde las bases y compara las cifras.
 
 **De negocio (definidas, todavía no medidas).**
 

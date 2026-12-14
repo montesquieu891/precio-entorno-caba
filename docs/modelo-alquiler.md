@@ -94,6 +94,18 @@ Entrena con 4.384 avisos vistos antes del 7/12 y prueba con 321 avisos nuevos en
 - **Pendiente:** con varios meses de datos, evaluar el objetivo deflactado por IPC, o una tendencia temporal, con la
   misma prueba hacia adelante.
 
+**Actualización del 14/12/2026: con los avisos nuevos de Zonaprop.** Los 321 avisos «nuevos» de arriba incluían stock
+viejo mal marcado (corregido el 13/12), y ninguno de Zonaprop. Con las lecturas de recientes del 18/11 y del 6 y 7 de
+diciembre contadas como avisos nuevos ([datos](datos.md)), la prueba entrena con 4.248 avisos vistos antes del 29/11 y
+mide con 974 avisos nuevos:
+
+- Procedimiento: MAE 3.590,1 [3.261,1; 4.001,3]. Comparables: 4.704,1. **ΔMAE −1.114 [−1.333; −911].** Sesgo mediano −68.
+- Por fuente: Zonaprop (803) 3.535 y sesgo −120; Century21 (89) 4.071; Mob (82) 3.606 y sesgo +576.
+- Rango P10–P90: 11,4 % por debajo y 10,9 % por encima.
+- **La alerta no está calibrada:** el 6,9 % [5,5 %; 8,6 %] de los avisos nuevos tiene p < 0,05, contra el 5 % prometido.
+  Con 53 avisos esto no se veía. La alerta de alquiler da más falsas gangas que las que anuncia, y hay que corregirla
+  antes de confiar en ella.
+
 ## 5. Rango P10–P90 y lectura
 
 - **Rango.** Con la calibración `cv`, cada cola quedó dentro de ±5 puntos de lo nominal en avisos nuevos. Por debajo

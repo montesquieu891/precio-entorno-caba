@@ -11,10 +11,10 @@
 
 ## Venta (7.834 avisos)
 
-- 7.834 avisos y 6.124 grupos (copias del mismo inmueble y unidades del mismo edificio). Ventana de 180 días hasta el 07/12/2026; primera vista por mes: 11/2026 4.516, 12/2026 3.318.
-- Fuentes: zonaprop 3.358, century21 3.117, remax 917, migliorisi 424, clarin 18.
-- Origen: stock 3.630, importacion 3.376, incremental 828 («incremental» = nuevo en el mercado).
-- Errores de carga fuera del ajuste: 242 (cubierta < 50 % de la total: 159; menos de 12 m² cubiertos por ambiente: 10; precio < USD 25.000: 59; cubierta > 2,5 veces la mediana de su barrio y ambientes: 16; USD/m² en el 1 % más bajo del barrio (solo revisar): 92). Un aviso puede cumplir más de una regla.
+- 7.887 avisos y 6.166 grupos (copias del mismo inmueble y unidades del mismo edificio). Ventana de 180 días hasta el 13/12/2026; primera vista por mes: 11/2026 4.516, 12/2026 3.371.
+- Fuentes: zonaprop 3.358, century21 3.168, remax 917, migliorisi 426, clarin 18.
+- Origen: stock 5.902, incremental 1.967, importacion 18 («incremental» = nuevo en el mercado).
+- Errores de carga fuera del ajuste: 242 (cubierta < 50 % de la total: 159; menos de 12 m² cubiertos por ambiente: 10; precio < mínimo de la operación (USD 25.000 en venta; ARS 100.000 por mes en alquiler): 59; cubierta > 2,5 veces la mediana de su barrio y ambientes: 16; precio por m² en el 1 % más bajo del barrio (solo revisar): 93). Un aviso puede cumplir más de una regla.
 - Reglas duras que fallan: ninguna. Reglas blandas: total_menor_cubierta 0, precio_m2_fuera_de_rango 0, pin_fuera_del_barrio 190, pin_impreciso 406, pin_compartido 1292.
 
 **Faltantes por fuente (%)**
@@ -39,11 +39,11 @@
 
 ## Alquiler (5.680 avisos)
 
-- 5.680 avisos y 4.487 grupos (copias del mismo inmueble y unidades del mismo edificio). Ventana de 180 días hasta el 07/12/2026; primera vista por mes: 11/2026 4.305, 12/2026 1.375.
-- Fuentes: zonaprop 3.812, mob 1.316, century21 468, migliorisi 59, remax 25.
-- Origen: importacion 4.091, incremental 984, stock 605 («incremental» = nuevo en el mercado).
-- Moneda publicada: ARS 4.605, USD 1.075.
-- Errores de carga fuera del ajuste: 78 (cubierta < 50 % de la total: 37; menos de 12 m² cubiertos por ambiente: 13; precio < mínimo de la operación (USD 25.000 en venta; ARS 100.000 por mes en alquiler): 2; cubierta > 2,5 veces la mediana de su barrio y ambientes: 27; precio por m² en el 1 % más bajo del barrio (solo revisar): 77). Un aviso puede cumplir más de una regla.
+- 16.863 avisos y 11.086 grupos (copias del mismo inmueble y unidades del mismo edificio). Ventana de 180 días hasta el 13/12/2026; primera vista por mes: 11/2026 4.305, 12/2026 12.558.
+- Fuentes: zonaprop 14.845, mob 1.432, century21 501, migliorisi 60, remax 25.
+- Origen: stock 14.495, incremental 2.093, importacion 275 («incremental» = nuevo en el mercado).
+- Moneda publicada: ARS 12.869, USD 3.994.
+- Errores de carga fuera del ajuste: 179 (cubierta < 50 % de la total: 96; menos de 12 m² cubiertos por ambiente: 25; precio < mínimo de la operación (USD 25.000 en venta; ARS 100.000 por mes en alquiler): 3; cubierta > 2,5 veces la mediana de su barrio y ambientes: 59; precio por m² en el 1 % más bajo del barrio (solo revisar): 187). Un aviso puede cumplir más de una regla.
 - Reglas duras que fallan: ninguna. Reglas blandas: total_menor_cubierta 0, precio_m2_fuera_de_rango 0, pin_fuera_del_barrio 131, pin_impreciso 30, pin_compartido 144.
 
 **Faltantes por fuente (%)**

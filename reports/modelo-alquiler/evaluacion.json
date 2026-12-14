@@ -1,5 +1,5 @@
 {
-  "generado_utc": "2026-12-12T13:46:26+00:00",
+  "generado_utc": "2026-12-14T07:32:30+00:00",
   "operacion": "alquiler",
   "unidad": "ARS/m² por mes",
   "sklearn": "1.7.2",
@@ -10,9 +10,9 @@
   ],
   "datos": {
     "archivo": "dataset_modelo.csv",
-    "avisos": 5680,
-    "grupos": 4487,
-    "errores_de_carga_fuera_del_ajuste": 78
+    "avisos": 16863,
+    "grupos": 11086,
+    "errores_de_carga_fuera_del_ajuste": 179
   },
   "variables_numericas": [
     "covered_area",
@@ -48,1158 +48,1182 @@
     "modelos": {
       "Mediana de comparables": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 4562.9,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 5445.9,
           "mae_ic95": [
-            4368.2,
-            4745.2
+            5240.1,
+            5668.5
           ],
-          "mdape_pct": 15.8,
-          "sesgo_mediano": 0.0,
-          "dentro_20_pct": 0.607
+          "mdape_pct": 16.5,
+          "sesgo_mediano": -2.2,
+          "dentro_20_pct": 0.583
         },
         "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 4449.0,
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 5364.7,
           "mae_ic95": [
-            4294.1,
-            4618.9
+            5184.5,
+            5575.8
           ],
-          "mdape_pct": 15.6,
-          "sesgo_mediano": 64.5,
-          "dentro_20_pct": 0.611
+          "mdape_pct": 16.4,
+          "sesgo_mediano": 0.0,
+          "dentro_20_pct": 0.585
         }
       },
       "Ridge (log)": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3709.7,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 4326.3,
           "mae_ic95": [
-            3559.5,
-            3854.0
+            4162.9,
+            4515.9
           ],
-          "mdape_pct": 12.5,
-          "sesgo_mediano": 28.4,
-          "dentro_20_pct": 0.7
+          "mdape_pct": 12.7,
+          "sesgo_mediano": 46.4,
+          "dentro_20_pct": 0.69
         },
         "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3622.6,
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 4261.1,
           "mae_ic95": [
-            3492.7,
-            3753.5
+            4098.3,
+            4458.5
           ],
-          "mdape_pct": 12.4,
-          "sesgo_mediano": 38.8,
-          "dentro_20_pct": 0.704
+          "mdape_pct": 12.6,
+          "sesgo_mediano": 53.7,
+          "dentro_20_pct": 0.693
         },
         "vs_referencia": {
-          "delta_mae": -853.2,
+          "delta_mae": -1119.5,
           "ic95": [
-            -957.5,
-            -758.1
+            -1222.8,
+            -1031.4
           ]
         },
         "vs_procedimiento": {
-          "delta_mae": 215.8,
+          "delta_mae": 416.7,
           "ic95": [
-            160.5,
-            269.8
+            354.7,
+            484.1
           ]
         }
       },
       "HGB (USD/m², pérdida absoluta)": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3503.4,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 3992.3,
           "mae_ic95": [
-            3347.9,
-            3645.6
+            3837.5,
+            4170.9
           ],
           "mdape_pct": 11.7,
-          "sesgo_mediano": 50.2,
-          "dentro_20_pct": 0.731
+          "sesgo_mediano": 21.7,
+          "dentro_20_pct": 0.732
         },
         "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3418.0,
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 3935.6,
           "mae_ic95": [
-            3286.6,
-            3546.8
+            3794.7,
+            4112.2
           ],
           "mdape_pct": 11.6,
-          "sesgo_mediano": 58.0,
+          "sesgo_mediano": 31.3,
           "dentro_20_pct": 0.734
         },
         "vs_referencia": {
-          "delta_mae": -1059.5,
+          "delta_mae": -1453.5,
           "ic95": [
-            -1151.6,
-            -966.7
+            -1557.9,
+            -1354.5
           ]
         },
         "vs_procedimiento": {
-          "delta_mae": 9.6,
+          "delta_mae": 82.7,
           "ic95": [
-            -9.1,
-            26.6
+            44.8,
+            122.4
           ]
         }
       },
       "HGB (log)": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3490.8,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 3909.7,
           "mae_ic95": [
-            3344.0,
-            3627.2
+            3769.6,
+            4068.2
           ],
           "mdape_pct": 11.5,
-          "sesgo_mediano": 95.1,
-          "dentro_20_pct": 0.732
+          "sesgo_mediano": 86.7,
+          "dentro_20_pct": 0.734
         },
         "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3407.9,
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 3859.4,
           "mae_ic95": [
-            3282.7,
-            3537.9
+            3730.7,
+            4025.0
           ],
-          "mdape_pct": 11.5,
-          "sesgo_mediano": 106.4,
-          "dentro_20_pct": 0.735
+          "mdape_pct": 11.4,
+          "sesgo_mediano": 95.8,
+          "dentro_20_pct": 0.736
         },
         "vs_referencia": {
-          "delta_mae": -1072.2,
+          "delta_mae": -1536.2,
           "ic95": [
-            -1174.2,
-            -965.9
+            -1652.4,
+            -1427.8
           ]
         },
         "vs_procedimiento": {
-          "delta_mae": -3.1,
+          "delta_mae": 0.0,
           "ic95": [
-            -37.2,
-            32.9
+            0.0,
+            0.0
           ]
         }
       },
       "LightGBM (log)": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3486.9,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 3926.9,
           "mae_ic95": [
-            3337.3,
-            3624.2
-          ],
-          "mdape_pct": 11.7,
-          "sesgo_mediano": 108.3,
-          "dentro_20_pct": 0.736
-        },
-        "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3405.0,
-          "mae_ic95": [
-            3281.0,
-            3530.1
+            3794.5,
+            4076.2
           ],
           "mdape_pct": 11.6,
-          "sesgo_mediano": 114.2,
-          "dentro_20_pct": 0.739
+          "sesgo_mediano": 102.9,
+          "dentro_20_pct": 0.731
+        },
+        "sin_errores_de_carga": {
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 3874.3,
+          "mae_ic95": [
+            3745.5,
+            4028.0
+          ],
+          "mdape_pct": 11.6,
+          "sesgo_mediano": 111.2,
+          "dentro_20_pct": 0.733
         },
         "vs_referencia": {
-          "delta_mae": -1076.0,
+          "delta_mae": -1519.0,
           "ic95": [
-            -1190.2,
-            -968.6
+            -1638.2,
+            -1407.3
           ]
         },
         "vs_procedimiento": {
-          "delta_mae": -7.0,
+          "delta_mae": 17.2,
           "ic95": [
-            -50.0,
-            35.4
+            -13.8,
+            46.5
           ]
         }
       },
       "Procedimiento publicado": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3493.9,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 3909.7,
           "mae_ic95": [
-            3340.8,
-            3642.1
-          ],
-          "mdape_pct": 11.6,
-          "sesgo_mediano": 57.0,
-          "dentro_20_pct": 0.733
-        },
-        "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3407.4,
-          "mae_ic95": [
-            3278.7,
-            3536.6
+            3769.6,
+            4068.2
           ],
           "mdape_pct": 11.5,
-          "sesgo_mediano": 58.6,
+          "sesgo_mediano": 86.7,
+          "dentro_20_pct": 0.734
+        },
+        "sin_errores_de_carga": {
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 3859.4,
+          "mae_ic95": [
+            3730.7,
+            4025.0
+          ],
+          "mdape_pct": 11.4,
+          "sesgo_mediano": 95.8,
           "dentro_20_pct": 0.736
         },
         "vs_referencia": {
-          "delta_mae": -1069.0,
+          "delta_mae": -1536.2,
           "ic95": [
-            -1164.6,
-            -972.5
+            -1652.4,
+            -1427.8
           ]
         }
       },
       "Procedimiento · solo campos básicos": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3797.9,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 4491.8,
           "mae_ic95": [
-            3636.5,
-            3956.8
+            4336.2,
+            4673.5
           ],
-          "mdape_pct": 12.6,
-          "sesgo_mediano": 60.8,
-          "dentro_20_pct": 0.688
+          "mdape_pct": 13.7,
+          "sesgo_mediano": 456.6,
+          "dentro_20_pct": 0.663
         },
         "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3707.2,
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 4438.3,
           "mae_ic95": [
-            3562.8,
-            3853.5
+            4288.5,
+            4623.6
           ],
-          "mdape_pct": 12.5,
-          "sesgo_mediano": 64.0,
-          "dentro_20_pct": 0.69
+          "mdape_pct": 13.7,
+          "sesgo_mediano": 465.8,
+          "dentro_20_pct": 0.665
         },
         "vs_referencia": {
-          "delta_mae": -765.0,
+          "delta_mae": -954.0,
           "ic95": [
-            -853.2,
-            -678.6
+            -1057.0,
+            -856.9
           ]
         }
       },
       "Procedimiento · básicos + entorno": {
         "todos": {
-          "n": 5680,
-          "grupos": 4487,
-          "mae": 3689.0,
+          "n": 16863,
+          "grupos": 11086,
+          "mae": 4352.3,
           "mae_ic95": [
-            3534.8,
-            3842.5
+            4201.1,
+            4534.9
           ],
-          "mdape_pct": 12.5,
-          "sesgo_mediano": 293.4,
-          "dentro_20_pct": 0.698
+          "mdape_pct": 13.4,
+          "sesgo_mediano": 598.7,
+          "dentro_20_pct": 0.67
         },
         "sin_errores_de_carga": {
-          "n": 5602,
-          "grupos": 4429,
-          "mae": 3600.1,
+          "n": 16684,
+          "grupos": 10983,
+          "mae": 4302.5,
           "mae_ic95": [
-            3468.2,
-            3734.7
+            4159.9,
+            4481.7
           ],
-          "mdape_pct": 12.4,
-          "sesgo_mediano": 294.7,
-          "dentro_20_pct": 0.7
+          "mdape_pct": 13.3,
+          "sesgo_mediano": 605.0,
+          "dentro_20_pct": 0.671
         },
         "vs_referencia": {
-          "delta_mae": -873.9,
+          "delta_mae": -1093.5,
           "ic95": [
-            -968.7,
-            -782.8
+            -1201.6,
+            -989.7
           ]
         }
       }
     },
     "familia_elegida_por_pliegue": {
-      "1": "HGB (USD/m², pérdida absoluta)",
-      "2": "HGB (USD/m², pérdida absoluta)",
+      "1": "HGB (log)",
+      "2": "HGB (log)",
       "3": "HGB (log)",
-      "4": "HGB (USD/m², pérdida absoluta)",
-      "5": "HGB (USD/m², pérdida absoluta)"
+      "4": "HGB (log)",
+      "5": "HGB (log)"
     },
     "cortes_procedimiento": {
       "fuente": {
         "century21": {
-          "n": 468,
-          "grupos": 441,
-          "mae": 3626.6,
+          "n": 501,
+          "grupos": 466,
+          "mae": 3679.2,
           "mae_ic95": [
-            3325.2,
-            4002.7
+            3348.4,
+            4072.3
           ],
-          "mdape_pct": 12.0,
-          "sesgo_mediano": -47.9,
-          "dentro_20_pct": 0.737
+          "mdape_pct": 11.9,
+          "sesgo_mediano": -86.3,
+          "dentro_20_pct": 0.719
         },
         "migliorisi": {
-          "n": 59,
-          "grupos": 59,
-          "mae": 2415.4,
+          "n": 60,
+          "grupos": 60,
+          "mae": 2600.9,
           "mae_ic95": [
-            1821.6,
-            3120.8
+            1993.3,
+            3370.2
           ],
-          "mdape_pct": 8.2,
-          "sesgo_mediano": 318.6,
-          "dentro_20_pct": 0.831
+          "mdape_pct": 9.0,
+          "sesgo_mediano": 765.8,
+          "dentro_20_pct": 0.833
         },
         "mob": {
-          "n": 1316,
-          "grupos": 1153,
-          "mae": 4410.0,
+          "n": 1432,
+          "grupos": 1197,
+          "mae": 4230.2,
           "mae_ic95": [
-            4073.5,
-            4748.4
+            3928.9,
+            4516.4
           ],
-          "mdape_pct": 12.8,
-          "sesgo_mediano": 141.6,
-          "dentro_20_pct": 0.672
+          "mdape_pct": 12.7,
+          "sesgo_mediano": 171.3,
+          "dentro_20_pct": 0.685
         },
         "zonaprop": {
-          "n": 3812,
-          "grupos": 3161,
-          "mae": 3178.4,
+          "n": 14845,
+          "grupos": 10452,
+          "mae": 3892.3,
           "mae_ic95": [
-            3025.7,
-            3357.4
+            3735.2,
+            4061.0
           ],
-          "mdape_pct": 11.2,
-          "sesgo_mediano": 53.6,
-          "dentro_20_pct": 0.752
+          "mdape_pct": 11.4,
+          "sesgo_mediano": 80.8,
+          "dentro_20_pct": 0.738
         }
       },
       "barrio": {
         "Almagro": {
-          "n": 185,
-          "grupos": 161,
-          "mae": 2315.9,
+          "n": 845,
+          "grupos": 592,
+          "mae": 2492.6,
           "mae_ic95": [
-            2039.2,
-            2593.2
+            2305.0,
+            2702.4
           ],
-          "mdape_pct": 9.2,
-          "sesgo_mediano": 176.5,
-          "dentro_20_pct": 0.859
-        },
-        "Balvanera": {
-          "n": 150,
-          "grupos": 129,
-          "mae": 2337.7,
-          "mae_ic95": [
-            1976.5,
-            2777.8
-          ],
-          "mdape_pct": 8.8,
-          "sesgo_mediano": -68.1,
-          "dentro_20_pct": 0.8
-        },
-        "Barracas": {
-          "n": 122,
-          "grupos": 90,
-          "mae": 4077.9,
-          "mae_ic95": [
-            2750.2,
-            6311.7
-          ],
-          "mdape_pct": 12.8,
-          "sesgo_mediano": -232.8,
-          "dentro_20_pct": 0.672
-        },
-        "Belgrano": {
-          "n": 270,
-          "grupos": 236,
-          "mae": 4329.5,
-          "mae_ic95": [
-            3735.8,
-            4989.2
-          ],
-          "mdape_pct": 14.5,
-          "sesgo_mediano": -58.0,
-          "dentro_20_pct": 0.63
-        },
-        "Boedo": {
-          "n": 93,
-          "grupos": 77,
-          "mae": 2022.1,
-          "mae_ic95": [
-            1704.4,
-            2362.4
-          ],
-          "mdape_pct": 8.2,
-          "sesgo_mediano": 481.4,
+          "mdape_pct": 9.8,
+          "sesgo_mediano": 285.6,
           "dentro_20_pct": 0.839
         },
-        "Caballito": {
-          "n": 259,
-          "grupos": 210,
-          "mae": 2850.7,
+        "Balvanera": {
+          "n": 592,
+          "grupos": 449,
+          "mae": 2623.4,
           "mae_ic95": [
-            2514.4,
-            3199.1
+            2305.9,
+            3018.1
           ],
-          "mdape_pct": 10.9,
-          "sesgo_mediano": 75.2,
-          "dentro_20_pct": 0.749
+          "mdape_pct": 10.5,
+          "sesgo_mediano": 98.2,
+          "dentro_20_pct": 0.801
         },
-        "Chacarita": {
-          "n": 107,
-          "grupos": 80,
-          "mae": 2680.5,
+        "Barracas": {
+          "n": 251,
+          "grupos": 174,
+          "mae": 3459.7,
           "mae_ic95": [
-            2224.9,
-            3134.8
+            2632.2,
+            4682.1
           ],
-          "mdape_pct": 10.4,
-          "sesgo_mediano": 52.9,
-          "dentro_20_pct": 0.785
-        },
-        "Coghlan": {
-          "n": 109,
-          "grupos": 85,
-          "mae": 3108.9,
-          "mae_ic95": [
-            2301.1,
-            4232.3
-          ],
-          "mdape_pct": 10.0,
-          "sesgo_mediano": 92.5,
-          "dentro_20_pct": 0.798
-        },
-        "Colegiales": {
-          "n": 134,
-          "grupos": 120,
-          "mae": 3754.3,
-          "mae_ic95": [
-            3076.0,
-            4520.8
-          ],
-          "mdape_pct": 13.6,
-          "sesgo_mediano": 36.2,
-          "dentro_20_pct": 0.739
-        },
-        "Constitución": {
-          "n": 101,
-          "grupos": 73,
-          "mae": 2321.9,
-          "mae_ic95": [
-            1905.8,
-            2815.4
-          ],
-          "mdape_pct": 10.2,
-          "sesgo_mediano": 241.3,
-          "dentro_20_pct": 0.723
-        },
-        "Flores": {
-          "n": 117,
-          "grupos": 109,
-          "mae": 2381.1,
-          "mae_ic95": [
-            1994.0,
-            2834.9
-          ],
-          "mdape_pct": 11.5,
-          "sesgo_mediano": 182.5,
-          "dentro_20_pct": 0.795
-        },
-        "Floresta": {
-          "n": 96,
-          "grupos": 81,
-          "mae": 2080.8,
-          "mae_ic95": [
-            1660.7,
-            2580.5
-          ],
-          "mdape_pct": 8.8,
-          "sesgo_mediano": 108.5,
-          "dentro_20_pct": 0.823
-        },
-        "La Boca": {
-          "n": 81,
-          "grupos": 44,
-          "mae": 2339.2,
-          "mae_ic95": [
-            1758.5,
-            2969.1
-          ],
-          "mdape_pct": 9.1,
-          "sesgo_mediano": 614.4,
-          "dentro_20_pct": 0.827
-        },
-        "La Paternal": {
-          "n": 91,
-          "grupos": 67,
-          "mae": 2922.9,
-          "mae_ic95": [
-            2453.8,
-            3315.1
-          ],
-          "mdape_pct": 14.8,
-          "sesgo_mediano": 543.0,
-          "dentro_20_pct": 0.758
-        },
-        "Liniers": {
-          "n": 95,
-          "grupos": 76,
-          "mae": 2384.1,
-          "mae_ic95": [
-            1927.9,
-            2842.4
-          ],
-          "mdape_pct": 10.3,
-          "sesgo_mediano": -41.2,
-          "dentro_20_pct": 0.789
-        },
-        "Mataderos": {
-          "n": 81,
-          "grupos": 68,
-          "mae": 2585.6,
-          "mae_ic95": [
-            2046.5,
-            3271.2
-          ],
-          "mdape_pct": 11.4,
-          "sesgo_mediano": -41.7,
-          "dentro_20_pct": 0.815
-        },
-        "Monte Castro": {
-          "n": 80,
-          "grupos": 65,
-          "mae": 2402.3,
-          "mae_ic95": [
-            1970.6,
-            2894.8
-          ],
-          "mdape_pct": 10.4,
-          "sesgo_mediano": 431.5,
-          "dentro_20_pct": 0.825
-        },
-        "Montserrat": {
-          "n": 123,
-          "grupos": 94,
-          "mae": 3348.5,
-          "mae_ic95": [
-            2581.3,
-            4152.2
-          ],
-          "mdape_pct": 12.5,
-          "sesgo_mediano": 190.0,
-          "dentro_20_pct": 0.715
-        },
-        "Núñez": {
-          "n": 182,
-          "grupos": 148,
-          "mae": 4348.5,
-          "mae_ic95": [
-            3635.9,
-            5237.6
-          ],
-          "mdape_pct": 13.2,
-          "sesgo_mediano": -649.3,
-          "dentro_20_pct": 0.692
-        },
-        "Palermo": {
-          "n": 404,
-          "grupos": 337,
-          "mae": 5934.2,
-          "mae_ic95": [
-            5249.7,
-            6623.1
-          ],
-          "mdape_pct": 16.3,
-          "sesgo_mediano": 81.9,
-          "dentro_20_pct": 0.587
-        },
-        "Parque Avellaneda": {
-          "n": 56,
-          "grupos": 45,
-          "mae": 1738.6,
-          "mae_ic95": [
-            1308.0,
-            2177.7
-          ],
-          "mdape_pct": 8.9,
-          "sesgo_mediano": 200.9,
-          "dentro_20_pct": 0.893
-        },
-        "Parque Chacabuco": {
-          "n": 96,
-          "grupos": 77,
-          "mae": 2198.1,
-          "mae_ic95": [
-            1639.0,
-            2846.1
-          ],
-          "mdape_pct": 7.9,
-          "sesgo_mediano": -130.5,
-          "dentro_20_pct": 0.854
-        },
-        "Parque Chas": {
-          "n": 89,
-          "grupos": 63,
-          "mae": 2308.7,
-          "mae_ic95": [
-            1898.5,
-            2750.6
-          ],
-          "mdape_pct": 8.3,
-          "sesgo_mediano": -236.5,
-          "dentro_20_pct": 0.865
-        },
-        "Parque Patricios": {
-          "n": 101,
-          "grupos": 82,
-          "mae": 2279.0,
-          "mae_ic95": [
-            1900.1,
-            2665.2
-          ],
-          "mdape_pct": 11.4,
-          "sesgo_mediano": -197.4,
-          "dentro_20_pct": 0.762
-        },
-        "Puerto Madero": {
-          "n": 171,
-          "grupos": 107,
-          "mae": 11176.5,
-          "mae_ic95": [
-            8895.2,
-            14120.9
-          ],
-          "mdape_pct": 18.2,
-          "sesgo_mediano": 385.6,
-          "dentro_20_pct": 0.52
-        },
-        "Recoleta": {
-          "n": 297,
-          "grupos": 270,
-          "mae": 4930.1,
-          "mae_ic95": [
-            4278.9,
-            5706.4
-          ],
-          "mdape_pct": 14.8,
-          "sesgo_mediano": -121.6,
-          "dentro_20_pct": 0.633
-        },
-        "Retiro": {
-          "n": 134,
-          "grupos": 111,
-          "mae": 5299.2,
-          "mae_ic95": [
-            4338.4,
-            6395.8
-          ],
-          "mdape_pct": 17.0,
-          "sesgo_mediano": 55.1,
-          "dentro_20_pct": 0.552
-        },
-        "Saavedra": {
-          "n": 129,
-          "grupos": 100,
-          "mae": 2911.3,
-          "mae_ic95": [
-            2508.4,
-            3279.6
-          ],
-          "mdape_pct": 11.9,
-          "sesgo_mediano": 353.7,
-          "dentro_20_pct": 0.814
-        },
-        "San Cristóbal": {
-          "n": 103,
-          "grupos": 85,
-          "mae": 2400.3,
-          "mae_ic95": [
-            2011.4,
-            2795.1
-          ],
-          "mdape_pct": 10.3,
-          "sesgo_mediano": -305.1,
-          "dentro_20_pct": 0.786
-        },
-        "San Nicolás": {
-          "n": 140,
-          "grupos": 114,
-          "mae": 2947.8,
-          "mae_ic95": [
-            2485.0,
-            3436.5
-          ],
-          "mdape_pct": 12.1,
-          "sesgo_mediano": 48.2,
-          "dentro_20_pct": 0.721
-        },
-        "San Telmo": {
-          "n": 127,
-          "grupos": 103,
-          "mae": 2939.9,
-          "mae_ic95": [
-            2453.3,
-            3519.4
-          ],
-          "mdape_pct": 12.2,
-          "sesgo_mediano": 212.5,
+          "mdape_pct": 12.0,
+          "sesgo_mediano": -290.0,
           "dentro_20_pct": 0.701
         },
-        "Villa Crespo": {
-          "n": 194,
-          "grupos": 150,
-          "mae": 2863.6,
+        "Belgrano": {
+          "n": 1196,
+          "grupos": 850,
+          "mae": 4574.6,
           "mae_ic95": [
-            2393.1,
-            3391.6
+            4210.5,
+            4967.2
           ],
-          "mdape_pct": 9.4,
-          "sesgo_mediano": -0.9,
-          "dentro_20_pct": 0.794
+          "mdape_pct": 13.4,
+          "sesgo_mediano": -31.3,
+          "dentro_20_pct": 0.682
         },
-        "Villa Devoto": {
-          "n": 131,
-          "grupos": 104,
-          "mae": 3684.5,
+        "Boedo": {
+          "n": 197,
+          "grupos": 158,
+          "mae": 2079.0,
           "mae_ic95": [
-            2919.8,
-            4522.8
+            1799.9,
+            2421.1
           ],
-          "mdape_pct": 11.3,
-          "sesgo_mediano": -5.1,
-          "dentro_20_pct": 0.702
+          "mdape_pct": 9.2,
+          "sesgo_mediano": -166.4,
+          "dentro_20_pct": 0.868
         },
-        "Villa General Mitre": {
-          "n": 65,
-          "grupos": 53,
-          "mae": 2036.6,
+        "Caballito": {
+          "n": 1172,
+          "grupos": 805,
+          "mae": 2659.7,
           "mae_ic95": [
-            1628.9,
-            2546.4
+            2472.1,
+            2875.7
           ],
-          "mdape_pct": 9.5,
-          "sesgo_mediano": 525.8,
-          "dentro_20_pct": 0.815
-        },
-        "Villa Lugano": {
-          "n": 86,
-          "grupos": 74,
-          "mae": 1910.6,
-          "mae_ic95": [
-            1437.8,
-            2472.1
-          ],
-          "mdape_pct": 9.3,
-          "sesgo_mediano": 348.0,
+          "mdape_pct": 9.7,
+          "sesgo_mediano": 126.4,
           "dentro_20_pct": 0.791
         },
-        "Villa Luro": {
-          "n": 94,
-          "grupos": 77,
-          "mae": 3491.0,
+        "Chacarita": {
+          "n": 186,
+          "grupos": 125,
+          "mae": 3020.3,
           "mae_ic95": [
-            2694.3,
-            4500.2
+            2592.2,
+            3503.6
           ],
-          "mdape_pct": 13.5,
-          "sesgo_mediano": -155.2,
-          "dentro_20_pct": 0.66
+          "mdape_pct": 10.7,
+          "sesgo_mediano": -287.2,
+          "dentro_20_pct": 0.79
         },
-        "Villa Ortúzar": {
-          "n": 109,
-          "grupos": 82,
-          "mae": 3568.6,
+        "Coghlan": {
+          "n": 175,
+          "grupos": 126,
+          "mae": 3218.8,
           "mae_ic95": [
-            2915.7,
-            4350.5
-          ],
-          "mdape_pct": 11.7,
-          "sesgo_mediano": 283.8,
-          "dentro_20_pct": 0.752
-        },
-        "Villa Pueyrredón": {
-          "n": 105,
-          "grupos": 86,
-          "mae": 2143.1,
-          "mae_ic95": [
-            1815.8,
-            2496.2
+            2398.9,
+            4411.6
           ],
           "mdape_pct": 9.6,
-          "sesgo_mediano": 96.1,
-          "dentro_20_pct": 0.848
+          "sesgo_mediano": 348.2,
+          "dentro_20_pct": 0.794
         },
-        "Villa Santa Rita": {
-          "n": 89,
-          "grupos": 74,
-          "mae": 2062.0,
+        "Colegiales": {
+          "n": 468,
+          "grupos": 323,
+          "mae": 4546.0,
           "mae_ic95": [
-            1670.4,
-            2455.6
+            3844.5,
+            5290.5
           ],
-          "mdape_pct": 7.3,
-          "sesgo_mediano": 58.2,
-          "dentro_20_pct": 0.854
+          "mdape_pct": 12.5,
+          "sesgo_mediano": -35.8,
+          "dentro_20_pct": 0.701
         },
-        "Villa Urquiza": {
-          "n": 187,
-          "grupos": 145,
-          "mae": 2831.7,
+        "Constitución": {
+          "n": 135,
+          "grupos": 95,
+          "mae": 2215.7,
           "mae_ic95": [
-            2467.0,
-            3222.5
+            1841.5,
+            2615.2
           ],
-          "mdape_pct": 11.3,
-          "sesgo_mediano": -22.6,
-          "dentro_20_pct": 0.738
+          "mdape_pct": 11.1,
+          "sesgo_mediano": 161.9,
+          "dentro_20_pct": 0.785
         },
-        "Villa del Parque": {
-          "n": 120,
-          "grupos": 100,
-          "mae": 2495.2,
+        "Flores": {
+          "n": 572,
+          "grupos": 452,
+          "mae": 2175.7,
           "mae_ic95": [
-            2045.7,
-            3000.9
+            1986.6,
+            2359.4
+          ],
+          "mdape_pct": 9.5,
+          "sesgo_mediano": -42.2,
+          "dentro_20_pct": 0.834
+        },
+        "Floresta": {
+          "n": 194,
+          "grupos": 153,
+          "mae": 1833.0,
+          "mae_ic95": [
+            1592.1,
+            2137.6
+          ],
+          "mdape_pct": 8.3,
+          "sesgo_mediano": 89.0,
+          "dentro_20_pct": 0.866
+        },
+        "La Boca": {
+          "n": 85,
+          "grupos": 46,
+          "mae": 3364.4,
+          "mae_ic95": [
+            1895.0,
+            5342.4
+          ],
+          "mdape_pct": 11.4,
+          "sesgo_mediano": 669.1,
+          "dentro_20_pct": 0.682
+        },
+        "La Paternal": {
+          "n": 118,
+          "grupos": 82,
+          "mae": 2747.0,
+          "mae_ic95": [
+            2201.9,
+            3389.5
+          ],
+          "mdape_pct": 12.2,
+          "sesgo_mediano": 370.4,
+          "dentro_20_pct": 0.754
+        },
+        "Liniers": {
+          "n": 159,
+          "grupos": 118,
+          "mae": 2391.0,
+          "mae_ic95": [
+            1979.5,
+            2948.2
           ],
           "mdape_pct": 10.0,
-          "sesgo_mediano": 194.3,
-          "dentro_20_pct": 0.767
+          "sesgo_mediano": 1.0,
+          "dentro_20_pct": 0.83
+        },
+        "Mataderos": {
+          "n": 94,
+          "grupos": 78,
+          "mae": 2363.5,
+          "mae_ic95": [
+            1916.3,
+            2904.2
+          ],
+          "mdape_pct": 9.6,
+          "sesgo_mediano": 171.9,
+          "dentro_20_pct": 0.83
+        },
+        "Monte Castro": {
+          "n": 107,
+          "grupos": 85,
+          "mae": 2019.5,
+          "mae_ic95": [
+            1649.7,
+            2423.3
+          ],
+          "mdape_pct": 8.5,
+          "sesgo_mediano": 15.0,
+          "dentro_20_pct": 0.869
+        },
+        "Montserrat": {
+          "n": 367,
+          "grupos": 255,
+          "mae": 3932.4,
+          "mae_ic95": [
+            3370.5,
+            4518.3
+          ],
+          "mdape_pct": 13.9,
+          "sesgo_mediano": 429.0,
+          "dentro_20_pct": 0.695
+        },
+        "Núñez": {
+          "n": 802,
+          "grupos": 491,
+          "mae": 4481.5,
+          "mae_ic95": [
+            4050.7,
+            4890.4
+          ],
+          "mdape_pct": 12.8,
+          "sesgo_mediano": -47.9,
+          "dentro_20_pct": 0.708
+        },
+        "Palermo": {
+          "n": 1353,
+          "grupos": 983,
+          "mae": 5247.5,
+          "mae_ic95": [
+            4848.1,
+            5715.3
+          ],
+          "mdape_pct": 13.8,
+          "sesgo_mediano": -49.3,
+          "dentro_20_pct": 0.646
+        },
+        "Parque Avellaneda": {
+          "n": 60,
+          "grupos": 47,
+          "mae": 1795.4,
+          "mae_ic95": [
+            1385.2,
+            2203.4
+          ],
+          "mdape_pct": 9.8,
+          "sesgo_mediano": 246.5,
+          "dentro_20_pct": 0.9
+        },
+        "Parque Chacabuco": {
+          "n": 179,
+          "grupos": 132,
+          "mae": 2119.2,
+          "mae_ic95": [
+            1707.1,
+            2603.2
+          ],
+          "mdape_pct": 8.3,
+          "sesgo_mediano": 5.7,
+          "dentro_20_pct": 0.832
+        },
+        "Parque Chas": {
+          "n": 112,
+          "grupos": 75,
+          "mae": 2467.0,
+          "mae_ic95": [
+            2132.2,
+            2851.7
+          ],
+          "mdape_pct": 8.8,
+          "sesgo_mediano": 325.1,
+          "dentro_20_pct": 0.839
+        },
+        "Parque Patricios": {
+          "n": 143,
+          "grupos": 108,
+          "mae": 2119.5,
+          "mae_ic95": [
+            1795.7,
+            2444.7
+          ],
+          "mdape_pct": 9.5,
+          "sesgo_mediano": -274.7,
+          "dentro_20_pct": 0.79
+        },
+        "Puerto Madero": {
+          "n": 981,
+          "grupos": 338,
+          "mae": 11052.3,
+          "mae_ic95": [
+            9764.0,
+            12673.2
+          ],
+          "mdape_pct": 18.3,
+          "sesgo_mediano": 539.4,
+          "dentro_20_pct": 0.543
+        },
+        "Recoleta": {
+          "n": 1157,
+          "grupos": 870,
+          "mae": 4935.5,
+          "mae_ic95": [
+            4539.1,
+            5366.1
+          ],
+          "mdape_pct": 14.5,
+          "sesgo_mediano": 149.0,
+          "dentro_20_pct": 0.629
+        },
+        "Retiro": {
+          "n": 474,
+          "grupos": 302,
+          "mae": 5404.0,
+          "mae_ic95": [
+            4772.6,
+            6158.6
+          ],
+          "mdape_pct": 17.6,
+          "sesgo_mediano": 273.7,
+          "dentro_20_pct": 0.565
+        },
+        "Saavedra": {
+          "n": 300,
+          "grupos": 208,
+          "mae": 2967.3,
+          "mae_ic95": [
+            2601.8,
+            3399.5
+          ],
+          "mdape_pct": 10.5,
+          "sesgo_mediano": 154.9,
+          "dentro_20_pct": 0.823
+        },
+        "San Cristóbal": {
+          "n": 249,
+          "grupos": 171,
+          "mae": 2307.4,
+          "mae_ic95": [
+            1975.9,
+            2673.3
+          ],
+          "mdape_pct": 9.2,
+          "sesgo_mediano": -16.8,
+          "dentro_20_pct": 0.847
+        },
+        "San Nicolás": {
+          "n": 467,
+          "grupos": 308,
+          "mae": 3322.2,
+          "mae_ic95": [
+            2799.6,
+            4029.0
+          ],
+          "mdape_pct": 12.3,
+          "sesgo_mediano": 135.8,
+          "dentro_20_pct": 0.677
+        },
+        "San Telmo": {
+          "n": 362,
+          "grupos": 236,
+          "mae": 3256.0,
+          "mae_ic95": [
+            2849.3,
+            3720.8
+          ],
+          "mdape_pct": 11.7,
+          "sesgo_mediano": 241.5,
+          "dentro_20_pct": 0.743
+        },
+        "Villa Crespo": {
+          "n": 673,
+          "grupos": 423,
+          "mae": 3039.1,
+          "mae_ic95": [
+            2730.3,
+            3369.7
+          ],
+          "mdape_pct": 10.6,
+          "sesgo_mediano": -218.3,
+          "dentro_20_pct": 0.762
+        },
+        "Villa Devoto": {
+          "n": 384,
+          "grupos": 257,
+          "mae": 3981.9,
+          "mae_ic95": [
+            3242.8,
+            4793.5
+          ],
+          "mdape_pct": 13.4,
+          "sesgo_mediano": 361.7,
+          "dentro_20_pct": 0.667
+        },
+        "Villa General Mitre": {
+          "n": 72,
+          "grupos": 59,
+          "mae": 1744.8,
+          "mae_ic95": [
+            1395.9,
+            2232.0
+          ],
+          "mdape_pct": 7.6,
+          "sesgo_mediano": 141.5,
+          "dentro_20_pct": 0.903
+        },
+        "Villa Lugano": {
+          "n": 110,
+          "grupos": 95,
+          "mae": 2026.6,
+          "mae_ic95": [
+            1597.1,
+            2525.6
+          ],
+          "mdape_pct": 9.8,
+          "sesgo_mediano": -73.5,
+          "dentro_20_pct": 0.809
+        },
+        "Villa Luro": {
+          "n": 169,
+          "grupos": 129,
+          "mae": 3043.7,
+          "mae_ic95": [
+            2463.0,
+            3709.6
+          ],
+          "mdape_pct": 10.2,
+          "sesgo_mediano": 309.4,
+          "dentro_20_pct": 0.728
+        },
+        "Villa Ortúzar": {
+          "n": 149,
+          "grupos": 110,
+          "mae": 3219.7,
+          "mae_ic95": [
+            2655.7,
+            3881.4
+          ],
+          "mdape_pct": 10.5,
+          "sesgo_mediano": -197.9,
+          "dentro_20_pct": 0.779
+        },
+        "Villa Pueyrredón": {
+          "n": 214,
+          "grupos": 164,
+          "mae": 2164.6,
+          "mae_ic95": [
+            1921.7,
+            2430.8
+          ],
+          "mdape_pct": 9.3,
+          "sesgo_mediano": 170.0,
+          "dentro_20_pct": 0.86
+        },
+        "Villa Santa Rita": {
+          "n": 116,
+          "grupos": 96,
+          "mae": 2269.5,
+          "mae_ic95": [
+            1917.0,
+            2643.5
+          ],
+          "mdape_pct": 10.1,
+          "sesgo_mediano": -113.2,
+          "dentro_20_pct": 0.853
+        },
+        "Villa Urquiza": {
+          "n": 917,
+          "grupos": 614,
+          "mae": 2684.2,
+          "mae_ic95": [
+            2498.2,
+            2890.0
+          ],
+          "mdape_pct": 9.6,
+          "sesgo_mediano": 168.9,
+          "dentro_20_pct": 0.815
+        },
+        "Villa del Parque": {
+          "n": 317,
+          "grupos": 236,
+          "mae": 2384.9,
+          "mae_ic95": [
+            2106.3,
+            2678.1
+          ],
+          "mdape_pct": 9.9,
+          "sesgo_mediano": 258.1,
+          "dentro_20_pct": 0.823
         },
         "Vélez Sarsfield": {
-          "n": 64,
-          "grupos": 49,
-          "mae": 2086.6,
+          "n": 71,
+          "grupos": 52,
+          "mae": 1994.4,
           "mae_ic95": [
-            1599.2,
-            2541.0
+            1641.9,
+            2338.6
           ],
-          "mdape_pct": 10.9,
-          "sesgo_mediano": 191.1,
-          "dentro_20_pct": 0.828
+          "mdape_pct": 11.1,
+          "sesgo_mediano": -57.5,
+          "dentro_20_pct": 0.887
         }
       },
       "tercil_estimacion": {
         "alto": {
-          "n": 1894,
-          "grupos": 1522,
-          "mae": 5480.5,
+          "n": 5621,
+          "grupos": 3671,
+          "mae": 6640.1,
           "mae_ic95": [
-            5126.0,
-            5851.0
+            6306.0,
+            7008.2
           ],
-          "mdape_pct": 14.2,
-          "sesgo_mediano": -115.1,
-          "dentro_20_pct": 0.656
+          "mdape_pct": 14.7,
+          "sesgo_mediano": 173.6,
+          "dentro_20_pct": 0.627
         },
         "bajo": {
-          "n": 1894,
-          "grupos": 1651,
-          "mae": 2346.9,
+          "n": 5621,
+          "grupos": 4463,
+          "mae": 2238.5,
           "mae_ic95": [
-            2226.6,
-            2466.9
+            2175.1,
+            2301.2
           ],
-          "mdape_pct": 11.0,
-          "sesgo_mediano": 51.5,
-          "dentro_20_pct": 0.757
+          "mdape_pct": 10.1,
+          "sesgo_mediano": -15.2,
+          "dentro_20_pct": 0.788
         },
         "medio": {
-          "n": 1892,
-          "grupos": 1608,
-          "mae": 2653.4,
+          "n": 5621,
+          "grupos": 4309,
+          "mae": 2850.4,
           "mae_ic95": [
-            2542.3,
-            2788.2
+            2758.9,
+            2941.0
           ],
-          "mdape_pct": 10.3,
-          "sesgo_mediano": 173.2,
+          "mdape_pct": 10.4,
+          "sesgo_mediano": 145.1,
           "dentro_20_pct": 0.786
         }
       },
       "origen": {
         "importacion": {
-          "n": 4091,
-          "grupos": 3371,
-          "mae": 3265.0,
+          "n": 275,
+          "grupos": 261,
+          "mae": 3921.9,
           "mae_ic95": [
-            3112.3,
-            3431.0
+            3436.1,
+            4425.2
           ],
-          "mdape_pct": 11.4,
-          "sesgo_mediano": 76.1,
-          "dentro_20_pct": 0.745
+          "mdape_pct": 13.7,
+          "sesgo_mediano": 466.0,
+          "dentro_20_pct": 0.665
         },
         "incremental": {
-          "n": 984,
-          "grupos": 888,
-          "mae": 4275.2,
+          "n": 2093,
+          "grupos": 1848,
+          "mae": 3214.0,
           "mae_ic95": [
-            3928.0,
-            4652.1
+            3012.5,
+            3420.0
           ],
-          "mdape_pct": 12.5,
-          "sesgo_mediano": -63.4,
-          "dentro_20_pct": 0.682
+          "mdape_pct": 11.1,
+          "sesgo_mediano": -88.1,
+          "dentro_20_pct": 0.742
         },
         "stock": {
-          "n": 605,
-          "grupos": 572,
-          "mae": 3770.7,
+          "n": 14495,
+          "grupos": 9954,
+          "mae": 4009.9,
           "mae_ic95": [
-            3366.7,
-            4202.5
+            3865.4,
+            4184.0
           ],
-          "mdape_pct": 11.3,
-          "sesgo_mediano": 18.6,
+          "mdape_pct": 11.5,
+          "sesgo_mediano": 111.6,
           "dentro_20_pct": 0.734
         }
       },
       "campos": {
         "con antigüedad": {
-          "n": 3551,
-          "grupos": 2969,
-          "mae": 3156.0,
+          "n": 13338,
+          "grupos": 9653,
+          "mae": 3683.7,
           "mae_ic95": [
-            2981.5,
-            3332.4
+            3535.4,
+            3847.3
           ],
           "mdape_pct": 11.1,
-          "sesgo_mediano": 58.0,
-          "dentro_20_pct": 0.757
+          "sesgo_mediano": 88.4,
+          "dentro_20_pct": 0.749
         },
         "sin antigüedad": {
-          "n": 2129,
-          "grupos": 1833,
-          "mae": 4057.4,
+          "n": 3525,
+          "grupos": 2633,
+          "mae": 4764.7,
           "mae_ic95": [
-            3830.7,
-            4284.8
+            4507.0,
+            5065.9
           ],
-          "mdape_pct": 12.5,
-          "sesgo_mediano": 48.8,
-          "dentro_20_pct": 0.693
+          "mdape_pct": 13.0,
+          "sesgo_mediano": 77.4,
+          "dentro_20_pct": 0.676
         }
       },
       "edificio": {
         "emprendimiento (3+ avisos en el edificio)": {
-          "n": 469,
-          "grupos": 171,
-          "mae": 4089.9,
+          "n": 3157,
+          "grupos": 911,
+          "mae": 5759.4,
           "mae_ic95": [
-            3497.5,
-            4762.6
+            5256.6,
+            6437.5
           ],
-          "mdape_pct": 12.7,
-          "sesgo_mediano": -488.8,
-          "dentro_20_pct": 0.731
+          "mdape_pct": 13.7,
+          "sesgo_mediano": 169.0,
+          "dentro_20_pct": 0.667
         },
         "sin pin exacto": {
-          "n": 512,
-          "grupos": 497,
-          "mae": 3539.8,
+          "n": 951,
+          "grupos": 900,
+          "mae": 3701.7,
           "mae_ic95": [
-            3185.6,
-            3920.0
+            3417.9,
+            3978.2
           ],
-          "mdape_pct": 11.2,
-          "sesgo_mediano": 269.0,
-          "dentro_20_pct": 0.705
+          "mdape_pct": 11.9,
+          "sesgo_mediano": 98.2,
+          "dentro_20_pct": 0.716
         },
         "unidad suelta": {
-          "n": 4699,
-          "grupos": 3975,
-          "mae": 3429.4,
+          "n": 12755,
+          "grupos": 10022,
+          "mae": 3467.3,
           "mae_ic95": [
-            3277.1,
-            3590.2
+            3380.6,
+            3560.2
           ],
-          "mdape_pct": 11.6,
-          "sesgo_mediano": 85.9,
-          "dentro_20_pct": 0.736
+          "mdape_pct": 11.0,
+          "sesgo_mediano": 66.8,
+          "dentro_20_pct": 0.751
         }
       }
     }
   },
   "hacia_adelante": {
-    "corte": "2026-12-07",
-    "entrenamiento": 4384,
+    "corte": "2026-11-29",
+    "entrenamiento": 4248,
     "familia_elegida": "HGB (USD/m², pérdida absoluta)",
     "exclusiones": {
-      "avisos_validos": 349,
+      "avisos_validos": 1141,
       "mismo_id": 0,
-      "mismo_inmueble_probable": 28,
-      "evaluados": 321
+      "mismo_inmueble_probable": 167,
+      "evaluados": 974
     },
     "procedimiento": {
-      "n": 321,
-      "grupos": 302,
-      "mae": 4078.8,
+      "n": 974,
+      "grupos": 903,
+      "mae": 3590.1,
       "mae_ic95": [
-        3526.4,
-        4727.3
+        3261.1,
+        4001.3
       ],
-      "mdape_pct": 13.0,
-      "sesgo_mediano": 670.3,
-      "dentro_20_pct": 0.676
+      "mdape_pct": 11.5,
+      "sesgo_mediano": -68.2,
+      "dentro_20_pct": 0.715
     },
     "referencia": {
-      "n": 321,
-      "grupos": 302,
-      "mae": 5251.1,
+      "n": 974,
+      "grupos": 903,
+      "mae": 4704.1,
       "mae_ic95": [
-        4597.7,
-        6031.5
+        4299.5,
+        5166.9
       ],
-      "mdape_pct": 18.6,
-      "sesgo_mediano": 798.5,
-      "dentro_20_pct": 0.539
+      "mdape_pct": 16.3,
+      "sesgo_mediano": -84.2,
+      "dentro_20_pct": 0.599
     },
     "vs_referencia": {
-      "delta_mae": -1172.3,
+      "delta_mae": -1114.0,
       "ic95": [
-        -1540.5,
-        -813.5
+        -1333.0,
+        -911.2
       ]
     },
     "por_fuente": {
-      "mob": {
-        "n": 321,
-        "grupos": 302,
-        "mae": 4078.8,
+      "century21": {
+        "n": 89,
+        "grupos": 88,
+        "mae": 4070.5,
         "mae_ic95": [
-          3526.4,
-          4727.3
+          3394.6,
+          4821.1
         ],
-        "mdape_pct": 13.0,
-        "sesgo_mediano": 670.3,
-        "dentro_20_pct": 0.676
+        "mdape_pct": 14.8,
+        "sesgo_mediano": -70.5,
+        "dentro_20_pct": 0.697
+      },
+      "mob": {
+        "n": 82,
+        "grupos": 75,
+        "mae": 3605.8,
+        "mae_ic95": [
+          2777.9,
+          4535.9
+        ],
+        "mdape_pct": 12.7,
+        "sesgo_mediano": 575.7,
+        "dentro_20_pct": 0.707
+      },
+      "zonaprop": {
+        "n": 803,
+        "grupos": 753,
+        "mae": 3535.2,
+        "mae_ic95": [
+          3133.7,
+          4009.8
+        ],
+        "mdape_pct": 11.1,
+        "sesgo_mediano": -119.8,
+        "dentro_20_pct": 0.717
       }
     },
     "por_edificio": {
       "emprendimiento (3+ avisos en el edificio)": {
-        "n": 43,
-        "grupos": 26,
-        "mae": 4193.8,
+        "n": 117,
+        "grupos": 76,
+        "mae": 4003.8,
         "mae_ic95": [
-          2582.5,
-          6706.5
+          3094.2,
+          5115.1
         ],
-        "mdape_pct": 11.1,
-        "sesgo_mediano": 951.5,
-        "dentro_20_pct": 0.674
+        "mdape_pct": 11.5,
+        "sesgo_mediano": -764.4,
+        "dentro_20_pct": 0.726
       },
       "sin pin exacto": {
-        "n": 26,
-        "grupos": 26,
-        "mae": 3610.6,
+        "n": 54,
+        "grupos": 54,
+        "mae": 3567.1,
         "mae_ic95": [
-          2369.9,
-          5281.4
+          2623.9,
+          4648.9
         ],
-        "mdape_pct": 12.8,
-        "sesgo_mediano": 651.1,
-        "dentro_20_pct": 0.692
+        "mdape_pct": 14.5,
+        "sesgo_mediano": 805.8,
+        "dentro_20_pct": 0.611
       },
       "unidad suelta": {
-        "n": 252,
-        "grupos": 251,
-        "mae": 4107.5,
+        "n": 803,
+        "grupos": 779,
+        "mae": 3531.3,
         "mae_ic95": [
-          3523.2,
-          4793.7
+          3147.5,
+          4004.8
         ],
-        "mdape_pct": 13.3,
-        "sesgo_mediano": 623.2,
-        "dentro_20_pct": 0.675
+        "mdape_pct": 11.4,
+        "sesgo_mediano": -70.5,
+        "dentro_20_pct": 0.72
       }
     },
-    "edificios_en_la_prueba": 302,
+    "edificios_en_la_prueba": 903,
     "calibracion_alerta": {
       "p_menor_0.05": {
         "proporcion": 0.069,
         "ic95": [
-          0.046,
-          0.102
+          0.055,
+          0.086
         ],
         "esperado": 0.05,
-        "anticonservadora": false
+        "anticonservadora": true
       },
       "p_menor_0.10": {
-        "proporcion": 0.137,
+        "proporcion": 0.111,
         "ic95": [
-          0.104,
-          0.179
+          0.093,
+          0.132
         ],
         "esperado": 0.1,
-        "anticonservadora": true
+        "anticonservadora": false
       }
     },
     "remedios_deriva": {
-      "corte_interno": "2026-11-17",
-      "avisos_validacion_interna": 188,
-      "vida_media_dias": 7,
+      "corte_interno": "2026-11-19",
+      "avisos_validacion_interna": 774,
+      "vida_media_dias": null,
       "mae_interno_por_vida_media": {
-        "None": 4150.1,
-        "7": 4108.5,
-        "14": 4149.1,
-        "30": 4137.0
+        "None": 3590.3,
+        "7": 3613.5,
+        "14": 3623.5,
+        "30": 3592.6
       },
-      "sesgo_log_reciente": -0.0004,
+      "sesgo_log_reciente": -0.0038,
       "por_remedio": {
         "Pesos por recencia": {
-          "n": 321,
-          "grupos": 302,
-          "mae": 4182.1,
+          "n": 974,
+          "grupos": 903,
+          "mae": 3590.1,
           "mae_ic95": [
-            3607.1,
-            4802.1
+            3261.1,
+            4001.3
           ],
-          "mdape_pct": 12.9,
-          "sesgo_mediano": 452.9,
-          "dentro_20_pct": 0.654,
+          "mdape_pct": 11.5,
+          "sesgo_mediano": -68.2,
+          "dentro_20_pct": 0.715,
           "vs_procedimiento": {
-            "delta_mae": 103.3,
+            "delta_mae": 0.0,
             "ic95": [
-              -65.1,
-              285.4
+              0.0,
+              0.0
             ]
           },
           "adoptar": false
         },
         "Corrección de sesgo reciente": {
-          "n": 321,
-          "grupos": 302,
-          "mae": 4077.7,
+          "n": 974,
+          "grupos": 903,
+          "mae": 3593.5,
           "mae_ic95": [
-            3525.4,
-            4726.1
+            3262.9,
+            4004.5
           ],
-          "mdape_pct": 12.9,
-          "sesgo_mediano": 663.0,
-          "dentro_20_pct": 0.676,
+          "mdape_pct": 11.7,
+          "sesgo_mediano": -134.2,
+          "dentro_20_pct": 0.714,
           "vs_procedimiento": {
-            "delta_mae": -1.1,
+            "delta_mae": 3.4,
             "ic95": [
-              -2.1,
-              0.0
+              -1.9,
+              8.8
             ]
           },
           "adoptar": false
@@ -1210,94 +1234,94 @@
       "metodo_elegido": "cv",
       "cobertura": {
         "sin_conformalizar": {
-          "n": 321,
-          "debajo": 0.15,
+          "n": 974,
+          "debajo": 0.165,
           "debajo_ic95": [
-            0.115,
+            0.143,
+            0.19
+          ],
+          "encima": 0.168,
+          "encima_ic95": [
+            0.146,
             0.193
           ],
-          "encima": 0.118,
-          "encima_ic95": [
-            0.087,
-            0.158
-          ],
-          "ancho_relativo_mediano": 0.465,
+          "ancho_relativo_mediano": 0.364,
           "esperado_por_cola": 0.1
         },
         "cv": {
-          "n": 321,
-          "debajo": 0.075,
+          "n": 974,
+          "debajo": 0.114,
           "debajo_ic95": [
-            0.051,
-            0.109
+            0.096,
+            0.135
           ],
-          "encima": 0.069,
+          "encima": 0.109,
           "encima_ic95": [
-            0.046,
-            0.102
+            0.091,
+            0.13
           ],
-          "ancho_relativo_mediano": 0.558,
+          "ancho_relativo_mediano": 0.459,
           "esperado_por_cola": 0.1
         },
         "reciente": {
-          "n": 321,
-          "debajo": 0.062,
+          "n": 974,
+          "debajo": 0.095,
           "debajo_ic95": [
-            0.041,
-            0.094
+            0.079,
+            0.116
           ],
-          "encima": 0.062,
+          "encima": 0.082,
           "encima_ic95": [
-            0.041,
-            0.094
+            0.066,
+            0.101
           ],
-          "ancho_relativo_mediano": 0.588,
+          "ancho_relativo_mediano": 0.508,
           "esperado_por_cola": 0.1
         },
         "por_tipo": {
           "emprendimiento (3+ avisos en el edificio)": {
-            "n": 43,
-            "debajo": 0.093,
+            "n": 117,
+            "debajo": 0.085,
             "debajo_ic95": [
-              0.037,
-              0.216
-            ],
-            "encima": 0.023,
-            "encima_ic95": [
-              0.004,
-              0.121
-            ],
-            "ancho_relativo_mediano": 0.52,
-            "esperado_por_cola": 0.1
-          },
-          "sin pin exacto": {
-            "n": 26,
-            "debajo": 0.077,
-            "debajo_ic95": [
-              0.021,
-              0.241
+              0.047,
+              0.15
             ],
             "encima": 0.077,
             "encima_ic95": [
-              0.021,
-              0.241
+              0.041,
+              0.14
             ],
-            "ancho_relativo_mediano": 0.537,
+            "ancho_relativo_mediano": 0.483,
+            "esperado_por_cola": 0.1
+          },
+          "sin pin exacto": {
+            "n": 54,
+            "debajo": 0.204,
+            "debajo_ic95": [
+              0.118,
+              0.329
+            ],
+            "encima": 0.111,
+            "encima_ic95": [
+              0.052,
+              0.222
+            ],
+            "ancho_relativo_mediano": 0.471,
             "esperado_por_cola": 0.1
           },
           "unidad suelta": {
-            "n": 252,
-            "debajo": 0.071,
+            "n": 803,
+            "debajo": 0.112,
             "debajo_ic95": [
-              0.046,
-              0.11
+              0.092,
+              0.136
             ],
-            "encima": 0.075,
+            "encima": 0.113,
             "encima_ic95": [
-              0.049,
-              0.115
+              0.093,
+              0.137
             ],
-            "ancho_relativo_mediano": 0.567,
+            "ancho_relativo_mediano": 0.454,
             "esperado_por_cola": 0.1
           }
         }
@@ -1307,36 +1331,37 @@
     }
   },
   "sensibilidad_espacial": {
-    "familia": "HGB (USD/m², pérdida absoluta)",
+    "familia": "HGB (log)",
     "parametros": {
-      "modelo__l2_regularization": 0.0,
-      "modelo__max_leaf_nodes": 31,
-      "modelo__min_samples_leaf": 10
+      "regressor__modelo__learning_rate": 0.03,
+      "regressor__modelo__max_iter": 600,
+      "regressor__modelo__max_leaf_nodes": 31,
+      "regressor__modelo__min_samples_leaf": 10
     },
     "grupo": {
-      "n": 5680,
-      "grupos": 4487,
-      "mae": 3500.1,
+      "n": 16863,
+      "grupos": 11086,
+      "mae": 3911.0,
       "mae_ic95": [
-        3349.2,
-        3640.8
+        3772.3,
+        4070.8
       ],
-      "mdape_pct": 11.7,
-      "sesgo_mediano": 84.1,
-      "dentro_20_pct": 0.731
+      "mdape_pct": 11.5,
+      "sesgo_mediano": 77.4,
+      "dentro_20_pct": 0.733
     },
     "celda_1km": {
-      "n": 5680,
-      "grupos": 4487,
-      "mae": 3574.1,
+      "n": 16863,
+      "grupos": 11086,
+      "mae": 4161.8,
       "mae_ic95": [
-        3418.3,
-        3722.3
+        3994.8,
+        4364.4
       ],
-      "mdape_pct": 11.9,
-      "sesgo_mediano": 54.6,
-      "dentro_20_pct": 0.724
+      "mdape_pct": 11.8,
+      "sesgo_mediano": 50.6,
+      "dentro_20_pct": 0.719
     },
-    "optimismo_mae": 74.0
+    "optimismo_mae": 250.8
   }
 }
