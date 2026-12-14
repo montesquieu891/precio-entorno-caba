@@ -1671,3 +1671,18 @@ table.avisos tr.cumple > td:first-child { box-shadow: inset 3px 0 0 #6A4FB3; }
 .alerta-barrios label { display: inline-flex; align-items: center; gap: var(--espacio-2); min-height: 44px; }
 .alerta-barrios label:has(input:disabled) { color: var(--asfalto-suave); }
 .alerta-barrios .fuente { flex-basis: 100%; margin: 0; }
+
+/* Segunda opinión sobre un aviso */
+.dialogo-opinion { width: min(34rem, calc(100vw - 1.5rem)); }
+.opinion-entrada { margin: var(--espacio-2) 0 0; font-size: var(--t-chico); }
+.opinion-form { display: grid; gap: var(--espacio-3); }
+.opinion-form > label { display: grid; gap: var(--espacio-1); font-weight: 600; }
+.opinion-form .segmentado { justify-self: start; }
+.opinion-form .segmentado label { display: inline-flex; align-items: center; gap: var(--espacio-1); padding: 0 var(--espacio-3); min-height: 44px; font-weight: 600; cursor: pointer; }
+.opinion-fila { display: flex; align-items: center; gap: var(--espacio-2); font-weight: 400; }
+.opinion-form input[type="text"], .opinion-form select { min-height: 44px; font: inherit; padding: 0 var(--espacio-2); border: 1px solid var(--cordon); border-radius: var(--radio-control); }
+.opinion-form input[type="text"] { width: 10rem; }
+.opinion-form > label > select { justify-self: start; min-width: 14rem; max-width: 100%; }
+.opinion-form .boton-primario { justify-self: start; width: auto; padding-inline: var(--espacio-6); }
+#opinion-resultado:not(:empty) { margin-top: var(--espacio-4); padding-top: var(--espacio-4); border-top: 1px solid var(--cordon); }
+.opinion-veredicto { font-size: var(--t-grande); font-weight: 650; margin: 0 0 var(--espacio-2); }
