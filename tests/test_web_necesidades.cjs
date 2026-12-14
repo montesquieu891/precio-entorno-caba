@@ -395,3 +395,32 @@ test('«Frente a parecidos» no se presenta como tasación y avisa cuando hay po
   assert.equal(run("textoComparacion({ n: 9, posicion: 'dentro', diferencia_pct: 0 })"), 'En línea · 0 % vs. mediana de 9 parecidos');
   assert.match(run("textoComparacion({ n: 2, posicion: null })"), /Pocos avisos parecidos/);
 });
+
+test('una sola fuente: lo que encienden las necesidades cuenta igual que lo marcado a mano', () => {
+  const run = runtime('', { prefs: ['riesgo'], necesidades: ['tranquilo', 'familia'], apagadas: ['salud'] });
+  // Ruido (tranquilo), escuelas y plazas (familia) y riesgo (a mano); salud se apagó a mano.
+  assert.deepEqual(run('capasQueImportan()'), ['verdes', 'escuelas', 'ruido', 'riesgo']);
+  assert.deepEqual(run('preferenciasComparacion().map((p) => p.clave)'), ['verdes', 'escuelas', 'ruido', 'riesgo']);
+  // Dos necesidades y una capa a mano que ninguna necesidad enciende: 3, sin contar dos veces lo mismo.
+  assert.equal(run('cantidadElegida()'), 3);
+});
+
+test('la casilla de una capa muestra lo que se ve y por qué', () => {
+  const run = runtime('', { prefs: [], necesidades: ['sin_auto', 'tranquilo'], apagadas: ['ruido'] });
+  const subte = run("casillaCapa(PREFERENCIAS.find((p) => p.clave === 'subte'))");
+  assert.match(subte, /checked/);
+  assert.match(subte, /por «Me muevo sin auto»/);
+  const ruido = run("casillaCapa(PREFERENCIAS.find((p) => p.clave === 'ruido'))");
+  assert.doesNotMatch(ruido, /checked/);
+  assert.match(ruido, /apagada a mano/);
+  const verdes = run("casillaCapa(PREFERENCIAS.find((p) => p.clave === 'verdes'))");
+  assert.doesNotMatch(verdes, /checked|sugerida/);
+});
+
+test('el nivel de escuela aparece también cuando lo pide una necesidad', () => {
+  const run = runtime('', { prefs: [], necesidades: ['familia'] });
+  run('sincronizarControles()');
+  assert.equal(run("document.querySelector('#nivel-campo').hidden"), false);
+  run("estado.necesidades.clear(); sincronizarControles()");
+  assert.equal(run("document.querySelector('#nivel-campo').hidden"), true);
+});
