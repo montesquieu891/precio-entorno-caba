@@ -3,7 +3,8 @@
 Una búsqueda con aviso por correo atraviesa cinco piezas que tienen que coincidir:
 la web (`make_webhook.subscription`) → el escenario de búsquedas (`searches_blueprint`) → la planilla
 (`SEARCH_COLUMNS`) → el escenario de alertas (`alerts_blueprint` y `input_schema.json`) → el Actor
-(`actor_alertas.parse_input` y `run`) → de vuelta al escenario (dataset y fila de alerta).
+(`actor_alertas.parse_input` y `run`) → el webhook de Apify (`apify_alertas.webhook_spec`) → la ruta `corrida`
+del escenario de búsquedas (dataset, correo y fila de alerta).
 
 La prueba resuelve las plantillas de los blueprints igual que Make, con las formas que usan hoy. Una
 forma nueva hace fallar la prueba a propósito, para que se agregue acá. Así un cambio de nombre o de
@@ -19,11 +20,13 @@ from unittest.mock import patch
 
 from precio_entorno import inmobiliarias, make_escenarios as m, make_webhook
 from precio_entorno.actor_alertas import parse_input, run
+from precio_entorno.apify_alertas import webhook_spec
 from precio_entorno.inmobiliarias import PoliteClient, record
 
 from ficticios import WEBHOOK_MAKE
 
 ROOT = Path(__file__).resolve().parents[1]
+KEY = 'clave-ficticia'
 TEMPLATE = re.compile(r'\{\{(.*?)\}\}')
 IF_TRUE_FALSE = re.compile(r'if\((\S+); "true"; "false"\)')
 
@@ -69,21 +72,33 @@ def resolve(template, scope):
     return TEMPLATE.sub(expression, template)
 
 
-def passes(filter_, scope):
-    """Filtro de Make con condiciones `text:equal`, `text:notequal`, `text:pattern` y `exist` (una sola fila)."""
-    if not filter_:
-        return True
-    (condition,), = filter_['conditions']
+def holds(condition, scope):
     left = resolve(condition['a'], scope)
     return {'text:equal': lambda: left == condition['b'], 'text:notequal': lambda: left != condition['b'],
             'text:pattern': lambda: re.search(condition['b'], left) is not None, 'exist': lambda: left != ''
             }[condition['o']]()
 
 
+def passes(filter_, scope):
+    """Filtro de Make con condiciones `text:equal`, `text:notequal`, `text:pattern` y `exist`, todas unidas con Y
+    (una sola fila)."""
+    if not filter_:
+        return True
+    (conditions,) = filter_['conditions']
+    return all(holds(condition, scope) for condition in conditions)
+
+
+def webhook_body(key, run):
+    """El cuerpo que manda el webhook de Apify: su plantilla con la corrida en lugar de `{{resource}}`."""
+    template = webhook_spec(WEBHOOK_MAKE, key)['payloadTemplate']
+    return json.loads(template.replace('{{eventType}}', '"ACTOR.RUN.SUCCEEDED"').replace('{{resource}}',
+                                                                                        json.dumps(run)))
+
+
 class ChainTests(unittest.TestCase):
     def setUp(self):
-        self.searches = by_id(m.searches_blueprint(1, WEBHOOK_MAKE, 'equipo@ficticio.invalid'))
-        self.alerts = by_id(m.alerts_blueprint(WEBHOOK_MAKE, 'equipo@ficticio.invalid'))
+        self.searches = by_id(m.searches_blueprint(1, WEBHOOK_MAKE, 'equipo@ficticio.invalid', KEY))
+        self.alerts = by_id(m.alerts_blueprint())
         search = {'barrio': 'Caballito', 'presupuesto': 1500000, 'moneda': 'ARS', 'superficie': 40, 'ambientes': 2,
                   'ambientes_o_mas': False}
         self.signup = make_webhook.subscription('Ab3_x9', 'alquiler', search, 'persona@ficticio.invalid',
@@ -150,27 +165,31 @@ class ChainTests(unittest.TestCase):
                                     now='2026-12-08T12:00:00+00:00')
         self.assertEqual(summary['alertas'], 1)
         (item,) = items
-        run_ok = {3: {'status': 'SUCCEEDED'}}
-        self.assertTrue(passes(self.alerts[5]['filter'], run_ok))
+        # Apify avisa el fin de la corrida a la ruta `corrida`, que la acepta solo con la clave.
+        notice = {1: webhook_body(KEY, {'id': 'r1', 'status': 'SUCCEEDED', 'defaultDatasetId': 'd1'})}
+        self.assertTrue(passes(self.searches[24]['filter'], notice))
+        self.assertFalse(passes(self.searches[24]['filter'], {1: webhook_body('otra', notice[1]['run'])}))
+        self.assertEqual(resolve(self.searches[16]['mapper']['datasetId'], notice), 'd1')
+        self.assertTrue(passes(self.searches[16]['filter'], notice))
         # La fila se busca por el id que devuelve el Actor: tiene que ser el mismo texto que quedó en la planilla.
-        scope = {5: item, 6: {str(i): value for i, value in enumerate(row)}}
-        self.assertTrue(passes(self.alerts[6]['filter'], scope))
-        find = self.alerts[6]['mapper']['filter'][0]
+        scope = {16: item, 17: {str(i): value for i, value in enumerate(row)}}
+        self.assertTrue(passes(self.searches[17]['filter'], scope))
+        find = self.searches[17]['mapper']['filter'][0]
         self.assertEqual({c['a']: resolve(c['b'], scope) for c in find},
                          {m.LETTER['id']: row[m.COL['id']], m.LETTER['activa']: 'si'})
-        email = self.alerts[7]
+        email = self.searches[18]
         self.assertTrue(passes(email['filter'], scope))
         self.assertEqual([resolve(to, scope) for to in email['mapper']['to']], ['persona@ficticio.invalid'])
         self.assertIn('Caballito', resolve(email['mapper']['subject'], scope))
         self.assertIn('https://example.invalid/1', resolve(email['mapper']['content'], scope))
         # Una fila por aviso en la pestaña de alertas: cada campo que lee Make existe en la alerta.
-        (alert,) = lookup(self.alerts[8]['mapper']['array'].strip('{}'), scope)
-        cells = [resolve(v, {8: alert}) for v in self.alerts[10]['mapper']['values'].values()]
+        (alert,) = lookup(self.searches[21]['mapper']['array'].strip('{}'), scope)
+        cells = [resolve(v, {21: alert}) for v in self.searches[22]['mapper']['values'].values()]
         self.assertEqual(cells[1:5], ['alquiler', 'Ab3_x9', 'ficticia:1', 'Caballito'])
 
     def test_a_run_without_alerts_stops_before_any_email(self):
-        empty = {5: {}, 6: {}}
-        self.assertFalse(passes(self.alerts[6]['filter'], empty))
+        empty = {16: {}, 17: {}}
+        self.assertFalse(passes(self.searches[17]['filter'], empty))
 
 
 if __name__ == '__main__':

@@ -7,9 +7,11 @@ Revisa:
    semanas sin que nadie lo notara), que el de alertas haya terminado bien en su frecuencia más un día (hoy, 72 h):
    una corrida que falla antes de llegar al Actor (como el token vencido de D1) no le manda nada al equipo; y que lo
    publicado en Make coincida con lo que genera `make_escenarios.py`;
-3. la capacidad (fase 5, docs/PERFORMANCE.md): que Make no pase el 80 % de sus créditos del mes, que la última
-   corrida de alertas no se acerque a los 300 s en que Apify corta la espera de Make y que las búsquedas activas no
-   se acerquen al tope de 200 que leen Make y el Actor. De la 201 en adelante quedarían sin alertas, sin error;
+   También, que exista en Apify el webhook que avisa a Make el fin de cada corrida (Make lanza el Actor sin
+   esperarlo) y que su última entrega no haya fallado;
+3. la capacidad (fase 5, docs/PERFORMANCE.md): que Make no pase el 80 % de sus créditos del mes y que las
+   búsquedas activas no se acerquen al tope de 200 que leen Make y el Actor. De la 201 en adelante quedarían sin
+   alertas, sin error;
 4. los modelos de venta y de alquiler (`data/local/ciclo.json` y `ciclo-alquiler.json`, que deja
    `python -m entrenamiento.ciclo`). Avisa si:
    - el último ciclo falló, incluido un dataset que no cumple el contrato de datos;
@@ -66,9 +68,6 @@ ALERT_GRACE_HOURS = 24  # margen sobre la frecuencia del escenario de alertas an
 MAKE_SUCCESS = 1  # estado de una ejecución que terminó bien en el registro de Make (3 es error)
 MAKE_CREDITS = 1000  # créditos por mes del plan Free de Make
 CAPACITY_PCT = 80  # se avisa al llegar a esta proporción de un tope
-# Make corre el Actor en modo sincrónico: Apify corta esa espera a los 300 s (el Actor sigue, marca los avisos como
-# vistos y Make nunca lee el resultado) y Make Free corta la ejecución entera a los 5 minutos.
-MAX_RUN_S = 240
 
 
 def _when(text):
@@ -269,19 +268,35 @@ def check_credits(used):
     if used * 100 < CAPACITY_PCT * MAKE_CREDITS:
         return []
     return [f'Make gastó {used:.0f} de los {MAKE_CREDITS} créditos del plan Free en los últimos 30 días. Cada corrida '
-            'de alertas gasta 5 más 3 por búsqueda con avisos y 1 por aviso: pasá al plan Core o bajá la frecuencia '
+            'de alertas gasta unos 7 más 3 por búsqueda con avisos y 1 por aviso: pasá al plan Core o bajá la frecuencia '
             '(docs/PERFORMANCE.md, Capacity Model).']
 
 
-def check_duration(logs):
-    """`logs`: registro del escenario de alertas. Avisa si la última ejecución terminada pasó MAX_RUN_S."""
-    ends = [log for log in logs if log.get('eventType') == 'EXECUTION_END' and log.get('duration')]
-    last = max(ends, key=lambda log: log['timestamp'], default=None)
-    if not last or last['duration'] <= MAX_RUN_S * 1000:
-        return []
-    return [f"La corrida de alertas del {_when(last['timestamp']):%d/%m %H:%M} UTC tardó {last['duration'] // 1000} s. "
-            'A los 300 s Apify corta la espera de Make y esas alertas se pierden: bajá maxAvisosPorSitio en '
-            'make_escenarios.py o revisá qué sitio se demora.']
+def check_run_webhook(webhook, dispatch):
+    """`webhook`: el webhook de Apify que avisa a Make el fin de cada corrida (o None); `dispatch`: el estado de su
+    última entrega. Sin él, Make lanza el Actor pero nadie lee el resultado: no sale ningún correo, sin error."""
+    from precio_entorno.make_escenarios import NAMES
+    if not webhook:
+        return ['En Apify no existe el webhook que avisa a Make el fin de cada corrida de alertas: el Actor corre pero '
+                'no sale ningún correo. Crealo con «python -m precio_entorno.make_escenarios actualizar-alertas».']
+    if dispatch == 'FAILED':
+        return [f'La última entrega del webhook de Apify a «{NAMES["busquedas"]}» falló: esa corrida no mandó sus '
+                'correos. Revisá que el escenario esté activo y la URL del webhook.']
+    return []
+
+
+def webhook_problems():
+    from precio_entorno.apify_alertas import find_webhook, last_dispatch, token
+    from precio_entorno.apify_analytics import Apify
+    key = token()
+    if not key:
+        return ['No se pudo revisar el webhook de las corridas: falta APIFY_ALERTAS_TOKEN.']
+    try:
+        api = Apify(key)
+        webhook = find_webhook(api)
+        return check_run_webhook(webhook, webhook and last_dispatch(api, webhook['id']))
+    except (SystemExit, OSError, ValueError, KeyError) as error:
+        return [f'No se pudo consultar Apify: {error}']
 
 
 def check_searches(count):
@@ -315,9 +330,9 @@ def make_problems(now=None):
         alerts = found.get(NAMES['alertas'])
         if alerts and alerts.get('isActive') and not alerts.get('isinvalid'):
             logs = execution_logs(alerts['id'])
-            problems += check_alert_runs(logs, now or datetime.now(timezone.utc)) + check_duration(logs)
+            problems += check_alert_runs(logs, now or datetime.now(timezone.utc))
         problems += check_credits(sum(credits(s['id']) for s in found.values()))
-        return problems + check_blueprints(found) + search_problems()
+        return problems + check_blueprints(found) + search_problems() + webhook_problems()
     except (SystemExit, OSError, ValueError, KeyError) as error:
         return [f'No se pudo consultar Make: {error}']
 

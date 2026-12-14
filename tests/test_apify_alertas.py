@@ -60,6 +60,41 @@ class SourceFilesTests(unittest.TestCase):
         self.assertNotIn('precio_entorno/make_webhook.py', apify_alertas.modules())
 
 
+class WebhookTests(unittest.TestCase):
+    """El webhook que avisa a Make el fin de cada corrida (Make lanza el Actor sin esperarlo)."""
+
+    class FakeApify:
+        def __init__(self, existing):
+            self.existing, self.calls = existing, []
+
+        def json(self, method, path, params=None, body=None):
+            self.calls.append((method, path, body))
+            if method == 'GET':
+                return {'items': self.existing}
+            return {'id': 'w-nuevo' if method == 'POST' else path.split('/')[-1]}
+
+    def test_the_payload_carries_the_key_the_run_and_valid_json(self):
+        import json
+        spec = apify_alertas.webhook_spec('https://ficticio.invalid/hook', 'k1')
+        self.assertEqual(spec['condition'], {'actorId': apify_alertas.ACTOR_ID})
+        self.assertIn('ACTOR.RUN.FAILED', spec['eventTypes'])  # una corrida que falla también avisa al equipo
+        body = spec['payloadTemplate'].replace('{{eventType}}', '"ACTOR.RUN.SUCCEEDED"').replace(
+            '{{resource}}', '{"id": "r1"}')
+        self.assertEqual(json.loads(body), {'tipo': 'corrida', 'clave': 'k1', 'evento': 'ACTOR.RUN.SUCCEEDED',
+                                            'run': {'id': 'r1'}})
+
+    def test_creates_the_webhook_once_and_then_updates_it(self):
+        api = self.FakeApify([{'id': 'otro', 'description': 'de otra integración'}])
+        self.assertEqual(apify_alertas.ensure_webhook(api, 'https://ficticio.invalid/hook', 'k1'), 'w-nuevo')
+        self.assertEqual([c[:2] for c in api.calls], [('GET', f'acts/{apify_alertas.ACTOR_ID}/webhooks'),
+                                                      ('POST', 'webhooks')])
+        api = self.FakeApify([{'id': 'w1', 'description': apify_alertas.WEBHOOK_DESCRIPTION}])
+        self.assertEqual(apify_alertas.ensure_webhook(api, 'https://ficticio.invalid/hook', 'k2'), 'w1')
+        method, path, body = api.calls[-1]
+        self.assertEqual((method, path), ('PUT', 'webhooks/w1'))
+        self.assertIn('"clave": "k2"', body['payloadTemplate'])
+
+
 if __name__ == '__main__':
     unittest.main()
 
