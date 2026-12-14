@@ -68,17 +68,13 @@ function actualizarAlerta() {
   boton.disabled = conMail && !acepta;
 }
 
-// Alertas guardadas en el navegador. La web publicada (`busquedas: 'navegador'` en /api/estado) no guarda búsquedas en
-// el servidor: una instancia la comparten todos los visitantes y se recicla sola (TECH-DEBT D5). Cada alerta lleva
+// Alertas guardadas en el navegador, en local igual que en la web publicada. El servidor no guarda búsquedas: en
+// Vercel una instancia la comparten todos los visitantes y se recicla sola (TECH-DEBT D5). Cada alerta lleva
 // su modo, su operación y `desde`: los avisos que ya estaban cuando se creó no cuentan. El servidor solo calcula los
 // avisos que encajan. El correo no depende de esto: lo manda Make desde su propia hoja.
 const CLAVE_BUSQUEDAS = 'precio-entorno-busquedas';
 const GUARDADAS_POR_PEDIDO = 50; // lo que acepta /api/busquedas/coincidencias de una vez
 const FILTROS_ALERTA = ['modo', 'operacion', 'barrio', 'presupuesto', 'superficie', 'ambientes', 'moneda', 'ambientes_o_mas'];
-
-function busquedasEnNavegador() {
-  return estado.info?.busquedas === 'navegador';
-}
 
 function leerBusquedasLocales() {
   try {
@@ -142,7 +138,6 @@ function guardarEnNavegador() {
 
 function cargarAlertas() {
   const params = new URLSearchParams({ modo: estado.modo, operacion: estado.operacion });
-  if (!busquedasEnNavegador()) return api(`/api/busquedas?${params}`);
   const busquedas = busquedasParaPedir(leerBusquedasLocales(), estado.modo, estado.operacion);
   if (!busquedas.length) return Promise.resolve({ busquedas: [], alertas: [] });
   return api(`/api/busquedas/coincidencias?${params}`, {
@@ -180,7 +175,7 @@ async function crearAlerta(boton) {
   salida.className = 'estado';
   salida.textContent = '';
   try {
-    const respuesta = await api(`/api/busquedas?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`, {
+    const { correo } = await api(`/api/busquedas?${new URLSearchParams({ modo: estado.modo, operacion: estado.operacion })}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ barrio: barriosAlerta().join(', '), presupuesto: estado.presupuesto,
@@ -188,8 +183,7 @@ async function crearAlerta(boton) {
         ambientes_o_mas: estado.ambientesOMas,
         ...(email ? { email, consentimiento } : {}), ...(interes ? { interes } : {}) }),
     });
-    const { correo } = respuesta;
-    const creada = busquedasEnNavegador() ? guardarEnNavegador() : respuesta.creada;
+    const creada = guardarEnNavegador();
     const barrio = esc(textoBarriosAlerta());
     const anotado = interes && correo && correo.enviado
       ? ` Quedaste anotado en la primera tanda de «${esc(nivelInteres().nombre)}»: te escribimos cuando abra.` : '';
@@ -224,11 +218,10 @@ async function crearAlerta(boton) {
   }
 }
 
-// Quitar una alerta: la fila ofrece «Deshacer» unos segundos y recién entonces se borra en el servidor. No hace
-// falta una confirmación «¿Estás seguro?», y el esquema de la base no cambia. Al cerrar el diálogo o la página,
-// lo pendiente se confirma.
+// Quitar una alerta: la fila ofrece «Deshacer» unos segundos y recién entonces se borra del navegador. No hace falta
+// una confirmación «¿Estás seguro?». Al cerrar el diálogo o la página, lo pendiente se confirma.
 const QUITAR_MS = 8000;
-const quitando = new Map(); // id → { timer, modo, operacion }
+const quitando = new Map(); // id → { timer }
 
 function filasDeBusqueda(id) {
   return document.querySelectorAll(`#alertas-contenido tr[data-busqueda="${CSS.escape(id)}"]`);
@@ -243,8 +236,7 @@ function quitarBusqueda(boton) {
     Quitaste la alerta de ${esc(boton.dataset.nombre)}.
     <button class="boton-texto" type="button" data-deshacer-quitar="${esc(id)}">Deshacer</button></td></tr>`);
   document.querySelector(`[data-deshacer-quitar="${CSS.escape(id)}"]`).focus();
-  quitando.set(id, { modo: estado.modo, operacion: estado.operacion, navegador: busquedasEnNavegador(),
-    timer: setTimeout(() => confirmarQuitar(id), QUITAR_MS) });
+  quitando.set(id, { timer: setTimeout(() => confirmarQuitar(id), QUITAR_MS) });
 }
 
 function deshacerQuitar(id) {
@@ -257,33 +249,15 @@ function deshacerQuitar(id) {
   document.querySelector(`[data-quitar-busqueda="${CSS.escape(id)}"]`)?.focus();
 }
 
-async function confirmarQuitar(id, alSalir = false) {
+function confirmarQuitar(id) {
   const pendiente = quitando.get(id);
   if (!pendiente) return;
   clearTimeout(pendiente.timer);
   quitando.delete(id);
-  if (pendiente.navegador) {
-    try {
-      escribirBusquedasLocales(leerBusquedasLocales().filter((b) => b.id !== id));
-    } catch { /* sin almacenamiento no había nada guardado */ }
-    marcarQuitada(id);
-    return;
-  }
-  const ruta = `/api/busquedas/${encodeURIComponent(id)}?${new URLSearchParams({ modo: pendiente.modo, operacion: pendiente.operacion })}`;
-  if (alSalir) { fetch(ruta, { method: 'DELETE', keepalive: true }); return; }
-  const respuesta = await fetch(ruta, { method: 'DELETE' }).catch(() => null);
-  if (respuesta?.ok || respuesta?.status === 404) { // 404: ya la habían quitado, por ejemplo en otra pestaña
-    marcarQuitada(id);
-    return;
-  }
-  const aviso = document.querySelector(`[data-quitada="${CSS.escape(id)}"] td`);
-  // No se pudo: la alerta vuelve a su lugar, con su botón «Quitar» para intentar otra vez.
-  filasDeBusqueda(id).forEach((tr) => { tr.hidden = false; });
-  if (aviso) {
-    aviso.parentElement.classList.add('fila-error');
-    aviso.textContent = respuesta ? 'No se pudo quitar la alerta: Lüga tuvo un problema de su lado. Probá de nuevo en un momento.'
-      : 'No se pudo quitar la alerta: no hay conexión con Lüga. Revisá tu conexión y probá de nuevo.';
-  }
+  try {
+    escribirBusquedasLocales(leerBusquedasLocales().filter((b) => b.id !== id));
+  } catch { /* sin almacenamiento no había nada guardado */ }
+  marcarQuitada(id);
 }
 
 function marcarQuitada(id) {
@@ -338,7 +312,7 @@ async function abrirAlertas() {
   try {
     const { busquedas, alertas } = await cargarAlertas();
     const contexto = `${estado.operacion === 'venta' ? 'Compra' : 'Alquiler'} con ${estado.modo === 'demo' ? 'datos de ejemplo' : 'datos reales'}.`
-      + (busquedasEnNavegador() ? ' Tus alertas se guardan en este navegador: en otro dispositivo no aparecen.' : '');
+      + ' Tus alertas se guardan en este navegador: en otro dispositivo no aparecen.';
     if (!busquedas.length) {
       contenido.innerHTML = `<p class="nota">${contexto} Todavía no creaste alertas. Elegí un barrio y tocá Crear alerta.</p>`;
       return;
@@ -367,4 +341,4 @@ async function abrirAlertas() {
   }
 }
 
-export { abrirAlertas, abrirBusqueda, actualizarAlerta, busquedasEnNavegador, cambiarBarrioAlerta, confirmarQuitar, contextoAlerta, crearAlerta, deshacerQuitar, quitando, quitarBusqueda, renderBarriosAlerta, textoBarriosAlerta, textoBusquedaAlerta };
+export { abrirAlertas, abrirBusqueda, actualizarAlerta, cambiarBarrioAlerta, confirmarQuitar, contextoAlerta, crearAlerta, deshacerQuitar, quitando, quitarBusqueda, renderBarriosAlerta, textoBarriosAlerta, textoBusquedaAlerta };

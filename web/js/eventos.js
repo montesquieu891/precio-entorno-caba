@@ -565,7 +565,7 @@ function conectarEventos() {
     if (deshacer) deshacerQuitar(deshacer.dataset.deshacerQuitar);
   });
   $('#dialogo-alertas').addEventListener('close', () => { [...quitando.keys()].forEach((id) => confirmarQuitar(id)); });
-  window.addEventListener('pagehide', () => { [...quitando.keys()].forEach((id) => confirmarQuitar(id, true)); });
+  window.addEventListener('pagehide', () => { [...quitando.keys()].forEach((id) => confirmarQuitar(id)); });
   document.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   $('#panel-asa').addEventListener('click', () => plegarPanel(!$('#panel').classList.contains('expandido')));
 }

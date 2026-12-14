@@ -108,34 +108,19 @@ class ApiTests(unittest.TestCase):
         self.assertGreater(sum(r['coincidencias'] for r in rows), 0)
         self.assertEqual(self.client.get('/api/barrios', params={'moneda': 'ARS'}).status_code, 422)
 
-    def test_search_can_be_removed_once(self):
-        body = {'barrio': 'Flores', 'presupuesto': 95_000, 'superficie': 35, 'ambientes': 2}
-        self.assertTrue(self.client.post('/api/busquedas', json=body).json()['creada'])
-        flores = next(s for s in self.get('/api/busquedas')['busquedas'] if s['barrio'] == 'Flores')
-        self.assertEqual(self.client.delete(f"/api/busquedas/{flores['id']}").json(), {'quitada': True})
-        self.assertNotIn('Flores', [s['barrio'] for s in self.get('/api/busquedas')['busquedas']])
-        again = self.client.delete(f"/api/busquedas/{flores['id']}")
-        self.assertEqual(again.status_code, 404)
-        self.assertIn('ya no existe', again.json()['detail'])
-
-    def test_search_is_saved_once_and_validated(self):
+    def test_the_server_validates_searches_but_does_not_store_them(self):
+        # Las búsquedas las guarda el navegador, también en local: el servidor solo valida el alta.
         body = {'barrio': 'Villa Crespo', 'presupuesto': 120_000, 'superficie': 40, 'ambientes': 2}
-        self.assertTrue(self.client.post('/api/busquedas', json=body).json()['creada'])
-        self.assertFalse(self.client.post('/api/busquedas', json=body).json()['creada'])
-        saved = self.get('/api/busquedas')['busquedas']
-        self.assertIn('Villa Crespo', [s['barrio'] for s in saved])
+        self.assertEqual(self.client.post('/api/busquedas', json=body).json(), {'correo': None})
+        self.assertEqual(self.client.post('/api/busquedas', json=dict(body, ambientes_o_mas=True)).status_code, 200)
+        # Ya no hay lista ni baja en el servidor.
+        self.assertIn(self.client.get('/api/busquedas').status_code, (404, 405))
+        self.assertIn(self.client.delete('/api/busquedas/1').status_code, (404, 405))
+        self.assertNotIn('busquedas', self.get('/api/estado'))
         self.assertEqual(self.client.post('/api/busquedas', json=dict(body, barrio='Narnia')).status_code, 404)
         self.assertEqual(self.client.post('/api/busquedas', json=dict(body, ambientes=0)).status_code, 422)
         self.assertEqual(self.client.post('/api/busquedas', params={'operacion': 'alquiler'},
                                           json=dict(body, moneda='EUR')).status_code, 422)
-
-    def test_alert_can_ask_for_rooms_or_more(self):
-        # La interfaz ya no exige ambientes exactos para crear una alerta: la base guarda «N o más» como otra búsqueda.
-        body = {'barrio': 'Boedo', 'presupuesto': 90_000, 'superficie': 30, 'ambientes': 2}
-        self.assertTrue(self.client.post('/api/busquedas', json=dict(body, ambientes_o_mas=True)).json()['creada'])
-        self.assertTrue(self.client.post('/api/busquedas', json=body).json()['creada'])
-        boedo = [s for s in self.get('/api/busquedas')['busquedas'] if s['barrio'] == 'Boedo']
-        self.assertEqual(sorted(s['ambientes_o_mas'] for s in boedo), [False, True])
 
     def test_email_subscription_goes_only_to_make(self):
         sent = []
@@ -149,7 +134,7 @@ class ApiTests(unittest.TestCase):
             body = {'barrio': 'Boedo', 'presupuesto': 100_000, 'superficie': 35, 'ambientes': 2,
                     'email': 'persona@example.com', 'consentimiento': True}
             result = client.post('/api/busquedas', params={'modo': 'real'}, json=body).json()
-            self.assertEqual(result, {'creada': True, 'correo': {'enviado': True, 'confirmar': True}})
+            self.assertEqual(result, {'correo': {'enviado': True, 'confirmar': True}})
             alta, = sent
             self.assertEqual((alta['tipo'], alta['email']), ('alta', 'persona@example.com'))
             self.assertEqual({k: v for k, v in alta['busqueda'].items() if k != 'id'},
@@ -158,10 +143,11 @@ class ApiTests(unittest.TestCase):
             self.assertGreaterEqual(len(alta['busqueda']['id']), 12)  # Aleatorio: sirve de clave para la baja.
             self.assertEqual(alta['descripcion'], 'Boedo · hasta USD 100.000 · 35 m² o más · 2 ambientes')
             self.assertNotIn('interes', alta)  # Sin nivel elegido en «Precios», el alta no cambia.
-            self.assertNotIn(b'persona@example.com', real.read_bytes())  # El mail no queda en la base local.
+            # El mail no queda en la base local (la búsqueda tampoco: la guarda el navegador).
+            self.assertFalse(real.exists() and b'persona@example.com' in real.read_bytes())
             # Otra persona con los mismos filtros también se suscribe, con otro ID.
             again = client.post('/api/busquedas', params={'modo': 'real'}, json=dict(body, email='otra@example.com'))
-            self.assertEqual(again.json(), {'creada': False, 'correo': {'enviado': True, 'confirmar': True}})
+            self.assertEqual(again.json(), {'correo': {'enviado': True, 'confirmar': True}})
             self.assertNotEqual(sent[1]['busqueda']['id'], alta['busqueda']['id'])
             bad = {'demo': ({'modo': 'demo'}, body), 'mail': ({'modo': 'real'}, dict(body, email='persona@')),
                    'consentimiento': ({'modo': 'real'}, dict(body, consentimiento=False))}
@@ -401,8 +387,8 @@ class ApiTests(unittest.TestCase):
             demo = client.get('/api/estado').json()
             self.assertIsNone(demo['vigencia'])
 
-    def test_published_web_keeps_searches_in_the_browser(self):
-        # TECH-DEBT D5: la web publicada la comparten todos los visitantes de una instancia. El servidor no guarda ni
+    def test_searches_live_in_the_browser(self):
+        # TECH-DEBT D5: en Vercel una instancia la comparten todos los visitantes. El servidor no guarda ni
         # muestra búsquedas; recibe las del navegador y devuelve los avisos que entraron después de crear cada una.
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -415,18 +401,14 @@ class ApiTests(unittest.TestCase):
                           dict(base, id='caro', price=300_000, captured_at='2026-12-05T12:00:00+00:00'),
                           dict(base, id='otro-barrio', neighborhood='Boedo', captured_at='2026-12-05T12:00:00+00:00')],
                          source='prueba')
-            store.save_search('Caballito', 150_000, 40, 2)  # la de quien despliega: no se muestra
             # Bajó de precio después de crear la búsqueda: entra de nuevo, como en las alertas de la base.
             store.ingest([dict(base, id='antes', price=95_000, captured_at='2026-12-06T12:00:00+00:00')], source='prueba')
             client = TestClient(create_app(real_path=store.path, demo_path=root / 'demo.sqlite3',
-                                           entorno_dir=Path(self.temp.name) / 'entorno', busquedas_en_navegador=True))
+                                           entorno_dir=Path(self.temp.name) / 'entorno'))
             real = {'modo': 'real'}
-            self.assertEqual(client.get('/api/estado', params=real).json()['busquedas'], 'navegador')
-            self.assertEqual(client.get('/api/busquedas', params=real).status_code, 404)
-            self.assertEqual(client.delete('/api/busquedas/1', params=real).status_code, 404)
             alta = {'barrio': 'Caballito', 'presupuesto': 120_000, 'superficie': 40, 'ambientes': 2}
-            self.assertEqual(client.post('/api/busquedas', params=real, json=alta).json(), {'creada': True, 'correo': None})
-            self.assertEqual(len(store.searches()), 1)  # no se guardó en la base
+            self.assertEqual(client.post('/api/busquedas', params=real, json=alta).json(), {'correo': None})
+            self.assertEqual(store.searches(), [])  # no se guardó en la base
 
             guardada = dict(alta, id='k1', desde='2026-12-03T00:00:00Z')
             result = client.post('/api/busquedas/coincidencias', params=real, json={'busquedas': [guardada]}).json()
@@ -453,8 +435,6 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(client.post('/api/busquedas', params=real, json=dict(alta, barrio=seis)).status_code, 422)
             too_many = {'busquedas': [dict(guardada, id=str(i)) for i in range(51)]}
             self.assertEqual(client.post('/api/busquedas/coincidencias', params=real, json=too_many).status_code, 422)
-        local = self.client.get('/api/estado').json()
-        self.assertEqual(local['busquedas'], 'servidor')
 
     def test_listings_carry_traits_age_and_optional_proximity(self):
         with tempfile.TemporaryDirectory() as temp:

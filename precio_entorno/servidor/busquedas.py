@@ -1,9 +1,9 @@
 """Preferencias en texto libre y búsquedas guardadas, con el alta por correo que se manda a Make.
 
-Las búsquedas se guardan en la base del servidor (uso local) o en el navegador de cada persona (la web publicada,
-`Contexto.busquedas_en_navegador`). En el segundo caso el servidor no guarda nada: recibe las búsquedas y devuelve
-los avisos que entraron después de crear cada una. Las alertas por correo no dependen de ninguno de los dos: su
-fuente es la hoja «Búsquedas» de Make.
+Las búsquedas se guardan en el navegador de cada persona, en local igual que en la web publicada. El servidor no
+guarda ninguna: valida el alta, manda a Make la que trae mail y, para «Mis alertas», recibe las búsquedas del
+navegador y devuelve los avisos que entraron después de crear cada una. Las alertas por correo tienen su propia
+fuente, la hoja «Búsquedas» de Make.
 """
 
 import re
@@ -107,36 +107,11 @@ def interpret(ctx, pedido):
         raise HTTPException(error.status, str(error)) from None
 
 
-def search_out(s):
-    return {'id': s['id'], 'barrio': s['neighborhood'], 'presupuesto': s['budget'], 'superficie': s['min_area'],
-            'ambientes': s['rooms'], 'moneda': s.get('currency') or 'USD', 'ambientes_o_mas': bool(s['rooms_or_more'])}
-
-
 def alert_out(a, modo):
     return {'busqueda': a['search_id'], 'id': a['id'], 'barrio': a['neighborhood'], 'precio': a['price'],
             'moneda': a['currency'], 'superficie': a['covered_area'], 'ambientes': a['rooms'],
             'expensas': a.get('expenses'), 'estado': a.get('status') or 'activo',
             'enlace': a.get('url') if modo == 'real' else None}
-
-
-def server_store(ctx, modo, operacion):
-    """La base donde el servidor guarda búsquedas. La web publicada no tiene: las guarda cada navegador."""
-    if ctx.busquedas_en_navegador:
-        raise HTTPException(404, 'Acá las alertas se guardan en tu navegador, no en el servidor.')
-    return ctx.bases.store(modo, operacion)
-
-
-def searches(ctx, modo, operacion):
-    store = server_store(ctx, modo, operacion)
-    return {'busquedas': [search_out(s) for s in store.searches()],
-            'alertas': [alert_out(a, modo) for a in store.alerts()]}
-
-
-def delete_search(ctx, busqueda_id, modo, operacion):
-    # El alta por correo vive en Make: se da de baja con el enlace de cada correo, no desde acá.
-    if not server_store(ctx, modo, operacion).delete_search(busqueda_id):
-        raise HTTPException(404, 'Esa alerta ya no existe. Puede que la hayas quitado en otra pestaña.')
-    return {'quitada': True}
 
 
 def check_email(email, modo, consentimiento):
@@ -181,16 +156,15 @@ def check_barrios(ctx, busqueda):
 
 
 def save_search(ctx, search, modo, operacion, ip='desconocida'):
+    """Valida el alta y, si trae mail, la manda a Make. La búsqueda la guarda el navegador, que reconoce las repetidas;
+    el alta con mail se da de baja con el enlace de cada correo."""
     check_barrios(ctx, search)
     ctx.check_currency(operacion, search.moneda)
     email = (search.email or '').strip() or None
     if email:
         check_email(email, modo, search.consentimiento)
         check_rate(ctx, ip)
-    # En la web publicada la búsqueda la guarda el navegador, que también reconoce las repetidas.
-    created = ctx.busquedas_en_navegador or ctx.bases.store(modo, operacion).save_search(
-        search.barrio, search.presupuesto, search.superficie, search.ambientes, search.moneda, search.ambientes_o_mas)
-    return {'creada': created, 'correo': send_subscription(ctx, search, email, operacion) if email else None}
+    return {'correo': send_subscription(ctx, search, email, operacion) if email else None}
 
 
 def moment(value):
@@ -216,7 +190,7 @@ def entered_for(busqueda, entries, modo):
 
 
 def browser_matches(ctx, pedido, modo, operacion):
-    """Lo mismo que `searches`, para las búsquedas que guarda el navegador. No guarda nada."""
+    """Las búsquedas que guarda el navegador, con los avisos nuevos que les encajan. No guarda nada."""
     for busqueda in pedido.busquedas:
         check_barrios(ctx, busqueda)
         ctx.check_currency(operacion, busqueda.moneda)
