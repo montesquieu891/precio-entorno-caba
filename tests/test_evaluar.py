@@ -89,6 +89,19 @@ class EvaluationProtocolTests(unittest.TestCase):
         x = evaluar.inputs(self.df.head(2), numeric, categorical)
         self.assertAlmostEqual(x['ratio_cubierta'].iloc[0], 1 / 1.1)
 
+    def test_rent_adds_expenses_per_m2_and_its_traits_only_when_they_have_data(self):
+        rent = self.df.assign(moneda=np.where(np.arange(len(self.df)) % 4, 'ARS', 'USD'),
+                              expenses=self.df['covered_area'] * 200.0, furnished=1.0, short_term=np.nan)
+        numeric, categorical = evaluar.model_features(rent)
+        self.assertIn('expensas_m2', numeric)
+        self.assertIn('furnished', numeric)
+        self.assertNotIn('short_term', numeric)   # sin ningún dato
+        self.assertEqual(categorical, ['neighborhood', 'moneda'])
+        self.assertAlmostEqual(evaluar.inputs(rent.head(1), numeric, categorical)['expensas_m2'].iloc[0], 200.0)
+        sale_numeric, _ = evaluar.model_features(self.df.assign(expenses=1000.0, furnished=1.0))
+        self.assertFalse({'expensas_m2', 'furnished', 'short_term'} & set(sale_numeric))
+        self.assertTrue(evaluar.masked(rent, evaluar.BASIC_FIELDS)[['expenses', 'furnished']].isna().all().all())
+
     def test_masking_leaves_only_basic_fields(self):
         out = evaluar.masked(self.df, evaluar.BASIC_FIELDS)
         self.assertTrue(out['age_years'].isna().all())

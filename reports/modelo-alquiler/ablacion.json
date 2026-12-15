@@ -1,0 +1,298 @@
+{
+  "familia": "HGB (log)",
+  "parametros": {
+    "regressor__modelo__l2_regularization": 5.0,
+    "regressor__modelo__max_leaf_nodes": 31,
+    "regressor__modelo__min_samples_leaf": 30
+  },
+  "mae_completo": 3806.2,
+  "ablacion": {
+    "barrio": {
+      "mae": 3841.6,
+      "delta_mae": 35.5,
+      "ic95": [
+        5.7,
+        69.1
+      ]
+    },
+    "coordenadas": {
+      "mae": 3812.8,
+      "delta_mae": 6.6,
+      "ic95": [
+        -10.2,
+        23.3
+      ]
+    },
+    "barrio_y_coordenadas": {
+      "mae": 3965.7,
+      "delta_mae": 159.5,
+      "ic95": [
+        122.9,
+        198.1
+      ]
+    },
+    "unidades_mismo_edificio": {
+      "mae": 3791.7,
+      "delta_mae": -14.5,
+      "ic95": [
+        -37.6,
+        7.1
+      ]
+    },
+    "entorno_poi": {
+      "mae": 3791.4,
+      "delta_mae": -14.7,
+      "ic95": [
+        -37.0,
+        7.4
+      ]
+    },
+    "superficie_total": {
+      "mae": 3885.7,
+      "delta_mae": 79.5,
+      "ic95": [
+        58.1,
+        100.2
+      ]
+    },
+    "ratio_cubierta": {
+      "mae": 3838.4,
+      "delta_mae": 32.2,
+      "ic95": [
+        11.6,
+        52.6
+      ]
+    },
+    "m2_por_ambiente": {
+      "mae": 3819.8,
+      "delta_mae": 13.6,
+      "ic95": [
+        -3.3,
+        31.7
+      ]
+    },
+    "edificio": {
+      "mae": 4002.6,
+      "delta_mae": 196.5,
+      "ic95": [
+        161.8,
+        235.6
+      ]
+    },
+    "rasgos_descripcion": {
+      "mae": 3831.5,
+      "delta_mae": 25.3,
+      "ic95": [
+        8.8,
+        40.9
+      ]
+    },
+    "expensas_m2": {
+      "mae": 3878.8,
+      "delta_mae": 72.7,
+      "ic95": [
+        40.8,
+        102.5
+      ]
+    },
+    "amueblado_temporario": {
+      "mae": 3840.1,
+      "delta_mae": 34.0,
+      "ic95": [
+        19.5,
+        49.2
+      ]
+    }
+  },
+  "permutacion_de_grupo": {
+    "barrio": {
+      "mae": 4699.4,
+      "delta_mae": 893.2,
+      "ic95": [
+        812.5,
+        986.3
+      ]
+    },
+    "coordenadas": {
+      "mae": 3934.2,
+      "delta_mae": 128.1,
+      "ic95": [
+        81.8,
+        181.0
+      ]
+    },
+    "barrio_y_coordenadas": {
+      "mae": 5090.1,
+      "delta_mae": 1284.0,
+      "ic95": [
+        1172.8,
+        1410.6
+      ]
+    },
+    "unidades_mismo_edificio": {
+      "mae": 3823.8,
+      "delta_mae": 17.6,
+      "ic95": [
+        -3.9,
+        38.1
+      ]
+    },
+    "entorno_poi": {
+      "mae": 3921.4,
+      "delta_mae": 115.3,
+      "ic95": [
+        82.1,
+        155.4
+      ]
+    },
+    "superficie_total": {
+      "mae": 4058.6,
+      "delta_mae": 252.5,
+      "ic95": [
+        228.3,
+        276.7
+      ]
+    },
+    "ratio_cubierta": {
+      "mae": 4023.9,
+      "delta_mae": 217.7,
+      "ic95": [
+        195.4,
+        239.2
+      ]
+    },
+    "m2_por_ambiente": {
+      "mae": 4171.4,
+      "delta_mae": 365.3,
+      "ic95": [
+        335.8,
+        395.4
+      ]
+    },
+    "edificio": {
+      "mae": 4418.1,
+      "delta_mae": 611.9,
+      "ic95": [
+        555.6,
+        670.3
+      ]
+    },
+    "rasgos_descripcion": {
+      "mae": 3932.9,
+      "delta_mae": 126.7,
+      "ic95": [
+        110.4,
+        144.5
+      ]
+    },
+    "expensas_m2": {
+      "mae": 4045.4,
+      "delta_mae": 239.3,
+      "ic95": [
+        201.4,
+        281.9
+      ]
+    },
+    "amueblado_temporario": {
+      "mae": 3880.4,
+      "delta_mae": 74.2,
+      "ic95": [
+        62.9,
+        86.1
+      ]
+    }
+  },
+  "candidatas": {
+    "pin_compartido": {
+      "mae": 3800.4,
+      "delta_mae": -5.7,
+      "ic95": [
+        -15.5,
+        4.3
+      ],
+      "hacia_adelante": {
+        "n": 974,
+        "mae": 3461.8,
+        "sesgo_mediano": -73.2
+      }
+    },
+    "vecinos": {
+      "mae": 3775.1,
+      "delta_mae": -31.0,
+      "ic95": [
+        -66.1,
+        4.0
+      ],
+      "hacia_adelante": {
+        "n": 974,
+        "mae": 3434.8,
+        "sesgo_mediano": -113.1
+      }
+    },
+    "precision_pin": {
+      "mae": 3799.5,
+      "delta_mae": -6.7,
+      "ic95": [
+        -19.1,
+        4.4
+      ],
+      "hacia_adelante": {
+        "n": 974,
+        "mae": 3471.7,
+        "sesgo_mediano": -37.8
+      }
+    }
+  },
+  "variantes": {
+    "entorno_solo_pin_preciso": {
+      "mae": 3799.0,
+      "delta_mae": -7.1,
+      "ic95": [
+        -19.2,
+        5.2
+      ],
+      "hacia_adelante": {
+        "n": 974,
+        "mae": 3458.9,
+        "sesgo_mediano": 3.4
+      }
+    }
+  },
+  "faltantes_pct": {
+    "covered_area": 0.0,
+    "total_area_m2": 9.2,
+    "rooms": 0.0,
+    "latitude": 4.1,
+    "longitude": 4.1,
+    "dist_transporte_m": 4.1,
+    "dist_parque_m": 4.1,
+    "dist_hospital_m": 4.1,
+    "gastronomia_500m": 4.1,
+    "escuelas_500m": 4.1,
+    "age_years": 20.9,
+    "garages": 69.6,
+    "new_build": 72.6,
+    "needs_renovation": 76.9,
+    "mortgage_eligible": 76.8,
+    "balcony": 54.2,
+    "terrace": 74.0,
+    "patio": 74.2,
+    "amenities": 68.1,
+    "bright": 59.7,
+    "rear_facing": 71.7,
+    "ratio_cubierta": 9.2,
+    "m2_por_ambiente": 0.0,
+    "unidades_mismo_edificio": 5.6,
+    "expensas_m2": 14.7,
+    "furnished": 12.0,
+    "short_term": 12.0,
+    "neighborhood": 0.0,
+    "moneda": 0.0
+  },
+  "hacia_adelante_completo": {
+    "n": 974,
+    "mae": 3477.4,
+    "sesgo_mediano": -82.5
+  },
+  "corte_hacia_adelante": "2026-11-29"
+}

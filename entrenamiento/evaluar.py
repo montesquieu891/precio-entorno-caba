@@ -50,12 +50,12 @@ from threadpoolctl import threadpool_limits
 
 from actores.analytics.src.entorno import (NEIGHBOR_COLUMNS, building_segment, location, neighbor_features,
                                           neighbor_refs)
-from actores.analytics.src.entrada import inputs
+from actores.analytics.src.entrada import DERIVED, inputs
 from actores.analytics.src.negocio import conformal_p
 from entrenamiento import deriva, intervalos
 from entrenamiento.comparar_modelos import feature_sets, load_dataset
 from entrenamiento.modelo import comparables, OSM_GROUPS
-from precio_entorno.descripcion import PRICE_FIELDS
+from precio_entorno.descripcion import PRICE_FIELDS, RENT_MODEL_FIELDS
 from precio_entorno.validacion_temporal import exclude_seen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +67,8 @@ ALERT_CALIBRATIONS = ('cv', 'reciente')
 SEED = 42
 OUTER, INNER = 5, 3
 REFERENCE = 'Mediana de comparables'
+# Solo alquiler: las expensas faltan en la mayoría de las fuentes de venta, y los dos rasgos son de alquiler.
+RENT_FEATURES = ['expensas_m2', *RENT_MODEL_FIELDS]
 BASIC_FIELDS = ['covered_area', 'total_area_m2', 'rooms', 'latitude', 'longitude']
 POI_FIELDS = list(OSM_GROUPS)
 CELL_DEG = (0.009, 0.011)  # ~1 km en latitud y longitud en CABA
@@ -83,12 +85,21 @@ def model_features(df):
     (`with_neighbor_split`) y se evalúan como candidatas, pero no entran: su ΔMAE al quitarlos fue +5,1 con
     IC [−0,4; 10,4] (y +0,3 la precisión), y la regla fijada antes de mirar es que una variable entra solo si
     su intervalo excluye el 0. Con más datos el ciclo puede volver a medirlo.
+
+    Alquiler suma la moneda de publicación, las expensas por m² y si el aviso es amueblado o temporario
+    (`RENT_FEATURES`). Se midieron el 15/12/2026 con los mismos pliegues: ΔR² +0,028 [0,014; 0,045] entre las
+    tres ([`docs/modelo-alquiler.md`](../docs/modelo-alquiler.md)).
     """
     numeric, _ = feature_sets(df, control_agency=False)
     building = ['unidades_mismo_edificio'] if 'unidades_mismo_edificio' in df else []
     # Alquiler: la moneda de publicación es un segmento (en USD, más caro por m² aun convertido a pesos).
     currency = ['moneda'] if 'moneda' in df and df['moneda'].nunique() > 1 else []
-    return numeric + ['ratio_cubierta', 'm2_por_ambiente', *building], ['neighborhood', *currency]
+    rent = [c for c in RENT_FEATURES if has_data(df, DERIVED.get(c, (c,))[0])] if 'moneda' in df else []
+    return numeric + ['ratio_cubierta', 'm2_por_ambiente', *building, *rent], ['neighborhood', *currency]
+
+
+def has_data(df, column):
+    return column in df and df[column].notna().any()
 
 
 def training_refs(train):
@@ -224,7 +235,7 @@ def select(train, numeric, categorical, families=None, extra=False):
 def masked(df, keep):
     """Copia con las variables numéricas fuera de `keep` vacías: simula un aviso con menos campos."""
     out = df.copy()
-    optional = POI_FIELDS + ['age_years', 'garages'] + list(PRICE_FIELDS)
+    optional = POI_FIELDS + ['age_years', 'garages', 'expenses'] + list(PRICE_FIELDS) + list(RENT_MODEL_FIELDS)
     drop = [c for c in optional if c in out and c not in keep]
     out[drop] = np.nan
     return out

@@ -58,7 +58,7 @@ from actores.analytics.src.entorno import with_poi
 from actores.analytics.src.entrada import LOAD_ERROR_RULES, load_error_flags as shared_load_error_flags
 from entrenamiento import contrato_datos, entidades
 from entrenamiento.modelo import OSM_GROUPS, available, duplicate_groups, load_osm
-from precio_entorno.descripcion import PRICE_FIELDS
+from precio_entorno.descripcion import PRICE_FIELDS, RENT_MODEL_FIELDS
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = ROOT / 'data/local/real.sqlite3'
@@ -100,7 +100,10 @@ def read_store(path, operation='venta'):
     El precio es el de la primera vista, y su moneda también: en alquiler, 13 avisos cambiaron de moneda después
     de publicarse. Así lo leen igual el dataset, el contrato de datos y su informe de calidad.
     """
-    query = QUERY + ("    WHERE d.currency = 'USD'\n" if operation == 'venta' else '')
+    # Alquiler suma los rasgos que solo usa su modelo (amueblado, temporario); la base de venta puede no tenerlos.
+    rent = ''.join(f', d.{f}' for f in RENT_MODEL_FIELDS) if operation == 'alquiler' else ''
+    query = QUERY.replace(' AS primera_vista', ' AS primera_vista' + rent, 1)
+    query += "    WHERE d.currency = 'USD'\n" if operation == 'venta' else ''
     with closing(sqlite3.connect(f'file:{Path(path).as_posix()}?mode=ro', uri=True)) as db:
         rows = pd.read_sql_query(query, db)
     return rows.assign(currency=rows['moneda_primera'].fillna(rows['currency']))
@@ -221,7 +224,8 @@ def build(store_rows, origins, points, window_days=VENTANA_DIAS, shapes=None, ma
     outside = int((df['captured_at'] < start).sum())
     df = df[df['captured_at'] >= start].reset_index(drop=True)
     for col in ('price', 'covered_area', 'rooms', 'total_area_m2', 'latitude', 'longitude',
-                'location_accuracy_m', 'age_years', 'garages', *PRICE_FIELDS):
+                'location_accuracy_m', 'expenses', 'age_years', 'garages', *PRICE_FIELDS,
+                *(RENT_MODEL_FIELDS if operation == 'alquiler' else ())):
         df[col] = pd.to_numeric(df[col], errors='coerce') if col in df else np.nan
     if operation == 'alquiler':
         df = in_pesos(df, rates)

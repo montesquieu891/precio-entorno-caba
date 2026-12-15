@@ -31,6 +31,14 @@ class IndexTests(unittest.TestCase):
         np.testing.assert_allclose(weight, 0.0)
         self.assertAlmostEqual(np.ptp(shrunk), 0.0)
 
+    def test_standard_unit_is_unfurnished_long_term_with_median_expenses_per_m2(self):
+        frame = pd.DataFrame({'covered_area': [40.0, 50.0, 100.0, 60.0], 'total_area_m2': [44.0, 55.0, 110.0, 66.0],
+                              'age_years': [10, 20, 30, 0], 'expenses': [40_000.0, 100_000.0, 300_000.0, 0.0]})
+        unit = valuaciones.standard_unit(frame)
+        self.assertEqual((unit['furnished'], unit['short_term']), (0.0, 0.0))
+        self.assertAlmostEqual(unit['expenses'], 50 * 2000.0)   # mediana de 1.000, 2.000 y 3.000 por m²; el 0 no cuenta
+        self.assertTrue(np.isnan(valuaciones.standard_unit(frame.drop(columns='expenses'))['expenses']))
+
     def test_bootstrap_counts_a_building_once_not_once_per_unit(self):
         rng = np.random.default_rng(0)
         values = np.r_[np.full(50, 1.0), np.full(50, 0.0)]

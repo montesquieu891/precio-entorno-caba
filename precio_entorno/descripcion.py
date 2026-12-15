@@ -19,7 +19,9 @@ ACCESS_FIELDS = ('elevator', 'stairs_only', 'step_free')
 # Los rasgos que entran en los modelos y en la comparación de precios: los de accesibilidad se sumaron
 # después (2026-11-23) y no están en los avisos anteriores, así que quedan afuera para no cambiar esos análisis.
 # El ajuste del contrato es solo de alquiler y se lee desde el 12/12/2026: tampoco entra en esos análisis.
-RENT_FIELDS = ('frequent_adjustment',)
+# Amueblado y temporario, también solo de alquiler, entran al modelo de alquiler (RENT_MODEL_FIELDS).
+RENT_MODEL_FIELDS = ('furnished', 'short_term')
+RENT_FIELDS = ('frequent_adjustment', *RENT_MODEL_FIELDS)
 PRICE_FIELDS = tuple(c for c in DESCRIPTION_FIELDS if c not in ACCESS_FIELDS + RENT_FIELDS)
 SPANISH_NAMES = {spanish: column for column, (spanish, _) in TRAITS.items()}
 # Una mención precedida por estas palabras (con hasta una palabra en medio) no cuenta.

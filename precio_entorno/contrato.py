@@ -61,6 +61,11 @@ TRAITS = {
     'frequent_adjustment': ('ajuste_frecuente', (
         r'\b(ajust\w*|actualiza\w*|aumento\w*)\s+(mensual|bimestral|trimestral)(es)?\b',
         r'\b(ajust\w*|actualiza\w*|aumenta\w*)\s+cada\s+(1|2|3|un|uno|dos|tres)\s+mes(es)?\b')),
+    # Alquiler: se entrega amueblado, o es un alquiler temporario. Se leen desde el 15/12/2026; para los avisos
+    # anteriores de Zonaprop salen del título que trae la URL (`precio_entorno.rasgos_titulo`).
+    'furnished': ('amueblado', (r'\b(semi\s?)?(amoblad|amueblad)[oa]s?\b', r'\bcon muebles\b', r'\bfurnished\b')),
+    'short_term': ('temporario', (r'\btemporari[oa]s?\b', r'\btemporal(es)?\b', r'\bcorto plazo\b',
+                                  r'\bshort term\b', r'\bpor (dia|noche|semana)\b')),
 }
 
 # Rangos plausibles para departamentos en venta en CABA. Un separador de miles

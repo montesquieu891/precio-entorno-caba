@@ -28,6 +28,15 @@ class TraitsTest(unittest.TestCase):
         self.assertEqual(traits('Ajuste anual por ICL')['frequent_adjustment'], 0)
         self.assertNotIn('frequent_adjustment', PRICE_FIELDS)
 
+    def test_amueblado_y_temporario_son_rasgos_de_alquiler(self):
+        self.assertEqual(traits('Monoambiente amoblado con balcón')['furnished'], 1)
+        self.assertEqual(traits('Depto semi amueblado')['furnished'], 1)
+        self.assertEqual(traits('Se entrega sin amoblar, no amoblado')['furnished'], 0)
+        self.assertEqual(traits('Alquiler temporario 2 ambientes')['short_term'], 1)
+        self.assertEqual(traits('Contrato por 3 años')['short_term'], 0)
+        self.assertNotIn('furnished', PRICE_FIELDS)
+        self.assertNotIn('short_term', PRICE_FIELDS)
+
     def test_negaciones_no_cuentan(self):
         found = traits('No apto crédito. No tiene balcón. Sin amenities. Poco luminoso.')
         for column in ('mortgage_eligible', 'balcony', 'amenities', 'bright'):

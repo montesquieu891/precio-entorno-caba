@@ -40,6 +40,7 @@ OUT = OUT_DIR / 'venta.json'
 RENT_MODEL = ROOT / 'data/processed/inferencia-alquiler'
 UNIT = {'covered_area': 50.0, 'rooms': 2, 'garages': 0.0, 'unidades_mismo_edificio': 1.0}
 UNIT_TEXT = '2 ambientes, 50 m² cubiertos, antigüedad mediana, unidad suelta, sin rasgos declarados'
+RENT_UNIT_TEXT = ', sin amueblar ni temporaria, con las expensas por m² medianas, publicada en pesos'
 DRAWS = 500
 EXACT_PIN_DECIMALS = 4  # ~10 m: avisos con el mismo pin exacto redondeado son el mismo edificio
 NOTE = ('Precio de publicación esperado por el modelo, no tasación ni precio de cierre. El rango P10–P90 se muestra '
@@ -73,16 +74,21 @@ def standard_unit(frame):
     import numpy as np
     import pandas as pd
 
-    from precio_entorno.descripcion import PRICE_FIELDS
+    from precio_entorno.descripcion import PRICE_FIELDS, RENT_MODEL_FIELDS
 
     empty = pd.Series(np.nan, index=frame.index)
     ratio = (pd.to_numeric(frame.get('total_area_m2', empty), errors='coerce')
              / pd.to_numeric(frame['covered_area'], errors='coerce')).clip(1, 3).dropna()
     age = pd.to_numeric(frame.get('age_years', empty), errors='coerce')
     age = age[age > 0]
+    # Expensas por m² medianas: solo las usa el modelo de alquiler (en venta la columna se ignora).
+    covered = pd.to_numeric(frame['covered_area'], errors='coerce')
+    expenses = pd.to_numeric(frame.get('expenses', empty), errors='coerce')
+    per_m2 = (expenses / covered.where(covered > 0))[expenses > 0].dropna()
     unit = {**UNIT, 'total_area_m2': round(UNIT['covered_area'] * (float(ratio.median()) if len(ratio) else 1.0), 1),
-            'age_years': float(age.median()) if len(age) else float('nan')}
-    return {**unit, **dict.fromkeys(PRICE_FIELDS, 0.0)}
+            'age_years': float(age.median()) if len(age) else float('nan'),
+            'expenses': UNIT['covered_area'] * float(per_m2.median()) if len(per_m2) else float('nan')}
+    return {**unit, **dict.fromkeys(PRICE_FIELDS + RENT_MODEL_FIELDS, 0.0)}
 
 
 def clusters(frame):
@@ -157,7 +163,7 @@ def barrio_index(bundle, frame, draws=DRAWS, seed=0):
                for r, s, h, w in zip(out.itertuples(), shrunk, half, weight)}
     rent = bundle.get('operacion') == 'alquiler'
     return {'unidad': {**{k: unit[k] for k in ('covered_area', 'rooms', 'total_area_m2', 'age_years')},
-                       'texto': UNIT_TEXT + (', publicada en pesos' if rent else ''),
+                       'texto': UNIT_TEXT + (RENT_UNIT_TEXT if rent else ''),
                        'moneda': bundle.get('moneda_objetivo', 'USD'), 'por_mes': rent},
             'barrios': barrios}
 
