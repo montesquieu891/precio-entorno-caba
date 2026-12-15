@@ -5,7 +5,7 @@
 ## Qué es
 
 - **Estima** el alquiler mensual publicado en ARS por m² cubierto, en su primera vista (los avisos en USD se convierten con el oficial del BCRA del día). La unidad de todas las métricas es ARS/m² por mes.
-- **Versión** `bf5b96add3a63e56`: HGB (log), scikit-learn 1.7.2, ajustado el 12/12/2026 con 5.602 avisos (78 errores de carga quedaron fuera del ajuste).
+- **Versión** `7eaefe17510c49a8`: HGB (log), scikit-learn 1.7.2, ajustado el 14/12/2026 con 16.684 avisos (179 errores de carga quedaron fuera del ajuste).
 - **Variables:** 24 numéricas (estructura, rasgos de la descripción, entorno, vecinos, edificio y calidad del pin) y, como categóricas, el barrio y la moneda de publicación. Diccionario: [`docs/diccionario-modelo.md`](../diccionario-modelo.md).
 - **Lo usan** la web, con el rango en cada aviso e índice por barrio en búsquedas en pesos. No va al Actor de Apify ni a Git: tiene coordenadas e ids de avisos.
 - **Protocolo:** CV anidada agrupada 5×3 (entrenamiento.evaluar), con prueba hacia adelante en avisos nuevos en el mercado ([`docs/modelo-protocolo-unico.md`](../modelo-protocolo-unico.md)).
@@ -85,7 +85,7 @@ Cada cola debería dejar afuera el 10 % de los avisos. Calibración elegida: `cv
 | sin pin exacto | 54 | 20,4 % [11,8–32,9] | 11,1 % [5,2–22,2] | 47 % |
 | unidad suelta | 803 | 11,2 % [9,2–13,6] | 11,3 % [9,3–13,7] | 45 % |
 
-El rango se muestra solo para los tipos de unidad que cubrieron bien: sin pin exacto, unidad suelta.
+El rango se muestra solo para los tipos de unidad que cubrieron bien: emprendimiento (3+ avisos en el edificio), unidad suelta.
 
 ## Alerta conformal
 
