@@ -9,7 +9,7 @@ entrenamiento.ablacion`). Para cada grupo se quita ese grupo y se mide el ΔMAE 
 por bootstrap de bloques (edificios). «Sí» quiere decir que sin el grupo el error sube y que el intervalo excluye el 0.
 
 **Alquiler** (`data/processed/dataset-alquiler/`, `python -m entrenamiento.dataset --operacion alquiler`): las mismas
-variables, con el objetivo en **ARS por m² cubierto por mes** y dos columnas más. Detalle en
+variables, con el objetivo en **ARS por m² cubierto por mes** y estas columnas más. Detalle en
 [`docs/modelo-alquiler.md`](modelo-alquiler.md).
 
 | Columna | Tipo | Faltantes | Por qué la uso |
@@ -17,6 +17,8 @@ variables, con el objetivo en **ARS por m² cubierto por mes** y dos columnas m�
 | `moneda` | ARS / USD | 0 % | Variable categórica del modelo de alquiler: la moneda en que se publicó. Un alquiler en dólares es otro segmento (Palermo, Puerto Madero, Recoleta) y se publica más caro por m² aun convertido. Reemplaza a `currency`: el precio ya está en pesos. |
 | `precio_publicado`, `cotizacion` | número | 0 % | El precio original del aviso y el oficial del BCRA del día de su primera vista (1 en los avisos en pesos). La conversión es una vista derivada: el original se conserva. No son variables del modelo. |
 | `ajuste_frecuente` (`frequent_adjustment`) | 0/1 | se lee desde el 12/12/2026 | El contrato ajusta cada tres meses o menos (mensual, bimestral, trimestral). Se guarda solo el indicador, nunca el texto. Todavía no es variable: los avisos anteriores no lo tienen. Entra como candidata cuando haya cobertura. |
+| `expensas_m2` | ARS/m² por mes | 15 % | Expensas sobre m² cubiertos, calculada igual al entrenar y al predecir (`entrada.DERIVED`). Mide el nivel del edificio (servicios, amenities, portería) que los rasgos no capturan. Quitarla: ΔMAE +72,7 [40,8; 102,5] (`reports/modelo-alquiler/ablacion.json`). Solo alquiler: en venta las expensas faltan en la mayoría de las fuentes. |
+| `amueblado` (`furnished`), `temporario` (`short_term`) | 0/1 | 12 % | Se entrega amueblado; es un alquiler temporario. Se leen del título y la descripción desde el 15/12/2026; los avisos anteriores de Zonaprop, del título que trae la URL (`python -m precio_entorno.rasgos_titulo`); las inmobiliarias anteriores quedan sin dato. Un amueblado se publica ~10 % más caro de lo que estimaba el modelo sin la marca. Quitarlas: ΔMAE +34,0 [19,5; 49,2]. |
 
 ## Objetivo y claves
 
@@ -57,7 +59,8 @@ variables, con el objetivo en **ARS por m² cubierto por mes** y dos columnas m�
   con la misma regla que se aplica a las candidatas. El error por fuente se sigue informando.
 - **Delitos registrados.** Con cruce por barrio no superan al placebo (`docs/modelo.md`). Se muestran como contexto,
   con su período y unidad geográfica, pero no entran al modelo.
-- **Expensas, estado y piso.** Faltan en la mayoría de las fuentes (el piso se informa en ~1 % de los avisos).
+- **Expensas (en venta), estado y piso.** Faltan en la mayoría de las fuentes (el piso se informa en ~1 % de los
+  avisos). En alquiler las expensas vienen en el 85 % de los avisos y entran como `expensas_m2`.
 - **Contactos del anunciante.** Nunca se guardan.
 
 ## Variables candidatas evaluadas

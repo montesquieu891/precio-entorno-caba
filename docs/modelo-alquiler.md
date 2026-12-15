@@ -1,8 +1,10 @@
 # Modelo de alquiler
 
 Cifras al 12/12/2026, sobre la base de alquiler: 5.680 avisos de 48 barrios, vistos por primera vez entre el 8/11 y el
-7/12/2026. El modelo se reentrenó el 14/12 con 16.684 avisos ajustados (versión `7eaefe17510c49a8`): las cifras vigentes están en
-la [tarjeta](tarjetas/modelo-alquiler.md), y lo que cambió, en §4 y en «[Reentrenamiento del 14/12](#reentrenamiento-del-14122026)».
+7/12/2026. El modelo se reentrenó el 14/12 con 16.684 avisos ajustados (versión `7eaefe17510c49a8`) y el 15/12 sumó las
+expensas por m² y si el aviso es amueblado o temporario (versión `3691470ae6611f31`). Las cifras vigentes están en la
+[tarjeta](tarjetas/modelo-alquiler.md); lo que cambió, en §4, en «[Reentrenamiento del 14/12](#reentrenamiento-del-14122026)»
+y en «[Expensas, amueblado y temporario](#expensas-amueblado-y-temporario-en-el-modelo-15122026)».
 Son **alquileres mensuales publicados**, no contratos firmados ni tasaciones. Los delitos registrados no
 entran al modelo.
 
@@ -188,10 +190,59 @@ de los 16.684 avisos (88 %); no se guardaron títulos.
 - **El efecto existe:** los amueblados se publican alrededor de un 10 % más caros que la estimación.
 - **No explica el R²:** sin estos avisos, el R² de Zonaprop pasa de 0,668 a 0,664. Una corrección por marca y moneda,
   ajustada fuera de pliegue por grupo de duplicados, lo lleva a 0,672: +0,004 [0,001; 0,006] por bootstrap de grupos.
-  El MAE baja de 3.841 a 3.810 ARS/m². No justifica sumar la variable.
+  El MAE baja de 3.841 a 3.810 ARS/m². Sola, como corrección posterior, aporta poco; como variable del modelo,
+  junto con las expensas, pasa la regla (sección siguiente).
 - **No genera falsas gangas:** quedan subestimados, o sea que parecen caros; la alerta mira la cola de abajo.
 - **Límites:** solo el título (un aviso que lo dice en la descripción queda sin marcar, así que el efecto puede ser algo
   mayor); las inmobiliarias no tienen título en la URL; no se midió si las expensas están incluidas en el precio.
+
+### Expensas, amueblado y temporario en el modelo (15/12/2026)
+
+**Diagnóstico.** Con el modelo del 14/12, los avisos en dólares (23 %) cargaban el 77 % del error cuadrático, el 10 % más
+caro el 62 % y Puerto Madero el 34 %. Sacando el 1 % de avisos con más error, el R² pasaba de 0,658 a 0,707: el R² en
+pesos lo dominan los alquileres de lujo y temporarios. El 85 % de los avisos trae expensas, que el modelo no usaba.
+
+**Prueba previa** (mismos 5 pliegues externos, HGB log con parámetros fijos, ΔR² con IC por bootstrap de grupos):
+
+| Variante | R² | ΔR² [IC 95 %] |
+|---|---|---|
+| Modelo del 14/12 | 0,658 | — |
+| + expensas por m² | 0,680 | +0,022 [0,013; 0,032] |
+| + amueblado y temporario (título) | 0,664 | +0,006 [0,002; 0,010] |
+| + precio de vecinos y del edificio | 0,664 | +0,005 [−0,012; 0,022] |
+| Un modelo por moneda | 0,655 | −0,003 [−0,013; 0,005] |
+
+**Cambios.**
+- `contrato.TRAITS` suma `furnished` (amueblado) y `short_term` (temporario). Cada captura los lee del título y la
+  descripción, sin guardar el texto. Son solo de alquiler (`RENT_MODEL_FIELDS`, fuera de `PRICE_FIELDS`).
+- Los avisos guardados de Zonaprop se completaron desde el título de la URL con
+  `python -m precio_entorno.rasgos_titulo --operacion alquiler`: 14.845 avisos, 1.015 amueblados y 169 temporarios.
+  Las inmobiliarias anteriores quedan sin dato (el HGB lo trata como faltante).
+- `expensas_m2` = expensas / m² cubiertos, calculada al vuelo (`entrada.DERIVED`).
+- La unidad estándar del índice por barrio pasa a ser sin amueblar, no temporaria y con las expensas por m² medianas.
+
+**Resultado con el protocolo completo** (CV anidada 5×3, prueba hacia adelante desde el 29/11, 1.000 remuestreos):
+
+| | Modelo `7eaefe17510c49a8` | Modelo `3691470ae6611f31` |
+|---|---|---|
+| MAE CV (ARS/m²) | 3.909,7 [3.769,6–4.068,2] | 3.795,8 [3.668,7–3.940,8] |
+| MdAPE CV | 11,5 % | 11,3 % |
+| R² CV (sin errores de carga; escala log) | 0,648 (0,658; 0,683) | 0,666 (0,677; 0,699) |
+| MAE en avisos nuevos (974) | 3.590,1 | 3.571,6 |
+| Alerta: p < 0,05 en avisos nuevos (`reciente`) | 5,6 % [4,3–7,2] | 5,6 % [4,3–7,2] |
+| Rango: fuera por debajo / por encima | 11,4 % / 10,9 % | 12,9 % / 10,5 % |
+
+- Sobre los mismos avisos y pliegues: ΔMAE −113,8 [−150,1; −79,6] y ΔR² +0,018 [0,010; 0,026]. La ganancia es menor
+  que en la prueba previa (+0,028 con todo junto) porque aquella sumaba también los vecinos.
+- Ablación (`reports/modelo-alquiler/ablacion.json`): quitar `expensas_m2` sube el MAE 72,7 [40,8; 102,5]; quitar
+  amueblado y temporario, 34,0 [19,5; 49,2]. Las dos pasan la regla del intervalo.
+- En avisos nuevos el MAE casi no cambia, y el sesgo mediano pasa de −68,2 a +102,2 ARS/m² (de subestimar a
+  sobrestimar, los dos chicos frente a un precio de ~20.000).
+- El rango queda algo corto por debajo (12,9 % [11,0–15,2] fuera, contra el 10 % nominal), dentro de la tolerancia de
+  ±5 puntos. La compuerta lo sigue mirando en cada ciclo.
+- La misma ablación muestra que, en alquiler, `unidades_mismo_edificio` (−14,5 [−37,6; 7,1]) y el entorno
+  (−14,7 [−37,0; 7,4]) ya no aportan con intervalo que excluya el 0. No se quitan: el conjunto sigue congelado y
+  sacarlas por esta corrida sería ajustar a la CV.
 
 ## 7. Limitaciones
 
