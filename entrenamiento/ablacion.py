@@ -30,7 +30,7 @@ from actores.analytics.src.entrada import derived, inputs
 from entrenamiento.comparar_modelos import load_dataset
 from entrenamiento.evaluar import (DEFAULT_DATASET, DEFAULT_REPORT, OUTER, POI_FIELDS, SEED, candidates,
                                    cluster_bootstrap, default_cut, model_features, with_neighbor_split)
-from precio_entorno.descripcion import PRICE_FIELDS
+from precio_entorno.descripcion import PRICE_FIELDS, RENT_MODEL_FIELDS
 from precio_entorno.validacion_temporal import exclude_seen
 
 GROUPS = {
@@ -44,6 +44,9 @@ GROUPS = {
     'm2_por_ambiente': ['m2_por_ambiente'],
     'edificio': ['age_years', 'garages'],
     'rasgos_descripcion': list(PRICE_FIELDS),
+    # Solo alquiler (en venta no están entre las variables y se saltean).
+    'expensas_m2': ['expensas_m2'],
+    'amueblado_temporario': list(RENT_MODEL_FIELDS),
 }
 NEW_FEATURES = {
     'pin_compartido': ('numeric', lambda d: d['pin_compartido']),
@@ -174,6 +177,8 @@ def run(df, family, params, draws, cut):
               'faltantes_pct': missing_pct(pd.concat([test for _, _, test in frames]), numeric + categorical)}
     for name, cols in GROUPS.items():
         num, cat = without(numeric, categorical, cols)
+        if (num, cat) == (numeric, categorical):
+            continue   # el grupo no está entre las variables de esta operación
         report['ablacion'][name] = delta(df, oof_errors(frames, n, num, cat, configured(num, cat)), full, draws)
     for name, errors in permutation_errors(frames, n, numeric, categorical, estimator).items():
         report['permutacion_de_grupo'][name] = delta(df, errors, full, draws)

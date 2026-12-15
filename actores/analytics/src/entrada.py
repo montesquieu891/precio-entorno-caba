@@ -125,7 +125,10 @@ def load_error_flags(df, medians=None, min_price=25_000):
     return flags
 
 
-DERIVED = {'ratio_cubierta': ('covered_area', 'total_area_m2'), 'm2_por_ambiente': ('covered_area', 'rooms')}
+# Cocientes que se calculan al vuelo. `expensas_m2` (expensas sobre m² cubiertos) es solo del modelo de alquiler:
+# en venta las expensas faltan en la mayoría de las fuentes.
+DERIVED = {'ratio_cubierta': ('covered_area', 'total_area_m2'), 'm2_por_ambiente': ('covered_area', 'rooms'),
+           'expensas_m2': ('expenses', 'covered_area')}
 
 
 def derived(df, names):
